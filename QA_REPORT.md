@@ -1,0 +1,44 @@
+# BREED MUSIC 2.0 — relatório de QA
+
+Data: 22/12/2026
+
+## Resultado da validação local
+
+| Verificação | Resultado | Observação |
+|---|---|---|
+| Sintaxe de `app.js` | Aprovada | `node --check` |
+| Sintaxe de `artists.seed.js`, `catalog.seed.js` e `config.js` | Aprovada | `node --check` |
+| Compilação TypeScript do Cloudflare Worker | Aprovada | `tsc --noEmit` e compilação para os testes simulados |
+| Sintaxe Python do pipeline | Aprovada | `py_compile` |
+| Workflow do GitHub Actions | Aprovado | YAML parseado |
+| HTML | Aprovado | 25 IDs únicos e referências locais válidas |
+| CSS | Aprovado | 277 regras parseadas sem erro sintático |
+| API Worker com mocks | Aprovada | Health, catálogo, fila autenticada e ingestão simulada no Supabase |
+| Segurança da fila | Aprovada | Uma faixa-semente sem vídeo oficial não pode ser aprovada |
+| Cadastro de artista | Aprovado | Endpoint cria artista como inativo e com autorização pendente |
+| Remoção do artista solicitado | Aprovada | Não aparece na lista de artistas ou faixas do pacote |
+| Diretório inicial | Aprovado | Henrique Mendonça, M4rkim, Basara e Marquin |
+
+## Limites que permanecem
+
+- Não houve deploy nas contas reais do usuário. As chaves e tokens não foram fornecidos nem inseridos no pacote.
+- Não houve teste real da YouTube Data API nem leitura de canais com uma chave do usuário.
+- Não houve execução real de `yt-dlp` contra um vídeo autorizado. O executável não está instalado neste ambiente; o GitHub Actions o instala ao executar o workflow.
+- Não houve upload real no bucket Supabase do usuário. O teste de ingestão foi simulado com respostas mockadas.
+- Não houve reprodução de uma faixa real no navegador. O player HTML5 está ligado ao `audio_url` retornado pela API, mas o catálogo inicial não contém arquivos de áudio. As 15 faixas iniciais são metadados para reconciliação, não MP3.
+- A inspeção visual end-to-end em navegador não foi concluída neste ambiente; a execução do Chromium foi bloqueada pela política do ambiente de teste.
+- O classificador inicial é heurístico (categoria, título, duração e termos excluídos), não um modelo de IA. Pode exigir revisão humana para evitar falsos positivos.
+- Os títulos iniciais são referências para reconciliar com os canais; não são confirmação de que o vídeo correspondente já foi encontrado nem de que existe áudio armazenado.
+
+## Antes de declarar produção
+
+1. Fazer backup do banco antes de executar `supabase/reset_catalog_v2.sql` (opcional, mas destrutivo para os registros antigos das tabelas de catálogo).
+2. Executar `supabase/schema.sql` e confirmar que o bucket existente `music-audio` está público para leitura.
+3. Publicar o Cloudflare Worker e configurar seus secrets.
+4. Configurar `config.js` com a URL do Worker.
+5. Conectar o GitHub e criar os dois Actions secrets descritos no README.
+6. Confirmar canais oficiais e habilitar somente os artistas cobertos pela autorização aplicável.
+7. Executar uma sincronização, revisar/aprovar uma faixa e testar a ingestão de uma faixa autorizada.
+8. Confirmar que a faixa aparece no catálogo e toca no navegador em desktop e celular.
+
+**Conclusão:** a base de código e os fluxos simulados passaram pelas verificações realizadas. O pacote é uma versão de desenvolvimento pronta para configuração, não um serviço já publicado e com músicas reais tocando. A validação de ponta a ponta depende das contas e credenciais externas.

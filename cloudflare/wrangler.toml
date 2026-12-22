@@ -1,0 +1,9 @@
+name = "breed-music-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-22"
+
+[vars]
+SUPABASE_AUDIO_BUCKET = "music-audio"
+CATALOG_START_DATE = "2020-01-01"
+MAX_PAGES_PER_CHANNEL = "5"
+INCREMENTAL_PAGES_PER_CHANNEL = "2"

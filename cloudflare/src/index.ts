@@ -1,0 +1,467 @@
+interface Env {
+  SUPABASE_URL: string;
+  SUPABASE_SERVICE_ROLE_KEY: string;
+  YOUTUBE_API_KEY: string;
+  INGEST_TOKEN: string;
+  PUBLIC_ORIGIN?: string;
+  SUPABASE_AUDIO_BUCKET?: string;
+  CATALOG_START_DATE?: string;
+  CATALOG_END_DATE?: string;
+  MAX_PAGES_PER_CHANNEL?: string;
+  INCREMENTAL_PAGES_PER_CHANNEL?: string;
+}
+
+interface ArtistRow {
+  id: string;
+  name: string;
+  youtube_channel_id: string;
+  audio_permission_status: string;
+  is_active: boolean;
+  youtube_backfill_complete: boolean;
+  youtube_backfill_page_token: string | null;
+  auto_publish: boolean;
+}
+
+interface VideoRecord {
+  id: string;
+  snippet: { title: string; description?: string; publishedAt: string; categoryId?: string };
+  statistics?: { viewCount?: string };
+  contentDetails?: { duration?: string };
+}
+
+const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' };
+const ALLOWED_AUDIO_TYPES = new Set([
+  'audio/mpeg','audio/mp3','audio/mp4','audio/aac','audio/ogg','audio/wav','audio/x-wav','audio/flac','audio/webm'
+]);
+const MAX_AUDIO_BYTES = 45 * 1024 * 1024;
+
+function json(data: unknown, status = 200, extra: HeadersInit = {}) {
+  return new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...extra } });
+}
+function corsHeaders(env: Env): HeadersInit {
+  return {
+    'access-control-allow-origin': env.PUBLIC_ORIGIN || '*',
+    'access-control-allow-methods': 'GET,POST,OPTIONS,HEAD',
+    'access-control-allow-headers': 'content-type,authorization,range',
+    'access-control-expose-headers': 'content-range,accept-ranges,content-length,content-type',
+    'vary': 'origin'
+  };
+}
+function withCors(response: Response, env: Env) {
+  const headers = new Headers(response.headers);
+  for (const [key, value] of Object.entries(corsHeaders(env))) headers.set(key, value);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+function isAdmin(request: Request, env: Env) {
+  return Boolean(env.INGEST_TOKEN) && request.headers.get('authorization') === `Bearer ${env.INGEST_TOKEN}`;
+}
+
+async function dbRequest(env: Env, path: string, init: RequestInit = {}) {
+  const base = env.SUPABASE_URL.replace(/\/$/, '');
+  const headers = new Headers(init.headers || {});
+  headers.set('apikey', env.SUPABASE_SERVICE_ROLE_KEY);
+  headers.set('authorization', `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`);
+  if (!headers.has('content-type') && init.body) headers.set('content-type', 'application/json');
+  return fetch(`${base}/rest/v1/${path}`, { ...init, headers });
+}
+
+function storageBucket(env: Env): string { return env.SUPABASE_AUDIO_BUCKET || 'music-audio'; }
+function encodeStorageKey(key: string): string { return key.split('/').map(part => encodeURIComponent(part)).join('/'); }
+function publicAudioUrl(env: Env, key: string): string {
+  return `${env.SUPABASE_URL.replace(/\/$/, '')}/storage/v1/object/public/${encodeURIComponent(storageBucket(env))}/${encodeStorageKey(key)}`;
+}
+async function storageRequest(env: Env, key: string, init: RequestInit = {}) {
+  const base = env.SUPABASE_URL.replace(/\/$/, '');
+  const headers = new Headers(init.headers || {});
+  headers.set('apikey', env.SUPABASE_SERVICE_ROLE_KEY);
+  headers.set('authorization', `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`);
+  return fetch(`${base}/storage/v1/object/${encodeURIComponent(storageBucket(env))}/${encodeStorageKey(key)}`, { ...init, headers });
+}
+
+function parseIsoDuration(value = ''): number | null {
+  const match = value.match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);
+  if (!match) return null;
+  return Number(match[1] || 0) * 3600 + Number(match[2] || 0) * 60 + Number(match[3] || 0);
+}
+function normalizeTrackTitle(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+async function youtube<T>(env: Env, resource: string, params: Record<string, string>): Promise<T> {
+  const url = new URL(`https://www.googleapis.com/youtube/v3/${resource}`);
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+  url.searchParams.set('key', env.YOUTUBE_API_KEY);
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`YouTube Data API ${resource}: ${response.status} ${await response.text()}`);
+  return response.json() as Promise<T>;
+}
+
+async function listArtists(env: Env): Promise<ArtistRow[]> {
+  const response = await dbRequest(env,
+    'artists?select=id,name,youtube_channel_id,audio_permission_status,is_active,auto_publish,youtube_backfill_complete,youtube_backfill_page_token&is_active=eq.true&audio_permission_status=neq.excluded&youtube_channel_id=not.is.null&order=name.asc');
+  if (!response.ok) throw new Error(`Supabase artists: ${response.status} ${await response.text()}`);
+  return response.json() as Promise<ArtistRow[]>;
+}
+
+async function syncArtist(env: Env, artist: ArtistRow): Promise<number> {
+  const start = env.CATALOG_START_DATE || '2020-01-01';
+  const end = env.CATALOG_END_DATE || new Date().toISOString().slice(0,10);
+  const backfillComplete = artist.youtube_backfill_complete === true;
+  const pageLimit = backfillComplete
+    ? Math.min(5, Math.max(1, Number(env.INCREMENTAL_PAGES_PER_CHANNEL || 2)))
+    : Math.min(20, Math.max(1, Number(env.MAX_PAGES_PER_CHANNEL || 5)));
+  const channel = await youtube<{items?: Array<{contentDetails?: {relatedPlaylists?: {uploads?: string}}}>}>(env,'channels',{part:'contentDetails',id:artist.youtube_channel_id});
+  const uploads = channel.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
+  if (!uploads) return 0;
+
+  const ids: string[] = [];
+  let pageToken = backfillComplete ? '' : (artist.youtube_backfill_page_token || '');
+  let nextPageToken = '';
+  let reachedStart = false;
+  for (let page = 0; page < pageLimit && !reachedStart; page++) {
+    const params: Record<string,string> = { part:'snippet,contentDetails', playlistId:uploads, maxResults:'50' };
+    if (pageToken) params.pageToken = pageToken;
+    const data = await youtube<{items?: Array<{contentDetails?: {videoId?: string; videoPublishedAt?: string}; snippet?: {publishedAt?: string}}>;nextPageToken?:string}>(env,'playlistItems',params);
+    for (const item of data.items || []) {
+      const videoId = item.contentDetails?.videoId;
+      const published = item.contentDetails?.videoPublishedAt || item.snippet?.publishedAt;
+      if (!videoId || !published) continue;
+      const date = published.slice(0,10);
+      if (date < start) { reachedStart = true; continue; }
+      if (date <= end) ids.push(videoId);
+    }
+    nextPageToken = data.nextPageToken || '';
+    pageToken = nextPageToken;
+    if (!pageToken) break;
+  }
+  const nowBackfillComplete = backfillComplete || reachedStart || !nextPageToken;
+  // Persist the initial backfill cursor. Once the 2020 boundary is reached, future cron runs
+  // only inspect the newest pages instead of walking the entire historical channel repeatedly.
+  await dbRequest(env,`artists?id=eq.${encodeURIComponent(artist.id)}`,{
+    method:'PATCH',headers:{prefer:'return=minimal'},
+    body:JSON.stringify({youtube_backfill_complete:nowBackfillComplete,youtube_backfill_page_token:nowBackfillComplete?null:nextPageToken,last_synced_at:new Date().toISOString()})
+  });
+  if (!ids.length) return 0;
+
+  let upserted = 0;
+  for (let i = 0; i < ids.length; i += 50) {
+    const chunk = ids.slice(i,i+50);
+    const videos = await youtube<{items?:VideoRecord[]}>(env,'videos',{part:'snippet,statistics,contentDetails',id:chunk.join(',')});
+    const rows = (videos.items || []).filter(v => {
+      const date=(v.snippet?.publishedAt || '').slice(0,10);
+      const duration = parseIsoDuration(v.contentDetails?.duration || '') || 0;
+      const title = v.snippet?.title || '';
+      const excluded = /\b(shorts?|live|ao vivo|react|reaction|bastidores|making of|trailer|teaser|entrevista|podcast|vlog|gameplay|an[uú]ncio|announcement|reacting|stream)\b/i.test(title);
+      const musicSignals = /\b(rap|music|m[uú]sica|oficial|official|ost|cypher|personagem|anime|geek)\b/i.test(title);
+      const musicCategory = v.snippet?.categoryId === '10';
+      return date >= start && date <= end && title && duration >= 60 && duration <= 1200 && !excluded && (musicCategory || musicSignals);
+    }).map(v => ({
+      artist_id: artist.id,
+      title: v.snippet.title,
+      description: (v.snippet.description || '').slice(0,5000),
+      release_date: v.snippet.publishedAt.slice(0,10),
+      source_video_id: v.id,
+      source_url: `https://www.youtube.com/watch?v=${v.id}`,
+      view_count: v.statistics?.viewCount ? Number(v.statistics.viewCount) : null,
+      duration_seconds: parseIsoDuration(v.contentDetails?.duration || ''),
+      is_new_release: Date.now() - Date.parse(v.snippet.publishedAt) <= 30 * 24 * 60 * 60 * 1000,
+      status: artist.auto_publish ? 'approved' : 'pending_review',
+      rights_approved: artist.auto_publish === true
+    }));
+    if (!rows.length) continue;
+
+    // Reconcile the existing seed catalog by artist + normalized title so that a
+    // known track receives its source video metadata instead of being duplicated.
+    const existingResponse = await dbRequest(env,`songs?select=id,title,source_video_id,status,rights_approved&artist_id=eq.${encodeURIComponent(artist.id)}&limit=5000`);
+    if (!existingResponse.ok) throw new Error(`Supabase existing songs: ${existingResponse.status} ${await existingResponse.text()}`);
+    const existing = await existingResponse.json() as Array<{id:string;title:string;source_video_id:string|null;status:string;rights_approved:boolean}>;
+    const byVideoId = new Map(existing.filter(x=>x.source_video_id).map(x=>[x.source_video_id as string,x]));
+    const byTitle = new Map<string,Array<{id:string;title:string;source_video_id:string|null;status:string;rights_approved:boolean}>>();
+    for (const item of existing) {
+      const key=normalizeTrackTitle(item.title);
+      const bucket=byTitle.get(key)||[];bucket.push(item);byTitle.set(key,bucket);
+    }
+    const mergeRows: Array<Record<string,unknown>> = [];
+    const createRows: Array<Record<string,unknown>> = [];
+    const claimedSongIds = new Set<string>();
+    const seenTitles = new Set<string>();
+    for (const row of rows) {
+      const titleKey=normalizeTrackTitle(String(row.title));
+      const videoMatch=byVideoId.get(String(row.source_video_id));
+      if (videoMatch) {
+        if (!claimedSongIds.has(videoMatch.id)) {
+          const preserveState = ['approved','published','rejected'].includes(videoMatch.status);
+          mergeRows.push({...row,id:videoMatch.id,...(artist.auto_publish?{status:'approved',rights_approved:true}:preserveState?{status:videoMatch.status,rights_approved:videoMatch.rights_approved}:{status:'pending_review',rights_approved:false})});
+          claimedSongIds.add(videoMatch.id);
+        }
+        continue;
+      }
+      if (seenTitles.has(titleKey)) continue;
+      const titleMatches=byTitle.get(titleKey)||[];
+      const seedMatch=titleMatches.find(x=>!x.source_video_id&&!claimedSongIds.has(x.id));
+      if (seedMatch) {
+        const preserveState = ['approved','published','rejected'].includes(seedMatch.status);
+        mergeRows.push({...row,id:seedMatch.id,...(artist.auto_publish?{status:'approved',rights_approved:true}:preserveState?{status:seedMatch.status,rights_approved:seedMatch.rights_approved}:{status:'pending_review',rights_approved:false})});
+        claimedSongIds.add(seedMatch.id);
+        seenTitles.add(titleKey);
+      } else if (titleMatches.length) {
+        // Same artist/title already points to another video. Keep one catalog
+        // entry and leave the alternate upload for a deliberate human decision.
+        seenTitles.add(titleKey);
+        continue;
+      } else {
+        createRows.push(row);
+        seenTitles.add(titleKey);
+      }
+    }
+    if (mergeRows.length) {
+      const merged=await dbRequest(env,'songs?on_conflict=id',{
+        method:'POST',headers:{prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(mergeRows)
+      });
+      if (!merged.ok) throw new Error(`Supabase seed reconciliation: ${merged.status} ${await merged.text()}`);
+      upserted += mergeRows.length;
+    }
+    if (createRows.length) {
+      const created=await dbRequest(env,'songs?on_conflict=source_video_id',{
+        method:'POST',headers:{prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(createRows)
+      });
+      if (!created.ok) throw new Error(`Supabase song upsert: ${created.status} ${await created.text()}`);
+      upserted += createRows.length;
+    }
+  }
+  return upserted;
+}
+
+async function syncChannels(env: Env) {
+  const artists = await listArtists(env);
+  const result: Array<{artist:string; candidates:number; error?:string}> = [];
+  for (const artist of artists) {
+    try { result.push({artist:artist.name,candidates:await syncArtist(env,artist)}); }
+    catch (error) { result.push({artist:artist.name,candidates:0,error:String(error)}); }
+  }
+  return {checked:artists.length, results:result, synced_at:new Date().toISOString()};
+}
+
+async function getCatalog(request: Request, env: Env) {
+  const response = await dbRequest(env,
+    'songs?select=id,title,release_date,view_count,is_new_release,audio_object_key,artist:artists(name)&status=eq.published&rights_approved=eq.true&audio_object_key=not.is.null&order=release_date.desc.nullslast,view_count.desc.nullslast');
+  if (!response.ok) return json({error:'Não foi possível carregar o catálogo.'},502);
+  const rows = await response.json() as Array<{id:string;title:string;release_date:string|null;view_count:number|null;is_new_release:boolean;audio_object_key:string;artist?:{name:string}|null}>;
+  return json(rows.map(row=>({
+    id:row.id,title:row.title,release_date:row.release_date,view_count:row.view_count,
+    artist:{name:row.artist?.name || 'Artista'},status:'published',is_new_release:row.is_new_release,
+    audio_url:publicAudioUrl(env,row.audio_object_key)
+  })),200,corsHeaders(env));
+}
+
+async function adminArtists(request: Request, env: Env) {
+  if (!isAdmin(request,env)) return json({error:'Não autorizado.'},401);
+  const response = await dbRequest(env,
+    'artists?select=id,name,youtube_channel_id,youtube_channel_url,audio_permission_status,is_active,auto_publish,last_synced_at&audio_permission_status=neq.excluded&order=name.asc');
+  if (!response.ok) return json({error:'Não foi possível carregar os artistas.'},502);
+  return json(await response.json());
+}
+
+
+async function createArtist(request: Request, env: Env) {
+  if (!isAdmin(request,env)) return json({error:'Não autorizado.'},401);
+  let body: {name?:string;channel_input?:string};
+  try { body = await request.json() as typeof body; } catch { return json({error:'JSON inválido.'},400); }
+  const name=String(body.name||'').trim().replace(/\s+/g,' ').slice(0,80);
+  if (!name) return json({error:'Informe o nome do artista.'},400);
+  const slug=name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  if (!slug) return json({error:'Nome de artista inválido.'},400);
+  const channelInput=String(body.channel_input||'').trim();
+  let channelId: string | null = null;
+  if (channelInput) {
+    channelId=await resolveYoutubeChannelId(env,channelInput);
+    if (!channelId) return json({error:'Não consegui resolver esse canal. Use URL oficial, @handle ou ID UC.'},422);
+  }
+  const payload={name,slug,youtube_channel_id:channelId,youtube_channel_url:channelInput||null,audio_permission_status:'pending_written',is_active:false,auto_publish:false};
+  const response=await dbRequest(env,'artists?on_conflict=name',{
+    method:'POST',headers:{prefer:'return=representation,resolution=ignore-duplicates'},body:JSON.stringify(payload)
+  });
+  if (!response.ok) return json({error:'Não foi possível criar o artista. Confira se o nome ou canal já existem.'},409);
+  const rows=await response.json() as Array<{id:string;name:string;slug:string}>;
+  if (!rows[0]) return json({error:'Esse artista já existe no catálogo.'},409);
+  await dbRequest(env,'ingestion_audit',{method:'POST',headers:{prefer:'return=minimal'},body:JSON.stringify({song_id:null,action:'artist_created',actor:'admin',details:{artist_id:rows[0].id,slug}})});
+  return json({ok:true,artist:rows[0]},201);
+}
+
+async function adminCandidates(request: Request, env: Env) {
+  if (!isAdmin(request,env)) return json({error:'Não autorizado.'},401);
+  const response = await dbRequest(env,
+    'songs?select=id,title,description,release_date,source_video_id,source_url,view_count,duration_seconds,status,rights_approved,audio_object_key,audio_provider,audio_source_reference,artist:artists(name,audio_permission_status,is_active,auto_publish)&status=in.(candidate,pending_review,approved)&order=release_date.desc.nullslast');
+  if (!response.ok) return json({error:'Não foi possível carregar os candidatos.'},502);
+  return json(await response.json());
+}
+
+
+async function pipelineTracks(request: Request, env: Env) {
+  if (!isAdmin(request,env)) return json({error:'Não autorizado.'},401);
+  const limit=Math.min(20,Math.max(1,Number(new URL(request.url).searchParams.get('limit')||'8')));
+  const response=await dbRequest(env,
+    `songs?select=id,title,source_video_id,source_url,artist:artists!inner(name,audio_permission_status,is_active,auto_publish)&status=eq.approved&rights_approved=eq.true&audio_object_key=is.null&artist.is_active=eq.true&artist.audio_permission_status=eq.written_confirmed&order=release_date.asc.nullslast&limit=${limit}`);
+  if (!response.ok) return json({error:'Não foi possível consultar a fila automática.'},502);
+  return json(await response.json());
+}
+
+async function resolveYoutubeChannelId(env: Env, input: string): Promise<string | null> {
+  const value = input.trim();
+  const direct = value.match(/UC[a-zA-Z0-9_-]{22}/)?.[0];
+  if (direct) return direct;
+  const handleMatch = value.match(/(?:youtube\.com\/(?:@|c\/|user\/)|^@)([A-Za-z0-9._-]+)/i);
+  const handle = handleMatch?.[1] || (value.startsWith('@') ? value.slice(1) : '');
+  if (!handle) return null;
+  const result = await youtube<{items?:Array<{id:string}>}>(env,'channels',{part:'id',forHandle:handle});
+  return result.items?.[0]?.id || null;
+}
+
+async function updateArtistConfig(request: Request, env: Env) {
+  if (!isAdmin(request,env)) return json({error:'Não autorizado.'},401);
+  let body: {artist_id?:string;channel_input?:string;rights_confirmation?:string;is_active?:boolean;auto_publish?:boolean};
+  try { body = await request.json() as typeof body; } catch { return json({error:'JSON inválido.'},400); }
+  const artistId=String(body.artist_id || '');
+  const channelInput=String(body.channel_input || '').trim();
+  if (!artistId) return json({error:'Informe o artista.'},400);
+  if (body.is_active === true && body.rights_confirmation !== 'confirmed') return json({error:'Confirme a autorização antes de ativar o artista.'},400);
+  let channelId: string | null = null;
+  if (channelInput) {
+    channelId=await resolveYoutubeChannelId(env,channelInput);
+    if (!channelId) return json({error:'Não consegui resolver esse canal. Use o link oficial, @handle ou ID UC do canal.'},422);
+  }
+  if (body.is_active === true && !channelId) return json({error:'Informe o canal oficial antes de ativar o artista.'},400);
+  const patch: Record<string,unknown> = {
+    is_active:body.is_active===true,
+    auto_publish:body.is_active===true && body.auto_publish===true,
+    audio_permission_status:body.is_active===true?'written_confirmed':'pending_written'
+  };
+  if (channelId) {
+    patch.youtube_channel_id=channelId;
+    patch.youtube_channel_url=channelInput;
+    patch.youtube_backfill_complete=false;
+    patch.youtube_backfill_page_token=null;
+  }
+  const update=await dbRequest(env,`artists?id=eq.${encodeURIComponent(artistId)}`,{
+    method:'PATCH',headers:{prefer:'return=representation'},body:JSON.stringify(patch)
+  });
+  if (!update.ok) return json({error:'Não foi possível salvar a configuração do artista.'},502);
+  await dbRequest(env,'ingestion_audit',{method:'POST',headers:{prefer:'return=minimal'},body:JSON.stringify({song_id:null,action:'artist_source_configured',actor:'admin',details:{artist_id:artistId,channel_id:channelId,is_active:body.is_active===true,auto_publish:body.auto_publish===true,rights_confirmation:body.is_active===true}})});
+  const rows=await update.json() as Array<{id:string;name:string;youtube_channel_id:string;is_active:boolean;audio_permission_status:string}>;
+  return json({ok:true,artist:rows[0] || null});
+}
+
+async function adminReview(request: Request, env: Env) {
+  if (!isAdmin(request,env)) return json({error:'Não autorizado.'},401);
+  let body: {song_id?:string;decision?:string;rights_approved?:boolean};
+  try { body = await request.json() as typeof body; } catch { return json({error:'JSON inválido.'},400); }
+  const songId=String(body.song_id || '');
+  if (!songId || !['approve','reject'].includes(String(body.decision))) return json({error:'Informe song_id e decision approve/reject.'},400);
+  const songResponse=await dbRequest(env,`songs?id=eq.${encodeURIComponent(songId)}&select=id,artist_id,source_video_id,source_url`);
+  if (!songResponse.ok) return json({error:'Falha ao consultar faixa.'},502);
+  const songs=await songResponse.json() as Array<{id:string;artist_id:string;source_video_id:string|null;source_url:string|null}>;
+  const song=songs[0];if(!song)return json({error:'Faixa não encontrada.'},404);
+  if(body.decision==='approve' && (!song.source_video_id || !song.source_url)) return json({error:'A faixa ainda não foi vinculada a um vídeo oficial. Sincronize o canal antes de aprovar.'},409);
+  let status:'approved'|'rejected'='rejected';
+  let rightsApproved=false;
+  if(body.decision==='approve'){
+    if(body.rights_approved!==true) return json({error:'Confirme os direitos da faixa antes da aprovação.'},400);
+    const artistResponse=await dbRequest(env,`artists?id=eq.${encodeURIComponent(song.artist_id)}&select=id,audio_permission_status,is_active`);
+    if(!artistResponse.ok)return json({error:'Falha ao consultar artista.'},502);
+    const artists=await artistResponse.json() as Array<{id:string;audio_permission_status:string;is_active:boolean}>;
+    const artist=artists[0];
+    if(!artist || !artist.is_active || artist.audio_permission_status!=='written_confirmed'){
+      return json({error:'Artista sem canal ativo ou autorização escrita habilitada.'},403);
+    }
+    status='approved';rightsApproved=true;
+  }
+  const update=await dbRequest(env,`songs?id=eq.${encodeURIComponent(songId)}`,{
+    method:'PATCH',headers:{prefer:'return=representation'},body:JSON.stringify({status,rights_approved:rightsApproved})
+  });
+  if(!update.ok)return json({error:'Não foi possível salvar a revisão.'},502);
+  await dbRequest(env,'ingestion_audit',{method:'POST',headers:{prefer:'return=minimal'},body:JSON.stringify({song_id:songId,action:status,actor:'admin_review',details:{rights_approved:rightsApproved}})});
+  return json({ok:true,song_id:songId,status,rights_approved:rightsApproved});
+}
+
+async function ingestAudio(request: Request, env: Env) {
+  if (!isAdmin(request,env)) return json({error:'Não autorizado.'},401);
+  const form = await request.formData();
+  const songId = String(form.get('song_id') || '');
+  const file = form.get('file');
+  const rightsConfirmation = String(form.get('rights_confirmation') || '');
+  const sourceProvider = String(form.get('source_provider') || 'authorized_rightsholder_delivery').slice(0,120);
+  const sourceReference = String(form.get('source_reference') || '').slice(0,500);
+  if (!songId || !(file instanceof File)) return json({error:'Envie song_id e file.'},400);
+  if (rightsConfirmation !== 'confirmed') return json({error:'Confirmação de autorização obrigatória.'},400);
+  if (file.size <= 0 || file.size > MAX_AUDIO_BYTES) return json({error:'Arquivo vazio ou maior que 45 MB (limite configurado para o plano gratuito).'},413);
+  if (!ALLOWED_AUDIO_TYPES.has(file.type)) return json({error:'Formato de áudio não permitido.'},415);
+
+  const songResponse = await dbRequest(env,`songs?id=eq.${encodeURIComponent(songId)}&select=id,artist_id,rights_approved,status`);
+  if (!songResponse.ok) return json({error:'Falha ao consultar faixa.'},502);
+  const songs = await songResponse.json() as Array<{id:string;artist_id:string;rights_approved:boolean;status:string}>;
+  const song = songs[0];
+  if (!song) return json({error:'Faixa não encontrada.'},404);
+  if (!song.rights_approved) return json({error:'A faixa ainda não foi aprovada para publicação de áudio.'},403);
+
+  const artistResponse = await dbRequest(env,`artists?id=eq.${encodeURIComponent(song.artist_id)}&select=id,audio_permission_status,is_active`);
+  if (!artistResponse.ok) return json({error:'Falha ao consultar autorização do artista.'},502);
+  const artists = await artistResponse.json() as Array<{id:string;audio_permission_status:string;is_active:boolean}>;
+  const artist=artists[0];
+  if (!artist || !artist.is_active || artist.audio_permission_status !== 'written_confirmed') {
+    return json({error:'O artista não está habilitado para publicação de áudio.'},403);
+  }
+
+  const extension = file.type==='audio/mpeg' || file.type==='audio/mp3' ? 'mp3' : (file.type.split('/')[1] || 'audio').replace('x-wav','wav').replace('mp4','m4a');
+  const key = `tracks/${song.artist_id}/${song.id}.${extension}`;
+  const uploaded = await storageRequest(env,key,{
+    method:'POST',
+    headers:{'content-type':file.type,'cache-control':'public, max-age=31536000, immutable','x-upsert':'true'},
+    body:file
+  });
+  if (!uploaded.ok) return json({error:'O Supabase Storage recusou o arquivo. Verifique o bucket music-audio e o limite de tamanho.'},502);
+  const update = await dbRequest(env,`songs?id=eq.${encodeURIComponent(song.id)}`,{
+    method:'PATCH',headers:{prefer:'return=minimal'},
+    body:JSON.stringify({audio_object_key:key,audio_mime_type:file.type,audio_bytes:file.size,audio_provider:sourceProvider,audio_source_reference:sourceReference || null,status:'published',published_at:new Date().toISOString()})
+  });
+  if (!update.ok) return json({error:'Arquivo armazenado no Supabase, mas falhou a atualização do catálogo.'},502);
+  await dbRequest(env,'ingestion_audit',{method:'POST',headers:{prefer:'return=minimal'},body:JSON.stringify({song_id:song.id,action:'audio_published',actor:'authorized_ingest',details:{mime_type:file.type,size:file.size,source_provider:sourceProvider,source_reference:sourceReference || null}})});
+  return json({ok:true,song_id:song.id,status:'published'});
+}
+
+async function streamAudio(request: Request, env: Env, key: string) {
+  if (!key || key.includes('..')) return json({error:'Arquivo não encontrado.'},404);
+  return Response.redirect(publicAudioUrl(env,key),302);
+}
+
+async function route(request: Request, env: Env): Promise<Response> {
+  const url=new URL(request.url);
+  if (request.method==='OPTIONS') return new Response(null,{status:204,headers:corsHeaders(env)});
+  if (url.pathname==='/api/health' && request.method==='GET') return json({ok:true,service:'BREED MUSIC API',mode:'catalog-and-metadata',audio_ingestion:'supabase-storage',audio_bucket:storageBucket(env),scheduled_discovery:'github-actions-or-manual-sync'});
+  if (url.pathname==='/api/catalog' && request.method==='GET') return getCatalog(request,env);
+  if (url.pathname==='/api/admin/artists' && request.method==='GET') return adminArtists(request,env);
+  if (url.pathname==='/api/admin/artists' && request.method==='POST') return createArtist(request,env);
+  if (url.pathname==='/api/admin/artist' && request.method==='POST') return updateArtistConfig(request,env);
+  if (url.pathname==='/api/admin/candidates' && request.method==='GET') return adminCandidates(request,env);
+  if (url.pathname==='/api/admin/pipeline/tracks' && request.method==='GET') return pipelineTracks(request,env);
+  if (url.pathname==='/api/admin/review' && request.method==='POST') return adminReview(request,env);
+  if (url.pathname==='/api/admin/sync' && request.method==='POST') {
+    if (!isAdmin(request,env)) return json({error:'Não autorizado.'},401);
+    return json(await syncChannels(env));
+  }
+  if (url.pathname==='/api/admin/ingest' && request.method==='POST') return ingestAudio(request,env);
+  if (url.pathname.startsWith('/audio/') && ['GET','HEAD'].includes(request.method)) {
+    const key=decodeURIComponent(url.pathname.slice('/audio/'.length));
+    return streamAudio(request,env,key);
+  }
+  return json({error:'Rota não encontrada.'},404);
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    try { return withCors(await route(request,env),env); }
+    catch (error) { console.error(error); return withCors(json({error:'Erro interno da API.'},500),env); }
+  },
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(syncChannels(env).then(result=>console.log('BREED scheduled sync',JSON.stringify(result))).catch(error=>console.error('BREED scheduled sync failed',error)));
+  }
+};
