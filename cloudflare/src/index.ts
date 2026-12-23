@@ -245,7 +245,7 @@ async function syncChannels(env: Env) {
 
 async function getCatalog(request: Request, env: Env) {
   const response = await dbRequest(env,
-    'songs?select=id,title,release_date,view_count,is_new_release,audio_object_key,artist:artists(name)&status=eq.published&rights_approved=eq.true&audio_object_key=not.is.null&order=release_date.desc.nullslast,view_count.desc.nullslast'
+    'songs?select=id,title,release_date,view_count,is_new_release,audio_object_key&status=eq.published&rights_approved=eq.true&audio_object_key=not.is.null&order=release_date.desc.nullslast,view_count.desc.nullslast'
   );
 
   if (!response.ok) {
