@@ -141,8 +141,7 @@
     setTrackLabel(track);
     createPlayer(videoId,true);
     if (!playerReady) { pendingVideoId = videoId; pendingAutoplay = true; }
-    const dock = ensureDock();
-    if (dock) dock.scrollIntoView?.({block:'nearest'});
+    ensureDock();
   }
 
   function playNext(direction) {
