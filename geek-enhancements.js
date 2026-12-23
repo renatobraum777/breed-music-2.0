@@ -138,8 +138,7 @@
     currentIndex = queue.findIndex(t => t.videoId === videoId);
     setTrackLabel(track);
     createPlayer(videoId,true);
-    if (playerReady) player.loadVideoById(videoId);
-    else { pendingVideoId = videoId; pendingAutoplay = true; }
+    if (!playerReady) { pendingVideoId = videoId; pendingAutoplay = true; }
     const dock = ensureDock();
     if (dock) dock.scrollIntoView?.({block:'nearest'});
   }
@@ -252,7 +251,6 @@
       return;
     }
     const action = event.target.closest('[data-action]')?.dataset.action;
-    if (!currentIndex < 0 && player) return;
     if (currentIndex < 0 || !player) return;
     if (['toggle-play','previous','next','shuffle','repeat'].includes(action)) {
       event.preventDefault();
