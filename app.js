@@ -137,7 +137,7 @@
     const sorted = [...state.catalog].sort((a,b) => (b.view_count ?? -1) - (a.view_count ?? -1));
     const top = sorted.slice(0,6);
     const hasViews = state.catalog.some(s => s.view_count !== null && s.view_count !== undefined);
-    const recent = state.catalog.filter(s => s.status === 'published' && s.audio_url && s.is_new_release).sort((a,b) => (b.release_date || '').localeCompare(a.release_date || '')).slice(0,4);
+    const recent = state.catalog.filter(s => s.status === 'published' && (s.audio_url || s.youtube_video_id) && s.is_new_release).sort((a,b) => (b.release_date || '').localeCompare(a.release_date || '')).slice(0,4);
     return `
       <section class="hero" aria-label="Apresentação BREED MUSIC">
         <div class="hero-copy"><span class="hero-kicker">♛ ANIME · GAMES · CULTURA GEEK</span><h2>SEU UNIVERSO.<br><span>SUA TRILHA SONORA.</span></h2><p>Rap geek, personagens, batalhas e histórias que atravessam animes e games. Um espaço feito para descobrir artistas e acompanhar cada lançamento.</p><div class="hero-actions"><button class="button-primary" data-action="navigate" data-page="catalog">▶ Explorar catálogo</button><button class="button-quiet" data-action="navigate" data-page="artists">♙ Conhecer artistas</button></div></div>
@@ -158,7 +158,7 @@
         </div>
       </section>
       <section class="section-block">${sectionHeading(hasViews?'Mais ouvidas':'Primeiras faixas em preparação',hasViews?'Faixas ordenadas pelas visualizações informadas pelo canal.':'Metadados iniciais organizados; a sincronização confirma títulos, datas e números oficiais.','Ver catálogo','catalog')}
-        ${top.length ? `<div class="track-grid">${top.map(card).join('')}</div>` : `<div class="empty-state"><strong>O catálogo está sendo conectado</strong>Os canais oficiais serão sincronizados para preencher as faixas e preparar os áudios.</div>`}
+        ${top.length ? `<div class="track-grid">${top.map(card).join('')}</div>` : `<div class="empty-state"><strong>O catálogo está sendo conectado</strong>As faixas dos canais oficiais serão conectadas para tocar diretamente pelo YouTube.</div>`}
       </section>
       <section class="section-block">${sectionHeading('Artistas da comunidade','Acesse a biblioteca individual de cada artista.','Ver todos','artists')}
         <div class="artist-grid">${artists.slice(0,8).map(artistCard).join('')}</div>
@@ -392,10 +392,17 @@
   function playTrack(id, queue = state.catalog) {
     const song=state.catalog.find(s=>s.id===id);if(!song)return;
     state.current=song;state.queue=queue.map(x=>x.id);
+    if(song.youtube_video_id && window.__breedPlayYouTube){
+      state.history=[id,...state.history.filter(x=>x!==id)].slice(0,80);
+      writeStore(STORE.history,state.history);
+      updatePlayer();
+      window.__breedPlayYouTube(song);
+      return;
+    }
     const source=song.audio_url;
     if(!source){
       audio.pause();audio.removeAttribute('src');audio.load();
-      updatePlayer();toast(`“${song.title}” já está no catálogo, mas o áudio ainda não foi publicado. Confira a Gestão para acompanhar a sincronização.`);return;
+      updatePlayer();toast(`“${song.title}” ainda não tem um link de reprodução disponível.`);return;
     }
     audio.preload='auto';audio.preload='auto';audio.src=source;audio.play().then(()=>updatePlayer()).catch(()=>{updatePlayer();toast('O navegador não conseguiu iniciar a reprodução.');});
     state.history=[id,...state.history.filter(x=>x!==id)].slice(0,80);writeStore(STORE.history,state.history);updatePlayer();
