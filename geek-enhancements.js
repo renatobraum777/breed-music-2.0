@@ -48,7 +48,7 @@
 
   function ensureDock() {
     const dock = document.querySelector('#breed-yt-dock');
-    if (dock) dock.hidden = false;
+    if (dock) dock.classList.add('is-open');
     return dock;
   }
 
@@ -77,7 +77,7 @@
   function createPlayer(videoId, autoplay) {
     pendingVideoId = videoId;
     pendingAutoplay = autoplay;
-    ensureDock();
+    if (videoId) ensureDock();
     if (player) {
       if (playerReady) {
         if (autoplay) player.loadVideoById(videoId);
@@ -89,7 +89,7 @@
     player = new window.YT.Player('breed-yt-player', {
       width: '200',
       height: '200',
-      videoId,
+      videoId: videoId || undefined,
       playerVars: {autoplay:0, controls:1, rel:0, modestbranding:1, playsinline:1, enablejsapi:1, origin:location.origin},
       events: {
         onReady: event => {
@@ -126,7 +126,7 @@
     const previous = window.onYouTubeIframeAPIReady;
     window.onYouTubeIframeAPIReady = () => {
       if (typeof previous === 'function') previous();
-      if (pendingVideoId) createPlayer(pendingVideoId,pendingAutoplay);
+      createPlayer(pendingVideoId || '', !!pendingVideoId && pendingAutoplay);
     };
   }
 
@@ -296,7 +296,7 @@
   document.querySelector('#breed-yt-close')?.addEventListener('click',() => {
     if (playerReady && player) player.stopVideo();
     const dock = document.querySelector('#breed-yt-dock');
-    if (dock) dock.hidden = true;
+    if (dock) dock.classList.remove('is-open');
   });
 
   const root = document.querySelector('#app-view');
