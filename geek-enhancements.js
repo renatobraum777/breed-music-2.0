@@ -13,6 +13,7 @@
   let repeatTrack = false;
   let shuffleTracks = false;
   let progressTimer = null;
+  let currentTrack = null;
 
   const luffyImage = 'https://pnganime.com/web/image-thumbnails/82/504-lg.png';
   const ichigoImage = 'https://www.vhv.rs/dpng/d/420-4207068_bleach-pngs-hd-ichigo-kurosaki-transparent-png.png';
@@ -133,6 +134,7 @@
     const videoId = button.dataset.videoId;
     if (!videoId) return;
     const track = {videoId,title:button.dataset.title||'Faixa do YouTube',artist:button.dataset.artist||'Artista'};
+    currentTrack = track;
     const allButtons = [...document.querySelectorAll('[data-breed-yt-play]')];
     queue = allButtons.map(b => ({videoId:b.dataset.videoId,title:b.dataset.title,artist:b.dataset.artist})).filter(t => t.videoId);
     currentIndex = queue.findIndex(t => t.videoId === videoId);
@@ -169,6 +171,10 @@
   }
 
   function enhanceHome() {
+    if (currentTrack) {
+      setTrackLabel(currentTrack);
+      if (playerReady && player) updatePlayingState(player.getPlayerState());
+    }
     const view = document.querySelector('#app-view');
     if (!view) return;
     const hero = view.querySelector('.hero');
@@ -278,6 +284,15 @@
     }
     if (event.target.id === 'volume') player.setVolume(Math.round(Number(event.target.value)*100));
   },true);
+
+  window.__breedPlayYouTube = track => {
+    if (!track?.youtube_video_id) return;
+    currentTrack = {videoId:track.youtube_video_id,title:track.title||'Faixa do YouTube',artist:track.artist||'Artista'};
+    setTrackLabel(currentTrack);
+    loadYoutubeApi();
+    createPlayer(currentTrack.videoId,true);
+    if (!playerReady) { pendingVideoId=currentTrack.videoId; pendingAutoplay=true; }
+  };
 
   document.querySelector('#breed-yt-close')?.addEventListener('click',() => {
     if (playerReady && player) player.stopVideo();
