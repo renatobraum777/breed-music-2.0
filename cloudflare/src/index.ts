@@ -1,4 +1,5 @@
-// Atualização para testar a implantação no Cloudflare
+
+ // Atualização para testar a implantação no Cloudflare
 interface Env {
   SUPABASE_URL: string;
   SUPABASE_SERVICE_ROLE_KEY: string;
@@ -245,7 +246,7 @@ async function syncChannels(env: Env) {
 
 async function getCatalog(request: Request, env: Env) {
   const response = await dbRequest(env,
-    'songs?select=id,title,release_date,view_count,is_new_release,source_video_id,artist:artists(name)&status=neq.rejected&source_video_id=not.is.null&order=release_date.desc.nullslast,view_count.desc.nullslast'
+    'songs?select=id,title,release_date,view_count,is_new_release,status,audio_object_key,artist:artists(name)&status=eq.published&audio_object_key=not.is.null&rights_approved=eq.true&order=release_date.desc.nullslast,view_count.desc.nullslast'
   );
 
   if (!response.ok) {
@@ -255,7 +256,7 @@ async function getCatalog(request: Request, env: Env) {
     return json({
       error: 'Não foi possível carregar o catálogo.',
       diagnostic: details.slice(0, 1500)
-    }, 502, corsHeaders(env));
+    }, 502);
   }
 
   const rows = await response.json() as Array<{
@@ -264,7 +265,8 @@ async function getCatalog(request: Request, env: Env) {
     release_date: string | null;
     view_count: number | null;
     is_new_release: boolean;
-    source_video_id: string;
+    status: string;
+    audio_object_key: string;
     artist?: { name: string } | null;
   }>;
 
@@ -274,11 +276,13 @@ async function getCatalog(request: Request, env: Env) {
     release_date: row.release_date,
     view_count: row.view_count,
     artist: { name: row.artist?.name || 'Artista' },
-    status: 'published',
+    status: row.status,
     is_new_release: row.is_new_release,
-    youtube_video_id: row.source_video_id,
-    youtube_url: `https://www.youtube.com/watch?v=${row.source_video_id}`
-  })), 200, corsHeaders(env));
+    audio_url: new URL(
+      `/audio/${encodeStorageKey(row.audio_object_key)}`,
+      request.url
+    ).toString()
+  })));
 }
 
 async function adminArtists(request: Request, env: Env) {
