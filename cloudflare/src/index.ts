@@ -466,13 +466,14 @@ type YTSearchItem = {id?:{videoId?:string};snippet?:{title?:string;description?:
 type YTVideo = {id:string;snippet:{title:string;description?:string;publishedAt:string;thumbnails?:Record<string,{url:string}>};statistics?:{viewCount?:string};contentDetails?:{duration?:string};status?:{embeddable?:boolean;privacyStatus?:string}};
 const GEEK_ARTISTS:GeekArtistConfig[]=[
  {slug:'basara',name:'Basara',handle:'BasaraMusic',channelId:'UCNVyVWsvo0NBdAvMi111BzQ',aliases:[],description:'Rap geek, animes e universos de cultura pop.'},
- {slug:'m4rkim',name:'M4rkim',handle:'M4rkim',channelId:'UC8F_XIeG-FYJ8ezSB352MYg',aliases:['Marquin'],description:'Rap geek, personagens de anime, séries e games.'},
+ {slug:'m4rkim',name:'M4rkim',handle:'M4rkim',channelId:'UC8F_XIeG-FYJ8ezSB352MYg',aliases:[],description:'Rap geek, personagens de anime, séries e games.'},
  {slug:'henrique-mendonca',name:'Henrique Mendonça',handle:'henriquemendonca',channelId:'UCEUyKlyA1ePwt0cqr24B4iw',aliases:['Rick Mendonça'],description:'Rap geek, anime, games e narrativas originais.'},
  {slug:'enygma',name:'Enygma',handle:'Enygma_Music',channelId:'UCLF8_zKbdb5plxlpZV2KS2Q',aliases:['Enigma'],description:'Rap geek autoral e narrativas de personagens.'},
- {slug:'mhrap',name:'MHRAP',handle:'mhrapoficial',aliases:[],description:'Trap e rap geek brasileiro.'},
+ {slug:'mhrap',name:'MHRAP',handle:'mhrapoficial',channelId:'UC_4PRrKey0iv18cqHuj9CLA',aliases:[],description:'Trap e rap geek brasileiro.'},
  {slug:'vmz',name:'VMZ',handle:'VMZoficial',channelId:'UCgnKIwH7COU1ellkhepcvEg',aliases:[],description:'Rap geek, anime, games e histórias autorais.'},
- {slug:'anirap',name:'AniRap',handle:'AniRap',channelId:'UCXBPFEVfOPPBop4-ICdA0iA',aliases:['Aine Rap'],description:'Rap de anime e cultura pop.'},
+ {slug:'anirap',name:'AniRap',handle:'AniRap',channelId:'UCXBPFEVfOPPBop4-ICdA0iA',aliases:[],description:'Rap de anime e cultura pop.'},
  {slug:'tk-raps',name:'TK RAPS',handle:'TKRAPS',channelId:'UCemKUCHgBD12_p0RkfO-2pw',aliases:[],description:'Rap geek de anime, séries e quadrinhos.'},
+ {slug:'aine-rap',name:'Aine Rap',handle:'',aliases:[],description:'Perfil solicitado; canal oficial ainda não identificado.'},
  {slug:'7-minutoz',name:'7 Minutoz',handle:'7minutoz',channelId:'UCe6pKugTDyOPT1Md2DTybbQ',aliases:[],description:'Grupo brasileiro de rap geek e Nerd Hits.'},
  {slug:'neko',name:'Neko',handle:'n3koficial',channelId:'UCiqceYOrM7tM5RYsFCqffUQ',aliases:[],description:'Rap geek de anime, jogos e cultura pop.'},
  {slug:'kaito',name:'Kaito',handle:'KaitoOFC',channelId:'UCV1F-Pmha31LMq5T7E5VeEA',aliases:['Kaito Rapper'],description:'Rap geek de anime, jogos e cultura pop.'},
@@ -527,7 +528,7 @@ async function discoverGeekArtist(env:Env,artist:GeekArtistConfig,channel:YTChan
  popular.forEach(v=>{if(chosen.length<15)add(v,'Destaque')});
  recent.forEach(v=>{if(chosen.length<15)add(v,'Destaque')});
  return {
-  slug:artist.slug,name:artist.name,handle:artist.handle,aliases:artist.aliases,
+  slug:artist.slug,name:channel.snippet?.title||artist.name,handle:artist.handle,aliases:artist.aliases,
   channelUrl:'https://www.youtube.com/@'+artist.handle,
   description:artist.description,
   avatarUrl:youtubeThumb({snippet:channel.snippet}),
@@ -550,7 +551,7 @@ async function getGeekCatalog(request:Request,env:Env):Promise<Response>{
  const fixedIds=GEEK_ARTISTS.map(a=>a.channelId).filter((x):x is string=>Boolean(x));
  const fixed=await youtube<{items?:YTChannel[]}>(env,'channels',{part:'snippet,brandingSettings',id:fixedIds.join(',')});
  const channelMap=new Map((fixed.items||[]).map(c=>[c.id,c]));
- const missing=GEEK_ARTISTS.filter(a=>!a.channelId);
+ const missing=GEEK_ARTISTS.filter(a=>!a.channelId && a.handle);
  const resolved=await Promise.all(missing.map(async a=>{
   try{return {slug:a.slug,channel:await getChannelForGeekArtist(env,a)}}catch{return {slug:a.slug,channel:null}}
  }));

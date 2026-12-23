@@ -28,7 +28,7 @@
     adminToken: '', adminArtists: [], adminCandidates: [], adminLoading: false
   };
   const audio = new Audio();
-  audio.preload = 'metadata';
+  audio.preload = 'auto';
   audio.volume = 0.8;
   const appView = $('#app-view');
 
@@ -97,7 +97,7 @@
       <div class="track-bottom"><span class="track-year">${html(prettyYear(song.release_date))}</span><div class="track-actions">
         <button class="round-action ${liked?'is-liked':''}" data-action="favorite" data-id="${html(song.id)}" aria-label="${liked?'Remover dos':'Adicionar aos'} favoritos">${liked?'♥':'♡'}</button>
         <button class="round-action" data-action="add-playlist" data-id="${html(song.id)}" aria-label="Adicionar à playlist">＋</button>
-        <button class="round-action play-card" data-action="play" data-id="${html(song.id)}" aria-label="Reproduzir ${html(song.title)}">▶</button>
+        <button class="round-action play-card" data-action="play" data-id="${html(song.id)}" data-audio-url="${html(song.audio_url || '')}" aria-label="Reproduzir ${html(song.title)}">▶</button>
       </div></div>
       <div class="track-bottom"><span>${badge}</span><span class="track-year">${song.view_count == null ? '—' : html(prettyViews(song.view_count))}</span></div>
     </article>`;
@@ -109,7 +109,10 @@
       [/henrique mendonça/, ['artist-card-flame','☀','ÉPICO · ANIME']],
       [/m4rkim/, ['artist-card-cosmic','∞','MULTIVERSO · GEEK']],
       [/basara/, ['artist-card-ninja','⚔','BATALHAS · ANIME']],
-      [/marquin/, ['artist-card-shadow','✦','RAP GEEK · BR']]
+      [/mhrap/, ['artist-card-shadow','✦','RAP GEEK · BR']],
+      [/tk raps/, ['artist-card-lightning','⚡','RAP GEEK · BR']],
+      [/enygma/, ['artist-card-mist','✧','RAP GEEK · BR']],
+      [/vmz/, ['artist-card-cosmic','☄','RAP GEEK · BR']]
     ];
     return map.find(([re]) => re.test(n))?.[1] || ['artist-card-default','🎧','RAP GEEK'];
   }
@@ -390,7 +393,7 @@
       audio.pause();audio.removeAttribute('src');audio.load();
       updatePlayer();toast(`“${song.title}” já está no catálogo, mas o áudio ainda não foi publicado. Confira a Gestão para acompanhar a sincronização.`);return;
     }
-    audio.src=source;audio.play().then(()=>updatePlayer()).catch(()=>{updatePlayer();toast('O navegador não conseguiu iniciar a reprodução.');});
+    audio.preload='auto';audio.preload='auto';audio.src=source;audio.play().then(()=>updatePlayer()).catch(()=>{updatePlayer();toast('O navegador não conseguiu iniciar a reprodução.');});
     state.history=[id,...state.history.filter(x=>x!==id)].slice(0,80);writeStore(STORE.history,state.history);updatePlayer();
   }
 

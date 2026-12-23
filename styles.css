@@ -57,3 +57,40 @@ a{color:inherit;text-decoration:none}.skip-link{position:fixed;top:-60px;left:12
 .hero .button-primary{box-shadow:0 8px 26px #8b35c955}.artist-cover{isolation:isolate}.artist-cover:after{content:'';position:absolute;inset:auto -25% -48% 25%;height:85%;border-radius:50%;background:radial-gradient(circle,#b66af044,transparent 68%);z-index:-1}.admin-upload .admin-muted{font-size:10px}.empty-state strong{color:#f4eaff}
 
 .admin-add-artist-form{display:grid;grid-template-columns:minmax(150px,1fr) minmax(220px,1.4fr) auto;gap:10px;align-items:end;padding:14px;border:1px solid #372644;border-radius:13px;background:#120e19;margin:14px 0}.admin-add-artist-form .text-field{height:39px}.admin-add-artist-form .button-primary{white-space:nowrap;height:39px}@media(max-width:620px){.admin-add-artist-form{grid-template-columns:1fr}.admin-add-artist-form .button-primary{width:100%}}
+
+/* BREED MUSIC · camada visual renovada */
+:root{--sidebar:270px;--player:100px}
+body{font-size:16px}
+.nav-link{font-size:14px;padding:13px 13px;gap:14px}
+.nav-icon{font-size:21px}
+.sidebar-label{font-size:10px}
+.topbar h1{font-size:clamp(23px,2.5vw,32px)}
+.hero{min-height:350px;padding:42px clamp(28px,4vw,58px);border-radius:26px}
+.hero h2{font-size:clamp(40px,5.5vw,74px)}
+.hero p{font-size:15px;line-height:1.7}
+.hero-kicker{font-size:10px}
+.section-heading h2{font-size:22px}
+.section-heading p,.track-meta-copy small,.artist-card>small{font-size:12px}
+.artist-grid{gap:18px}
+.artist-card{min-height:250px;border-radius:18px;overflow:hidden}
+.artist-cover{min-height:150px}
+.track-card{border-radius:17px}
+.player-bar{min-height:var(--player)}
+.player-track-copy strong{font-size:14px}
+.audio-state{font-size:11px}
+.geek-channel-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}
+.geek-channel-card{position:relative;display:flex;flex-direction:column;min-height:220px;overflow:hidden;border:1px solid #49335e;border-radius:18px;background:#15101e;transition:transform .22s,border-color .22s}
+.geek-channel-card:hover{transform:translateY(-5px);border-color:#b76af1}
+.geek-channel-banner{height:86px;background:linear-gradient(120deg,#48236a,#171020);background-size:cover;background-position:center}
+.geek-channel-avatar{width:76px;height:76px;margin:-39px 0 0 17px;border:4px solid #15101e;border-radius:50%;object-fit:cover;background:#271934}
+.geek-channel-name{font-size:16px;font-weight:850;padding:9px 16px 0}
+.geek-channel-meta{font-size:11px;color:#a99bb6;padding:4px 16px 16px}
+.geek-channel-link{position:absolute;inset:0;z-index:2}
+.geek-featured-heading{margin:30px 0 15px}
+.geek-featured-heading h2{font-size:22px;margin:0}
+.geek-featured-heading p{font-size:12px;color:#a99bb6;margin:4px 0}
+.geek-profile-avatar{width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid #a855f7;box-shadow:0 0 28px #a855f744}
+.geek-profile-banner{width:100%;height:180px;object-fit:cover;border-radius:18px;margin-bottom:18px}
+.geek-profile-card{display:flex;align-items:center;gap:18px;padding:22px;border:1px solid #49335e;border-radius:20px;background:linear-gradient(110deg,#251332,#110e19)}
+@media(max-width:900px){:root{--sidebar:220px}.hero{grid-template-columns:1fr}.mascot-stage{min-height:170px}.geek-channel-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){:root{--sidebar:0px;--player:126px}.nav-link{font-size:13px}.hero{padding:26px 22px}.hero h2{font-size:42px}.geek-channel-grid{grid-template-columns:1fr 1fr}.geek-channel-card{min-height:190px}.geek-channel-banner{height:68px}.geek-channel-avatar{width:62px;height:62px;margin-top:-32px}}
