@@ -97,7 +97,7 @@
       <div class="track-bottom"><span class="track-year">${html(prettyYear(song.release_date))}</span><div class="track-actions">
         <button class="round-action ${liked?'is-liked':''}" data-action="favorite" data-id="${html(song.id)}" aria-label="${liked?'Remover dos':'Adicionar aos'} favoritos">${liked?'♥':'♡'}</button>
         <button class="round-action" data-action="add-playlist" data-id="${html(song.id)}" aria-label="Adicionar à playlist">＋</button>
-        <button class="round-action play-card" data-action="play" data-id="${html(song.id)}" aria-label="Reproduzir ${html(song.title)}">▶</button>
+        <button class="round-action play-card" data-action="play" data-id="${html(song.id)}" data-audio-url="${html(song.audio_url || '')}" aria-label="Reproduzir ${html(song.title)}">▶</button>
       </div></div>
       <div class="track-bottom"><span>${badge}</span><span class="track-year">${song.view_count == null ? '—' : html(prettyViews(song.view_count))}</span></div>
     </article>`;
