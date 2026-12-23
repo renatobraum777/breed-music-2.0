@@ -158,3 +158,46 @@ body{font-size:16px}
   background-position:center,48% 18%,73% 8%,0 0,center;
   opacity:.52;
 }
+
+
+/* BREED MUSIC · redesign editorial / neon-cinema */
+:root{--bg:#07060c;--panel:#100d18;--line:#30213f;--line2:#65428a;--accent:#b66cff;--player:100px}
+body{background:radial-gradient(ellipse at 72% -15%,#32164b 0,transparent 36%),#07060c}
+.sidebar{background:linear-gradient(180deg,#0d0914f7,#08070df7);border-right:1px solid #392449}
+.brand-mark,.mobile-anime-mark{background:linear-gradient(145deg,#2b1040,#0b0812);border:1px solid #b66cff88;box-shadow:0 0 26px #a855f733,inset 0 1px #fff3}
+.brand-anime-face{filter:drop-shadow(0 2px 8px #a855f799)}
+.brand-copy strong{letter-spacing:.12em}
+.brand-copy em,.mobile-brand em{color:#c084fc}
+.topbar{background:linear-gradient(180deg,#0b0812ee,#0b0812b8);backdrop-filter:blur(18px);border-bottom:1px solid #30213f}
+.topbar-context .eyebrow{color:#c084fc;letter-spacing:.22em}
+.hero.geek-hero{position:relative;min-height:510px;padding:clamp(30px,4vw,60px);border:1px solid #7e4aaa;border-radius:28px;background:radial-gradient(ellipse at 78% 45%,#783db955,transparent 43%),linear-gradient(115deg,#100b19 0%,#130c20 52%,#08070e 100%);box-shadow:0 32px 100px #000b,0 0 70px #8b35c91a;isolation:isolate}
+.hero.geek-hero:before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:linear-gradient(90deg,#090710 0%,#100a1bdc 35%,#100a1b55 74%,#100a1b33 100%),radial-gradient(circle at 75% 35%,#d9a5ff44 0 1px,transparent 2px);background-size:100% 100%,32px 32px;opacity:.95}
+.hero.geek-hero:after{content:"BREED MUSIC  /  ANIME SOUND UNIVERSE";position:absolute;right:28px;top:22px;color:#f1d9ff55;font-size:9px;letter-spacing:.28em;font-weight:900}
+.hero.geek-hero .hero-copy{max-width:49%;z-index:5}
+.hero.geek-hero .hero-kicker{display:inline-flex;padding:9px 13px;border:1px solid #a855f788;border-radius:999px;background:#1b1029;color:#e9d5ff;letter-spacing:.18em;font-weight:900}
+.hero.geek-hero h2{font-size:clamp(42px,5.2vw,76px);line-height:.94;letter-spacing:-.055em;text-shadow:0 8px 38px #000}
+.hero.geek-hero h2 span{background:linear-gradient(90deg,#fff 0%,#e9caff 48%,#a855f7 100%);background-clip:text;-webkit-background-clip:text;color:transparent}
+.hero.geek-hero p{max-width:470px;color:#d6c7e2;line-height:1.75;font-size:14px}
+.hero.geek-hero .hero-actions{gap:12px}
+.hero.geek-hero .button-primary{background:linear-gradient(115deg,#9333ea,#6d28d9);border:1px solid #d8b4fe;box-shadow:0 10px 32px #9333ea55}
+.hero.geek-hero .mascot-stage{position:absolute;right:-1%;bottom:0;width:61%;height:100%;min-height:0;display:flex;align-items:flex-end;justify-content:center;overflow:visible;z-index:2;pointer-events:none}
+.geek-mascot-glow{position:absolute;inset:22% 5% 0;border-radius:50%;background:radial-gradient(ellipse,#b66cff77 0%,#54207944 42%,transparent 72%);filter:blur(34px)}
+.geek-mascots{position:relative;width:100%;height:100%;display:flex;align-items:flex-end;justify-content:center;perspective:1100px}
+.geek-character{position:relative;width:53%;height:95%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 24px 24px #000c) drop-shadow(0 0 24px #b66cff66);transform-style:preserve-3d;animation:breed-float 7s ease-in-out infinite}
+.geek-character-luffy{z-index:2;transform:translateX(9%) rotateY(-9deg) scale(1.08)}
+.geek-character-ichigo{z-index:1;transform:translateX(-8%) rotateY(9deg) scale(1.04);animation-delay:-3.5s}
+@keyframes breed-float{0%,100%{translate:0 0}50%{translate:0 -8px}}
+.home-stats .stat-card,.category-card,.track-card,.artist-card{border-color:#342441;background:linear-gradient(145deg,#171020,#0e0b14)}
+.section-heading h2,.geek-featured-heading h2{letter-spacing:-.03em}
+.section-block{margin-top:38px}
+.breed-yt-dock{opacity:0;visibility:hidden;pointer-events:none;transform:translateY(12px);transition:opacity .18s ease,transform .18s ease,visibility .18s}
+.breed-yt-dock.is-open{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0)}
+.breed-yt-dock{width:250px;padding:11px;background:#0d0914f5;border-color:#a855f7;box-shadow:0 20px 70px #000d,0 0 30px #9333ea22}
+#breed-yt-player,#breed-yt-player iframe{width:220px;height:124px}
+#breed-yt-player{overflow:hidden;border-radius:9px;background:#050407}
+.breed-yt-dock p{margin-top:8px}
+.player-bar{border-top:1px solid #5b3678;background:#0b0813f5;box-shadow:0 -12px 40px #0008}
+.play-main{background:linear-gradient(135deg,#c084fc,#7e22ce);box-shadow:0 0 22px #a855f766}
+@media(max-width:900px){.hero.geek-hero{min-height:440px}.hero.geek-hero .hero-copy{max-width:57%}.hero.geek-hero .mascot-stage{width:58%}}
+@media(max-width:620px){.hero.geek-hero{min-height:455px;padding:24px 20px}.hero.geek-hero .hero-copy{max-width:100%}.hero.geek-hero h2{font-size:clamp(36px,10vw,50px)}.hero.geek-hero p{max-width:68%;font-size:11px}.hero.geek-hero .mascot-stage{width:100%;height:58%;right:-6%;bottom:0}.geek-character{height:100%;width:55%}.breed-yt-dock{right:8px;bottom:calc(var(--player) + 8px);width:230px}#breed-yt-player,#breed-yt-player iframe{width:208px;height:117px}}
+@media(prefers-reduced-motion:reduce){.geek-character{animation:none}}
