@@ -1,18 +1,65 @@
-
 (() => {
   'use strict';
 
-  const base = (window.BREED_CONFIG?.API_BASE_URL || '').replace(/\/$/, '');
+  /*
+   * BREED MUSIC 2.0
+   *
+   * Este arquivo cuida somente de:
+   * - Personalização visual da página inicial;
+   * - Identificação de artistas;
+   * - Exibição de metadados do catálogo;
+   * - Links para conferência de canais oficiais.
+   *
+   * Ele NÃO reproduz vídeos nem áudios.
+   * A reprodução de áudio autorizado pertence ao app.js,
+   * utilizando os arquivos cadastrados no Supabase.
+   */
+
+  function getApiBase() {
+    const configuredBase = window.BREED_CONFIG?.API_BASE_URL;
+
+    if (!configuredBase) return '';
+
+    try {
+      const url = new URL(configuredBase);
+
+      if (url.protocol !== 'https:') return '';
+
+      return url.href.replace(/\/+$/, '');
+    } catch {
+      return '';
+    }
+  }
+
+  const base = getApiBase();
 
   function normalizeKey(value) {
-    return String(value || '')
+    return String(value ?? '')
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
       .replace(/[^a-z0-9]/g, '');
   }
 
-  // Unihap, Uni Hap e uni-hap são identificados como o mesmo artista.
+  /*
+   * Alguns nomes podem chegar com grafias antigas
+   * nos metadados da API.
+   *
+   * Os aliases servem apenas para identificar o artista.
+   * O nome exibido sempre será o nome canônico.
+   */
+
+  const keyAliases = {
+    marquin: 'm4rkim',
+    rickmendonca: 'henriquemendonca'
+  };
+
+  function canonicalKey(value) {
+    const key = normalizeKey(value);
+
+    return keyAliases[key] || key;
+  }
+
   const wanted = new Set([
     'vmz',
     'm4rkim',
@@ -47,15 +94,28 @@
 
   let artistData = [];
 
-  const luffyImage = 'https://pnganime.com/web/image-thumbnails/82/504-lg.png';
-  const ichigoImage = 'https://www.vhv.rs/dpng/d/420-4207068_bleach-pngs-hd-ichigo-kurosaki-transparent-png.png';
+  const luffyImage =
+    'https://pnganime.com/web/image-thumbnails/82/504-lg.png';
+
+  const ichigoImage =
+    'https://www.vhv.rs/dpng/d/420-4207068_bleach-pngs-hd-ichigo-kurosaki-transparent-png.png';
+
+
+  // --------------------------------------------------
+  // VALIDAÇÃO DE ENDEREÇOS
+  // --------------------------------------------------
 
   function safeHttpsUrl(value) {
     if (!value) return '';
 
     try {
       const url = new URL(String(value), window.location.href);
-      return url.protocol === 'https:' ? url.href : '';
+
+      if (url.protocol !== 'https:') return '';
+
+      if (url.username || url.password) return '';
+
+      return url.href;
     } catch {
       return '';
     }
@@ -65,11 +125,14 @@
     let candidate = safeHttpsUrl(value);
 
     if (!candidate && handle) {
-      const cleanHandle = String(handle).trim().replace(/^@+/, '');
+      const cleanHandle = String(handle)
+        .trim()
+        .replace(/^@+/, '');
 
       if (cleanHandle) {
         candidate = safeHttpsUrl(
-          'https://www.youtube.com/@' + encodeURIComponent(cleanHandle)
+          'https://www.youtube.com/@' +
+          encodeURIComponent(cleanHandle)
         );
       }
     }
@@ -77,19 +140,41 @@
     if (!candidate) return '';
 
     try {
-      const hostname = new URL(candidate).hostname.toLowerCase();
+      const url = new URL(candidate);
+      const hostname = url.hostname.toLowerCase();
 
-      return hostname === 'youtube.com' ||
-        hostname.endsWith('.youtube.com')
-        ? candidate
-        : '';
+      const validHost =
+        hostname === 'youtube.com' ||
+        hostname.endsWith('.youtube.com');
+
+      if (!validHost) return '';
+
+      /*
+       * Aceita somente endereços de canais.
+       * Não transforma links de vídeos em links de artistas.
+       */
+
+      const validChannelPath =
+        /^\/(?:@[^/]+|channel\/[^/]+|c\/[^/]+|user\/[^/]+)(?:\/(?:videos|shorts|streams|featured))?\/?$/i;
+
+      if (!validChannelPath.test(url.pathname)) {
+        return '';
+      }
+
+      return url.href;
     } catch {
       return '';
     }
   }
 
+
+  // --------------------------------------------------
+  // IDENTIFICAÇÃO DE ARTISTAS
+  // --------------------------------------------------
+
   function artistKeys(artist) {
     const channelUrl = String(artist?.channelUrl || '');
+
     const channelHandle =
       channelUrl.match(/youtube\.com\/@([^/?#]+)/i)?.[1] || '';
 
@@ -99,47 +184,159 @@
       artist?.channelTitle,
       artist?.handle,
       channelHandle
-    ].map(normalizeKey).filter(Boolean);
+    ]
+      .map(canonicalKey)
+      .filter(Boolean);
   }
+
+  function trackArtistKey(track) {
+    const candidates = [
+      track?.artistSlug,
+      track?.artist,
+      track?.artistName,
+      track?.channelTitle
+    ];
+
+    return candidates
+      .map(canonicalKey)
+      .find(key => wanted.has(key)) || '';
+  }
+
+
+  // --------------------------------------------------
+  // LIMPEZA DOS METADADOS DAS MÚSICAS
+  // --------------------------------------------------
 
   function cleanTracks(tracks) {
     const seen = new Set();
     const result = [];
 
     for (const track of Array.isArray(tracks) ? tracks : []) {
-      const title = String(track?.title || '').trim();
-      const key = normalizeKey(title);
+      if (!track || typeof track !== 'object') continue;
 
-      if (!title || !key || seen.has(key)) continue;
+      const title = String(
+        track.title || track.name || ''
+      ).trim();
 
-      seen.add(key);
+      const date = String(
+        track.date ||
+        track.releaseDate ||
+        track.publishedAt ||
+        ''
+      ).trim();
+
+      const anime = String(
+        track.anime ||
+        track.series ||
+        ''
+      ).trim();
+
+      const titleKey = normalizeKey(title);
+
+      if (!title || !titleKey) continue;
+
+      /*
+       * A identificação considera título, data e anime.
+       * Assim, versões diferentes de uma música não são
+       * descartadas simplesmente por terem títulos iguais.
+       */
+
+      const duplicateKey = [
+        titleKey,
+        normalizeKey(date),
+        normalizeKey(anime)
+      ].join('|');
+
+      if (seen.has(duplicateKey)) continue;
+
+      seen.add(duplicateKey);
 
       result.push({
         title,
-        date: String(track?.date || '').trim(),
-        anime: String(track?.anime || '').trim()
+        date,
+        anime
       });
     }
 
     return result;
   }
 
-  function normalizeArtists(records) {
-    const merged = new Map();
 
-    for (const artist of Array.isArray(records) ? records : []) {
-      const key = artistKeys(artist).find(candidate => wanted.has(candidate));
+  // --------------------------------------------------
+  // ORGANIZAÇÃO DO CATÁLOGO
+  // --------------------------------------------------
+
+  function normalizeArtists(records, globalTracks = []) {
+    const merged = new Map();
+    const tracksByArtist = new Map();
+
+    /*
+     * Algumas respostas da API podem trazer as músicas
+     * dentro de cada artista. Outras podem trazer uma
+     * lista geral de músicas.
+     *
+     * Este tratamento aceita os dois formatos.
+     */
+
+    for (
+      const track of Array.isArray(globalTracks)
+        ? globalTracks
+        : []
+    ) {
+      const key = trackArtistKey(track);
 
       if (!key) continue;
 
+      if (!tracksByArtist.has(key)) {
+        tracksByArtist.set(key, []);
+      }
+
+      tracksByArtist.get(key).push(track);
+    }
+
+    for (const artist of Array.isArray(records) ? records : []) {
+      if (!artist || typeof artist !== 'object') continue;
+
+      const key = artistKeys(artist)
+        .find(candidate => wanted.has(candidate));
+
+      if (!key) continue;
+
+      const nestedTracks = Array.isArray(artist.tracks)
+        ? artist.tracks
+        : Array.isArray(artist.songs)
+          ? artist.songs
+          : [];
+
       const incoming = {
         key,
+
         name: canonicalNames[key] ||
-          String(artist.name || artist.channelTitle || 'Artista').trim(),
-        catalogStatus: artist.catalogStatus || '',
-        channelUrl: safeChannelUrl(artist.channelUrl, artist.handle),
-        avatarUrl: safeHttpsUrl(artist.avatarUrl),
-        tracks: cleanTracks(artist.tracks)
+          String(
+            artist.name ||
+            artist.channelTitle ||
+            'Artista'
+          ).trim(),
+
+        catalogStatus: String(
+          artist.catalogStatus || ''
+        ),
+
+        channelUrl: safeChannelUrl(
+          artist.channelUrl || artist.url,
+          artist.handle
+        ),
+
+        avatarUrl: safeHttpsUrl(
+          artist.avatarUrl ||
+          artist.thumbnail ||
+          artist.image
+        ),
+
+        tracks: cleanTracks([
+          ...nestedTracks,
+          ...(tracksByArtist.get(key) || [])
+        ])
       };
 
       const existing = merged.get(key);
@@ -154,8 +351,11 @@
         ...incoming.tracks
       ]);
 
-      existing.channelUrl = existing.channelUrl || incoming.channelUrl;
-      existing.avatarUrl = existing.avatarUrl || incoming.avatarUrl;
+      existing.channelUrl =
+        existing.channelUrl || incoming.channelUrl;
+
+      existing.avatarUrl =
+        existing.avatarUrl || incoming.avatarUrl;
 
       if (
         existing.catalogStatus === 'channel_not_found' &&
@@ -170,73 +370,163 @@
     );
   }
 
+
+  // --------------------------------------------------
+  // CARDS DE ARTISTAS
+  // --------------------------------------------------
+
   function artistCard(artist) {
+    const initials = artist.name
+      .slice(0, 2)
+      .toUpperCase();
+
     const avatar = artist.avatarUrl
-      ? '<img class="geek-channel-avatar" loading="lazy" src="' +
-        esc(artist.avatarUrl) +
-        '" alt="Imagem do artista ' +
-        esc(artist.name) +
-        '">'
-      : '<div class="geek-channel-avatar geek-channel-placeholder">' +
-        esc(artist.name.slice(0, 2).toUpperCase()) +
-        '</div>';
+      ? (
+        '<img' +
+        ' class="geek-channel-avatar"' +
+        ' data-geek-avatar="1"' +
+        ' data-fallback-initials="' + esc(initials) + '"' +
+        ' data-fallback-name="' + esc(artist.name) + '"' +
+        ' loading="lazy"' +
+        ' src="' + esc(artist.avatarUrl) + '"' +
+        ' alt="Imagem do artista ' + esc(artist.name) + '">' 
+      )
+      : (
+        '<div class="geek-channel-avatar geek-channel-placeholder">' +
+        esc(initials) +
+        '</div>'
+      );
 
     const count = artist.tracks.length;
 
-    const status = artist.catalogStatus === 'channel_not_found'
-      ? 'Canal oficial pendente de identificação'
-      : count +
+    let status;
+
+    if (artist.catalogStatus === 'channel_not_found') {
+      status = 'Canal oficial pendente de identificação';
+    } else if (count === 0) {
+      status = 'Nenhuma faixa identificada até o momento';
+    } else {
+      status = count +
         (count === 1
           ? ' música identificada'
           : ' músicas identificadas');
+    }
 
     const channelLink = artist.channelUrl
-      ? '<a class="geek-channel-link" href="' +
-        esc(artist.channelUrl) +
-        '" target="_blank" rel="noopener noreferrer" aria-label="Conferir canal oficial de ' +
+      ? (
+        '<a class="geek-channel-link"' +
+        ' href="' + esc(artist.channelUrl) + '"' +
+        ' target="_blank"' +
+        ' rel="noopener noreferrer"' +
+        ' aria-label="Conferir canal oficial de ' +
         esc(artist.name) +
-        '">Conferir canal oficial</a>'
-      : '<span class="geek-channel-meta">Canal ainda não confirmado</span>';
+        '">' +
+        'Conferir canal oficial' +
+        '</a>'
+      )
+      : (
+        '<span class="geek-channel-meta">' +
+        'Canal ainda não confirmado' +
+        '</span>'
+      );
 
-    return '<article class="geek-channel-card">' +
-      '<div class="geek-channel-banner" aria-hidden="true"></div>' +
-      avatar +
-      '<strong class="geek-channel-name">' +
-      esc(artist.name) +
-      '</strong>' +
-      '<span class="geek-channel-meta">' +
-      esc(status) +
-      '</span>' +
-      channelLink +
-      '</article>';
+    return (
+      '<article class="geek-channel-card">' +
+
+        '<div class="geek-channel-banner" aria-hidden="true"></div>' +
+
+        avatar +
+
+        '<strong class="geek-channel-name">' +
+        esc(artist.name) +
+        '</strong>' +
+
+        '<span class="geek-channel-meta">' +
+        esc(status) +
+        '</span>' +
+
+        channelLink +
+
+      '</article>'
+    );
   }
+
+
+  // --------------------------------------------------
+  // METADADOS DAS MÚSICAS
+  // --------------------------------------------------
 
   function renderTrackMetadata(artist) {
     if (!artist.tracks.length) return '';
 
-    const tracks = artist.tracks.slice(0, 20).map(track => {
-      const extra = [track.anime, track.date].filter(Boolean).join(' · ');
+    const visibleTracks = artist.tracks.slice(0, 20);
 
-      return '<li class="geek-metadata-track">' +
-        '<span class="geek-metadata-note" aria-hidden="true">♪</span>' +
-        '<span><strong>' +
-        esc(track.title) +
-        '</strong>' +
-        (extra ? '<small>' + esc(extra) + '</small>' : '') +
-        '</span></li>';
+    const tracks = visibleTracks.map(track => {
+      const extra = [
+        track.anime,
+        track.date
+      ]
+        .filter(Boolean)
+        .join(' · ');
+
+      return (
+        '<li class="geek-metadata-track">' +
+
+          '<span class="geek-metadata-note" aria-hidden="true">♪</span>' +
+
+          '<span>' +
+
+            '<strong>' +
+            esc(track.title) +
+            '</strong>' +
+
+            (
+              extra
+                ? '<small>' + esc(extra) + '</small>'
+                : ''
+            ) +
+
+          '</span>' +
+
+        '</li>'
+      );
     }).join('');
 
-    return '<details class="geek-youtube-artist geek-metadata-artist">' +
-      '<summary><span class="geek-youtube-artist-head"><strong>' +
-      esc(artist.name) +
-      '</strong><span>' +
-      artist.tracks.length +
-      ' faixa(s) identificada(s) · conferir informações</span></span></summary>' +
-      '<ul class="geek-metadata-track-list">' +
-      tracks +
-      '</ul>' +
-      '</details>';
+    /*
+     * A classe geek-youtube-artist é mantida somente
+     * para preservar os estilos existentes no CSS.
+     *
+     * Ela não cria nem controla nenhum player.
+     */
+
+    return (
+      '<details class="geek-youtube-artist geek-metadata-artist">' +
+
+        '<summary>' +
+
+          '<span class="geek-youtube-artist-head">' +
+
+            '<strong>' +
+            esc(artist.name) +
+            '</strong>' +
+
+            '<span>' +
+            artist.tracks.length +
+            ' faixa(s) identificada(s) · conferir informações' +
+            '</span>' +
+
+          '</span>' +
+
+        '</summary>' +
+
+        '<ul class="geek-metadata-track-list">' +
+        tracks +
+        '</ul>' +
+
+      '</details>'
+    );
   }
+
 
   function renderCatalogMetadata() {
     const groups = artistData
@@ -246,20 +536,188 @@
 
     if (!groups) return '';
 
-    return '<section class="section-block geek-metadata-library">' +
-      '<div class="geek-featured-heading"><div>' +
-      '<h2>Músicas identificadas</h2>' +
-      '<p>Informações encontradas nos canais dos artistas para conferência do catálogo. A reprodução só fica disponível quando o áudio autorizado estiver cadastrado no BREED MUSIC.</p>' +
-      '</div></div>' +
-      groups +
-      '</section>';
+    return (
+      '<div class="geek-featured-heading">' +
+
+        '<div>' +
+
+          '<h2>Músicas identificadas</h2>' +
+
+          '<p>' +
+          'Referências encontradas nos canais dos artistas para conferência do catálogo. ' +
+          'Esta lista apresenta somente metadados. A reprodução depende de um arquivo ' +
+          'de áudio autorizado e publicado no armazenamento do BREED MUSIC.' +
+          '</p>' +
+
+        '</div>' +
+
+      '</div>' +
+
+      groups
+    );
   }
+
+
+  // --------------------------------------------------
+  // ELEMENTOS VISUAIS
+  // --------------------------------------------------
 
   function setTextIfChanged(element, text) {
     if (element && element.textContent !== text) {
       element.textContent = text;
     }
   }
+
+  function enhanceHero(hero) {
+    if (!hero) return;
+
+    hero.classList.add('geek-hero');
+
+    const heading = hero.querySelector('h2');
+
+    if (heading && heading.dataset.geekTitle !== '1') {
+      heading.innerHTML =
+        'SEU UNIVERSO.<br><span>SUA TRILHA.</span>';
+
+      heading.dataset.geekTitle = '1';
+    }
+
+    setTextIfChanged(
+      hero.querySelector('.hero-kicker'),
+      '✦ ANIME · GAMES · RAP GEEK · MULTIVERSO'
+    );
+
+    setTextIfChanged(
+      hero.querySelector('.hero-copy p'),
+
+      'As histórias que marcaram você agora têm trilha sonora. Explore artistas, descubra músicas e entre em universos que nunca ficam em silêncio.'
+    );
+
+    const stage = hero.querySelector('.mascot-stage');
+
+    if (stage && stage.dataset.geekMascots !== '1') {
+      stage.innerHTML =
+
+        '<div class="geek-mascot-glow"></div>' +
+
+        '<div class="geek-mascots">' +
+
+          '<img' +
+          ' class="geek-character geek-character-luffy"' +
+          ' src="' + esc(luffyImage) + '"' +
+          ' alt="Luffy em Gear 5"' +
+          ' fetchpriority="high">' +
+
+          '<img' +
+          ' class="geek-character geek-character-ichigo"' +
+          ' src="' + esc(ichigoImage) + '"' +
+          ' alt="Ichigo Kurosaki de Bleach"' +
+          ' fetchpriority="high">' +
+
+        '</div>';
+
+      stage.dataset.geekMascots = '1';
+    }
+  }
+
+
+  // --------------------------------------------------
+  // PROTEÇÃO PARA IMAGENS DOS ARTISTAS
+  // --------------------------------------------------
+
+  function attachAvatarFallbacks(section) {
+    if (!section) return;
+
+    const images = section.querySelectorAll(
+      'img[data-geek-avatar="1"]'
+    );
+
+    images.forEach(img => {
+      if (img.dataset.fallbackReady === '1') return;
+
+      img.dataset.fallbackReady = '1';
+
+      img.addEventListener('error', () => {
+        const fallback = document.createElement('div');
+
+        fallback.className =
+          'geek-channel-avatar geek-channel-placeholder';
+
+        fallback.textContent =
+          img.dataset.fallbackInitials || 'BM';
+
+        fallback.setAttribute(
+          'aria-label',
+          'Imagem indisponível para ' +
+          (img.dataset.fallbackName || 'artista')
+        );
+
+        img.replaceWith(fallback);
+      }, { once: true });
+    });
+  }
+
+
+  // --------------------------------------------------
+  // CRIAÇÃO E ATUALIZAÇÃO DAS SEÇÕES
+  // --------------------------------------------------
+
+  function sectionSignature(value) {
+    return JSON.stringify(value);
+  }
+
+  function ensureHomeSection({
+    view,
+    className,
+    content,
+    signature,
+    insertAfter
+  }) {
+    let section = view.querySelector('.' + className);
+
+    if (!section) {
+      section = document.createElement('section');
+
+      section.className = 'section-block ' + className;
+      section.innerHTML = content;
+
+      if (insertAfter && insertAfter.parentNode) {
+        insertAfter.insertAdjacentElement(
+          'afterend',
+          section
+        );
+      } else {
+        view.appendChild(section);
+      }
+
+      section.dataset.geekSignature = signature;
+
+      attachAvatarFallbacks(section);
+
+      return section;
+    }
+
+    /*
+     * Evita reconstruir o HTML sem necessidade.
+     * Isso também impede ciclos de atualização no
+     * MutationObserver.
+     */
+
+    if (section.dataset.geekSignature !== signature) {
+      section.innerHTML = content;
+
+      section.dataset.geekSignature = signature;
+
+      attachAvatarFallbacks(section);
+    }
+
+    return section;
+  }
+
+
+  // --------------------------------------------------
+  // PERSONALIZAÇÃO DA PÁGINA INICIAL
+  // --------------------------------------------------
 
   function enhanceHome() {
     const view = document.querySelector('#app-view');
@@ -268,122 +726,143 @@
 
     const hero = view.querySelector('.hero');
 
-    if (hero) {
-      hero.classList.add('geek-hero');
+    /*
+     * As personalizações abaixo pertencem exclusivamente
+     * à página inicial.
+     *
+     * Isso impede que cards de artistas apareçam dentro
+     * de páginas de catálogo, administração ou playlists.
+     */
 
-      const heading = hero.querySelector('h2');
+    if (!hero) return;
 
-      if (heading && heading.dataset.geekTitle !== '1') {
-        heading.innerHTML = 'SEU UNIVERSO.<br><span>SUA TRILHA.</span>';
-        heading.dataset.geekTitle = '1';
-      }
-
-      setTextIfChanged(
-        hero.querySelector('.hero-kicker'),
-        '✦ ANIME · GAMES · RAP GEEK · MULTIVERSO'
-      );
-
-      setTextIfChanged(
-        hero.querySelector('.hero-copy p'),
-        'As histórias que marcaram você agora têm trilha sonora. Explore artistas, descubra músicas e entre em universos que nunca ficam em silêncio.'
-      );
-
-      const stage = hero.querySelector('.mascot-stage');
-
-      if (stage && stage.dataset.geekMascots !== '1') {
-        stage.innerHTML =
-          '<div class="geek-mascot-glow"></div>' +
-          '<div class="geek-mascots">' +
-          '<img class="geek-character geek-character-luffy" src="' +
-          esc(luffyImage) +
-          '" alt="Luffy em Gear 5" fetchpriority="high">' +
-          '<img class="geek-character geek-character-ichigo" src="' +
-          esc(ichigoImage) +
-          '" alt="Ichigo Kurosaki de Bleach" fetchpriority="high">' +
-          '</div>';
-
-        stage.dataset.geekMascots = '1';
-      }
-    }
-
-    const brand = document.querySelector('.brand-mark');
-
-    if (brand && !brand.querySelector('.brand-anime-face')) {
-      brand.innerHTML =
-        '<svg class="brand-anime-face" viewBox="0 0 64 64" aria-label="Rosto de personagem de anime">' +
-        '<path d="M8 27 6 8l15 10L28 3l8 15L53 7l-2 21 8-5-5 25-13 10H24L9 47Z" fill="#a855f7" stroke="#ead6ff" stroke-width="2"/>' +
-        '<path d="M17 26q15-12 30 0l-3 22q-4 9-12 9t-12-9Z" fill="#e9bcae" stroke="#261236" stroke-width="2"/>' +
-        '<path d="m17 32 11 2-5 4-7-2m31-4-11 2 5 4 7-2" fill="#fff" stroke="#261236" stroke-width="2"/>' +
-        '<path d="M27 47q5 4 10 0" fill="none" stroke="#743d55" stroke-width="2"/>' +
-        '</svg>';
-    }
+    enhanceHero(hero);
 
     if (!artistData.length) return;
 
-    if (!view.querySelector('.geek-channel-section')) {
-      const panel = document.createElement('section');
+    const artistMarkup =
+      '<div class="geek-featured-heading">' +
 
-      panel.className = 'section-block geek-channel-section';
+        '<div>' +
 
-      panel.innerHTML =
-        '<div class="geek-featured-heading"><div>' +
-        '<h2>Artistas oficiais</h2>' +
-        '<p>Perfis identificados para conferência dos canais e do catálogo.</p>' +
-        '</div></div>' +
-        '<div class="geek-channel-grid">' +
-        artistData.map(artistCard).join('') +
-        '</div>';
+          '<h2>Artistas oficiais</h2>' +
 
-      const stats = view.querySelector('.home-stats');
+          '<p>' +
+          'Perfis identificados para conferência dos canais e do catálogo.' +
+          '</p>' +
 
-      if (stats) {
-        stats.insertAdjacentElement('afterend', panel);
-      } else if (hero) {
-        hero.insertAdjacentElement('afterend', panel);
-      } else {
-        view.appendChild(panel);
-      }
-    }
+        '</div>' +
 
-    if (!view.querySelector('.geek-metadata-library')) {
-      const metadataHtml = renderCatalogMetadata();
+      '</div>' +
 
-      if (metadataHtml) {
-        const wrapper = document.createElement('div');
+      '<div class="geek-channel-grid">' +
+      artistData.map(artistCard).join('') +
+      '</div>';
 
-        wrapper.innerHTML = metadataHtml;
+    const artistSignature = sectionSignature(
+      artistData.map(artist => ({
+        key: artist.key,
+        name: artist.name,
+        status: artist.catalogStatus,
+        channel: artist.channelUrl,
+        avatar: artist.avatarUrl,
+        tracks: artist.tracks
+      }))
+    );
 
-        const section = wrapper.firstElementChild;
-        const artists = view.querySelector('.geek-channel-section');
+    const stats = view.querySelector('.home-stats');
 
-        if (artists && section) {
-          artists.insertAdjacentElement('afterend', section);
-        } else if (hero && section) {
-          hero.insertAdjacentElement('afterend', section);
-        } else if (section) {
-          view.appendChild(section);
-        }
-      }
+    const artistSection = ensureHomeSection({
+      view,
+      className: 'geek-channel-section',
+      content: artistMarkup,
+      signature: artistSignature,
+      insertAfter: stats || hero
+    });
+
+    const metadataMarkup = renderCatalogMetadata();
+
+    const existingMetadata = view.querySelector(
+      '.geek-metadata-library'
+    );
+
+    if (metadataMarkup) {
+      const metadataSignature = sectionSignature(
+        artistData.map(artist => ({
+          key: artist.key,
+          tracks: artist.tracks
+        }))
+      );
+
+      ensureHomeSection({
+        view,
+        className: 'geek-metadata-library',
+        content: metadataMarkup,
+        signature: metadataSignature,
+        insertAfter: artistSection
+      });
+    } else if (existingMetadata) {
+      existingMetadata.remove();
     }
   }
 
+
+  // --------------------------------------------------
+  // CARREGAMENTO DOS ARTISTAS PELA API
+  // --------------------------------------------------
+
   async function loadArtists() {
-    if (!base) return;
+    if (!base) {
+      console.warn(
+        'BREED: endereço da API não configurado. ' +
+        'As informações dos artistas não foram carregadas.'
+      );
+
+      return;
+    }
 
     try {
-      const response = await fetch(base + '/api/geek-catalog', {
-        headers: { Accept: 'application/json' }
-      });
+      const response = await fetch(
+        base + '/api/geek-catalog',
+        {
+          method: 'GET',
+
+          headers: {
+            Accept: 'application/json'
+          },
+
+          cache: 'no-store',
+
+          credentials: 'omit'
+        }
+      );
 
       if (!response.ok) {
-        throw new Error('API ' + response.status);
+        throw new Error(
+          'A API respondeu com o status ' + response.status
+        );
       }
 
       const payload = await response.json();
 
-      artistData = normalizeArtists(payload.artists);
+      if (!payload || typeof payload !== 'object') {
+        throw new Error('Resposta inválida da API.');
+      }
+
+      artistData = normalizeArtists(
+        payload.artists,
+        payload.tracks
+      );
 
       enhanceHome();
+
+      if (!artistData.length) {
+        console.warn(
+          'BREED: a API respondeu, mas nenhum dos artistas ' +
+          'configurados foi identificado no catálogo.'
+        );
+      }
+
     } catch (error) {
       console.warn(
         'BREED: não foi possível carregar os dados dos artistas:',
@@ -392,9 +871,25 @@
     }
   }
 
-  // Remove o painel antigo de vídeo, caso ainda exista no HTML.
-  // O player de áudio principal permanece sob controle do app.js.
+
+  // --------------------------------------------------
+  // REMOÇÃO DO ANTIGO PAINEL DE VÍDEO
+  // --------------------------------------------------
+
+  /*
+   * O HTML antigo ainda pode conter o painel de vídeo.
+   * Ele não faz parte da arquitetura de reprodução do
+   * BREED MUSIC 2.0 e pode ser removido com segurança.
+   *
+   * O player de áudio principal permanece intacto.
+   */
+
   document.querySelector('#breed-yt-dock')?.remove();
+
+
+  // --------------------------------------------------
+  // ATUALIZAÇÃO AUTOMÁTICA DA PÁGINA INICIAL
+  // --------------------------------------------------
 
   const root = document.querySelector('#app-view');
 
@@ -408,6 +903,7 @@
 
       window.requestAnimationFrame(() => {
         updateQueued = false;
+
         enhanceHome();
       });
     });
@@ -418,5 +914,14 @@
     });
   }
 
+  /*
+   * Atualiza a página inicial caso ela já esteja montada.
+   * Quando os artistas chegarem da API, loadArtists()
+   * atualizará novamente as seções.
+   */
+
+  enhanceHome();
+
   loadArtists();
+
 })();
