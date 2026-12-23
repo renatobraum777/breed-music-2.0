@@ -77,7 +77,7 @@
   function createPlayer(videoId, autoplay) {
     pendingVideoId = videoId;
     pendingAutoplay = autoplay;
-    ensureDock();
+    if (videoId) ensureDock();
     if (player) {
       if (playerReady) {
         if (autoplay) player.loadVideoById(videoId);
