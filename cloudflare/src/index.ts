@@ -244,14 +244,39 @@ async function syncChannels(env: Env) {
 
 async function getCatalog(request: Request, env: Env) {
   const response = await dbRequest(env,
-    'songs?select=id,title,release_date,view_count,is_new_release,audio_object_key,artist:artists(name)&status=eq.published&rights_approved=eq.true&audio_object_key=not.is.null&order=release_date.desc.nullslast,view_count.desc.nullslast');
-  if (!response.ok) return json({error:'Não foi possível carregar o catálogo.'},502);
-  const rows = await response.json() as Array<{id:string;title:string;release_date:string|null;view_count:number|null;is_new_release:boolean;audio_object_key:string;artist?:{name:string}|null}>;
-  return json(rows.map(row=>({
-    id:row.id,title:row.title,release_date:row.release_date,view_count:row.view_count,
-    artist:{name:row.artist?.name || 'Artista'},status:'published',is_new_release:row.is_new_release,
-    audio_url:publicAudioUrl(env,row.audio_object_key)
-  })),200,corsHeaders(env));
+    'songs?select=id,title,release_date,view_count,is_new_release,audio_object_key,artist:artists(name)&status=eq.published&rights_approved=eq.true&audio_object_key=not.is.null&order=release_date.desc.nullslast,view_count.desc.nullslast'
+  );
+
+  if (!response.ok) {
+    const details = await response.text();
+    console.error('Erro Supabase catalog:', response.status, details);
+
+    return json({
+      error: 'Não foi possível carregar o catálogo.',
+      diagnostic: details.slice(0, 1500)
+    }, 502);
+  }
+
+  const rows = await response.json() as Array<{
+    id: string;
+    title: string;
+    release_date: string | null;
+    view_count: number | null;
+    is_new_release: boolean;
+    audio_object_key: string;
+    artist?: { name: string } | null;
+  }>;
+
+  return json(rows.map(row => ({
+    id: row.id,
+    title: row.title,
+    release_date: row.release_date,
+    view_count: row.view_count,
+    artist: { name: row.artist?.name || 'Artista' },
+    status: 'published',
+    is_new_release: row.is_new_release,
+    audio_url: publicAudioUrl(env, row.audio_object_key)
+  })), 200, corsHeaders(env));
 }
 
 async function adminArtists(request: Request, env: Env) {
