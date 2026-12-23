@@ -28,7 +28,7 @@
     adminToken: '', adminArtists: [], adminCandidates: [], adminLoading: false
   };
   const audio = new Audio();
-  audio.preload = 'metadata';
+  audio.preload = 'auto';
   audio.volume = 0.8;
   const appView = $('#app-view');
 
@@ -109,7 +109,7 @@
       [/henrique mendonça/, ['artist-card-flame','☀','ÉPICO · ANIME']],
       [/m4rkim/, ['artist-card-cosmic','∞','MULTIVERSO · GEEK']],
       [/basara/, ['artist-card-ninja','⚔','BATALHAS · ANIME']],
-      [/marquin/, ['artist-card-shadow','✦','RAP GEEK · BR']]
+      [/mhr ap/, ['artist-card-shadow','✦','RAP GEEK · BR']],\n      [/tk raps/, ['artist-card-lightning','⚡','RAP GEEK · BR']],\n      [/enygma/, ['artist-card-mist','✧','RAP GEEK · BR']],\n      [/vmz/, ['artist-card-cosmic','☄','RAP GEEK · BR']]
     ];
     return map.find(([re]) => re.test(n))?.[1] || ['artist-card-default','🎧','RAP GEEK'];
   }
@@ -390,7 +390,7 @@
       audio.pause();audio.removeAttribute('src');audio.load();
       updatePlayer();toast(`“${song.title}” já está no catálogo, mas o áudio ainda não foi publicado. Confira a Gestão para acompanhar a sincronização.`);return;
     }
-    audio.src=source;audio.play().then(()=>updatePlayer()).catch(()=>{updatePlayer();toast('O navegador não conseguiu iniciar a reprodução.');});
+    audio.preload='auto';audio.src=source;audio.play().then(()=>updatePlayer()).catch(()=>{updatePlayer();toast('O navegador não conseguiu iniciar a reprodução.');});
     state.history=[id,...state.history.filter(x=>x!==id)].slice(0,80);writeStore(STORE.history,state.history);updatePlayer();
   }
 
