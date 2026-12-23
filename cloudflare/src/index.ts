@@ -255,7 +255,7 @@ async function getCatalog(request: Request, env: Env) {
     return json({
       error: 'Não foi possível carregar o catálogo.',
       diagnostic: details.slice(0, 1500)
-    }, 502);
+    }, 502, corsHeaders(env));
   }
 
   const rows = await response.json() as Array<{
