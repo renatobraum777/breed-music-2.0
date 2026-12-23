@@ -2,8 +2,29 @@
 (() => {
   'use strict';
 
-  const EXCLUDED_ARTISTS = new Set();
+  // BREED MUSIC 2.0: o frontend reproduz somente arquivos de áudio publicados
+  // no armazenamento do projeto. O YouTube é usado no Worker apenas para
+  // descobrir metadados e referências oficiais, nunca como player.
+
+  const EXCLUDED_ARTISTS = new Set([
+    'sete minutos',
+    'felicia rock'
+  ]);
+
   const CURRENT_YEAR = new Date().getFullYear();
+  const MAX_AUDIO_BYTES = 45 * 1024 * 1024;
+  const ALLOWED_AUDIO_TYPES = new Set([
+    'audio/mpeg',
+    'audio/mp3',
+    'audio/mp4',
+    'audio/aac',
+    'audio/ogg',
+    'audio/wav',
+    'audio/x-wav',
+    'audio/flac',
+    'audio/webm'
+  ]);
+
   const STORE = {
     favorites: 'breed:favorites:v1',
     playlists: 'breed:playlists:v1',
@@ -23,6 +44,10 @@
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
+
+  function isExcludedArtist(name) {
+    return EXCLUDED_ARTISTS.has(normalize(name));
+  }
 
   function canonicalArtistName(name) {
     const original = String(name || '').trim();
@@ -49,6 +74,11 @@
     }
   };
 
+  const readArrayStore = (key, fallback) => {
+    const value = readStore(key, fallback);
+    return Array.isArray(value) ? value : fallback;
+  };
+
   const writeStore = (key, value) => {
     try {
       localStorage.setItem(key, JSON.stringify(value));
@@ -57,8 +87,8 @@
     }
   };
 
-  const seed = (window.BREED_SEED || [])
-    .filter(t => !EXCLUDED_ARTISTS.has(normalize(t.artist)))
+  const seed = (Array.isArray(window.BREED_SEED) ? window.BREED_SEED : [])
+    .filter(t => t && t.id != null && !isExcludedArtist(t.artist))
     .filter(t => normalize(t.artist) !== 'artista a confirmar')
     .map(t => ({
       id: String(t.id),
@@ -72,6 +102,10 @@
       source: t.source || 'seed'
     }));
 
+  const storedPlaylists = readArrayStore(STORE.playlists, [
+    { id: 'rap-geek-nerd', name: 'Rap Geek Nerd', trackIds: [] }
+  ]);
+
   const state = {
     page: 'home',
     artist: null,
@@ -81,17 +115,21 @@
     yearFilter: 'all',
     sort: 'recent',
     catalog: seed,
-    artistDirectory: (window.BREED_ARTISTS || [])
-      .filter(a => !EXCLUDED_ARTISTS.has(normalize(a.name)))
+    artistDirectory: (Array.isArray(window.BREED_ARTISTS) ? window.BREED_ARTISTS : [])
+      .filter(a => a && !isExcludedArtist(a.name))
       .map(a => ({
         ...a,
         name: canonicalArtistName(a.name)
       })),
-    favorites: readStore(STORE.favorites, []),
-    playlists: readStore(STORE.playlists, [
-      { id: 'rap-geek-nerd', name: 'Rap Geek Nerd', trackIds: [] }
-    ]),
-    history: readStore(STORE.history, []),
+    favorites: readArrayStore(STORE.favorites, []).map(String),
+    playlists: storedPlaylists.map((playlist, index) => ({
+      id: String(playlist?.id || `pl-restored-${index}`),
+      name: String(playlist?.name || 'Playlist sem nome'),
+      trackIds: Array.isArray(playlist?.trackIds)
+        ? playlist.trackIds.map(String)
+        : []
+    })),
+    history: readArrayStore(STORE.history, []).map(String),
     current: null,
     queue: [],
     shuffle: false,
@@ -108,6 +146,11 @@
 
   const appView = $('#app-view');
 
+  if (!appView) {
+    console.error('BREED MUSIC: elemento #app-view não encontrado.');
+    return;
+  }
+
   function toast(message) {
     const region = $('#toast-region');
     if (!region) {
@@ -123,15 +166,20 @@
     window.setTimeout(() => item.remove(), 4200);
   }
 
+  function getApiBase() {
+    return String(window.BREED_CONFIG?.API_BASE_URL || '').replace(/\/$/, '');
+  }
+
   function getArtists() {
     const artists = new Map();
 
     for (const artist of state.artistDirectory) {
+      if (isExcludedArtist(artist.name)) continue;
       artists.set(artist.name, { ...artist, count: 0 });
     }
 
     for (const song of state.catalog) {
-      if (EXCLUDED_ARTISTS.has(normalize(song.artist))) continue;
+      if (isExcludedArtist(song.artist)) continue;
 
       const name = canonicalArtistName(song.artist);
       const current = artists.get(name) || {
@@ -177,9 +225,19 @@
   function hasPlayableAudio(song) {
     return Boolean(
       song &&
-      song.audio_url &&
+      typeof song.audio_url === 'string' &&
+      song.audio_url.trim() &&
       song.status === 'published'
     );
+  }
+
+  function safeExternalUrl(value) {
+    try {
+      const url = new URL(String(value || ''));
+      return url.protocol === 'https:' ? url.href : '';
+    } catch {
+      return '';
+    }
   }
 
   function coverMeta(song) {
@@ -314,12 +372,12 @@
       data-action="open-artist"
       data-artist="${html(artist.name)}">
       <span class="artist-cover">
-        <small>${label}</small>
-        <b>${symbol}</b>
+        <small>${html(label)}</small>
+        <b>${html(symbol)}</b>
         <em>${html(artist.name)}</em>
       </span>
       <strong>${html(artist.name)}</strong>
-      <small>${status}</small>
+      <small>${html(status)}</small>
       ${verified}
     </button>`;
   }
@@ -482,6 +540,10 @@
       )
     ].join('');
 
+    const results = filtered.length
+      ? `<div class="track-grid">${filtered.map(card).join('')}</div>`
+      : `<div class="empty-state"><strong>Nenhuma faixa encontrada</strong>Altere os filtros ou tente outro termo de pesquisa.</div>`;
+
     return `<div class="page-intro">
         <div>
           <h2>Catálogo musical</h2>
@@ -521,13 +583,11 @@
         <span class="result-count">${filtered.length} resultado(s)</span>
       </div>
 
-      ${filtered.length
-        ? `<div class="track-grid">${filtered.map(card).join('')}</div>`
-        : `<div class="empty-state"><strong>Nenhuma faixa encontrada</strong>Altere os filtros ou tente outro termo de pesquisa.</div>`}`;
+      <div class="catalog-results">${results}</div>`;
   }
 
   function applyFilters(list) {
-    let out = [...list];
+    let out = [...list].filter(song => !isExcludedArtist(song.artist));
 
     if (state.search) {
       const q = normalize(state.search);
@@ -579,7 +639,7 @@
   function artistPage(name) {
     const canonicalName = canonicalArtistName(name);
     const songs = state.catalog.filter(
-      s => canonicalArtistName(s.artist) === canonicalName
+      s => !isExcludedArtist(s.artist) && canonicalArtistName(s.artist) === canonicalName
     );
 
     const profile = state.artistDirectory.find(
@@ -690,7 +750,7 @@
       </div>
       <button class="button-primary" data-action="new-playlist">＋ Criar playlist</button>
     </div>
-    <div class="playlist-grid">${builtIn}</div>`;
+    <div class="playlist-grid">${builtIn || '<div class="empty-state">Nenhuma playlist criada ainda.</div>'}</div>`;
   }
 
   function playlistPage(id) {
@@ -719,7 +779,7 @@
   }
 
   function adminPage() {
-    const base = (window.BREED_CONFIG?.API_BASE_URL || '').replace(/\/$/, '');
+    const base = getApiBase();
 
     if (!base) {
       return `<section class="admin-panel">
@@ -767,17 +827,17 @@
 
         <label class="admin-check">
           <input type="checkbox" data-artist-active ${artist.is_active ? 'checked' : ''}>
-          Confirmo que este é o canal oficial e que tenho autorização para as faixas deste artista
+          Confirmo que este é o canal oficial e que tenho autorização escrita para publicar as faixas deste artista
         </label>
 
         <label class="admin-check">
           <input type="checkbox" data-artist-auto ${artist.auto_publish ? 'checked' : ''}>
-          Automatizar a aprovação de metadados de novas músicas deste canal
+          Aprovar automaticamente as faixas identificadas neste canal, usando a autorização escrita confirmada acima
         </label>
 
         <small class="admin-muted">
           ${artist.youtube_channel_id ? `ID: ${html(artist.youtube_channel_id)}` : 'Canal ainda não cadastrado'}
-          · ${html(artist.audio_permission_status || 'pendente')}
+          · ${html(artist.audio_permission_status || 'permissão pendente')}
         </small>
 
         <button class="secondary-button" type="button"
@@ -791,6 +851,7 @@
       const isApproved = song.status === 'approved' && song.rights_approved;
       const isPublished = Boolean(song.audio_object_key);
       const isDiscovered = Boolean(song.source_video_id && song.source_url);
+      const sourceUrl = safeExternalUrl(song.source_url);
 
       return `<article class="admin-song-card">
         <div class="admin-card-title">
@@ -803,8 +864,8 @@
           </span>
         </div>
 
-        ${song.source_url
-          ? `<a class="admin-source" href="${html(song.source_url)}" target="_blank" rel="noopener noreferrer">Abrir referência oficial ↗</a>`
+        ${sourceUrl
+          ? `<a class="admin-source" href="${html(sourceUrl)}" target="_blank" rel="noopener noreferrer">Abrir referência oficial ↗</a>`
           : ''}
 
         <p class="admin-muted">
@@ -842,7 +903,7 @@
 
               <button class="button-primary" type="button" data-admin-action="publish-audio" data-song-id="${html(song.id)}">Enviar master autorizado</button>
 
-              <small class="admin-muted">Limite de 45 MB por arquivo no plano gratuito.</small>
+              <small class="admin-muted">Limite de 45 MB por arquivo. Formatos aceitos: MP3, MP4/AAC, OGG, WAV, FLAC e WebM.</small>
             </div>`
           : ''}
       </article>`;
@@ -868,8 +929,8 @@
       </form>
 
       <div class="admin-toolbar">
-        <button class="secondary-button" type="button" data-admin-action="refresh">Atualizar dados</button>
-        <button class="button-primary" type="button" data-admin-action="sync">Sincronizar canais agora</button>
+        <button class="secondary-button" type="button" data-admin-action="refresh" ${state.adminLoading ? 'disabled' : ''}>Atualizar dados</button>
+        <button class="button-primary" type="button" data-admin-action="sync" ${state.adminLoading ? 'disabled' : ''}>Sincronizar canais agora</button>
         <button class="text-link" type="button" data-admin-action="disconnect">Desconectar</button>
       </div>
 
@@ -900,15 +961,16 @@
       </div>
 
       <p class="admin-footnote">
-        O catálogo público recebe apenas áudio autorizado e publicado no armazenamento do BREED MUSIC. A sincronização coleta metadados; o player reproduz os arquivos armazenados no Supabase.
+        O catálogo público recebe apenas áudio autorizado e publicado no Supabase Storage. A sincronização coleta metadados; o player reproduz os arquivos armazenados, sem vídeo incorporado.
       </p>
     </section>`;
   }
 
   async function adminRequest(path, options = {}) {
-    const base = (window.BREED_CONFIG?.API_BASE_URL || '').replace(/\/$/, '');
-    const headers = new Headers(options.headers || {});
+    const base = getApiBase();
+    if (!base) throw new Error('API_BASE_URL não está configurada.');
 
+    const headers = new Headers(options.headers || {});
     headers.set('Authorization', `Bearer ${state.adminToken}`);
 
     if (
@@ -927,7 +989,9 @@
     const payload = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-      throw new Error(payload.error || `Falha na API (${response.status}).`);
+      const error = new Error(payload.error || `Falha na API (${response.status}).`);
+      error.status = response.status;
+      throw error;
     }
 
     return payload;
@@ -971,17 +1035,17 @@
 
       state.adminArtists = Array.isArray(artists) ? artists : [];
       state.adminCandidates = Array.isArray(candidates) ? candidates : [];
-
-      render();
     } catch (error) {
-      if (/não autorizado/i.test(error.message)) {
+      if (error.status === 401 || /não autorizado/i.test(error.message)) {
         state.adminToken = '';
+        state.adminArtists = [];
+        state.adminCandidates = [];
       }
 
-      render();
       toast(error.message || 'Não foi possível carregar a gestão.');
     } finally {
       state.adminLoading = false;
+      if (state.page === 'admin') render();
     }
   }
 
@@ -997,7 +1061,7 @@
 
   async function saveArtistConfig(button) {
     const cardElement = button.closest('[data-admin-artist-card]');
-    const channelInput = cardElement?.querySelector('[data-channel-input]')?.value.trim();
+    const channelInput = cardElement?.querySelector('[data-channel-input]')?.value.trim() || '';
     const isActive = Boolean(cardElement?.querySelector('[data-artist-active]')?.checked);
     const autoPublish = Boolean(cardElement?.querySelector('[data-artist-auto]')?.checked);
 
@@ -1009,11 +1073,13 @@
           channel_input: channelInput,
           is_active: isActive,
           auto_publish: autoPublish,
-          rights_confirmation: 'confirmed'
+          rights_confirmation: isActive ? 'confirmed' : 'not_confirmed'
         })
       });
 
-      toast('Canal e autorização registrados.');
+      toast(isActive
+        ? 'Canal ativado e autorização escrita confirmada.'
+        : 'Canal desativado. A autorização voltou ao estado pendente.');
       await loadAdminData();
     } catch (error) {
       toast(error.message);
@@ -1053,8 +1119,13 @@
       return;
     }
 
-    if (!file.type.startsWith('audio/')) {
-      toast('O arquivo selecionado não parece ser um arquivo de áudio.');
+    if (!ALLOWED_AUDIO_TYPES.has(file.type)) {
+      toast('Formato não aceito. Use MP3, MP4/AAC, OGG, WAV, FLAC ou WebM.');
+      return;
+    }
+
+    if (file.size <= 0 || file.size > MAX_AUDIO_BYTES) {
+      toast('O arquivo precisa ter conteúdo e respeitar o limite de 45 MB.');
       return;
     }
 
@@ -1081,7 +1152,7 @@
         body: form
       });
 
-      toast('Áudio enviado ao armazenamento.');
+      toast('Áudio enviado ao Supabase Storage e publicado no catálogo.');
       await Promise.all([
         loadAdminData(),
         loadRemoteCatalog()
@@ -1118,8 +1189,6 @@
             : (headings[state.page] || 'BREED MUSIC');
     }
 
-    if (!appView) return;
-
     if (state.page === 'home') appView.innerHTML = homePage();
     else if (state.page === 'catalog') appView.innerHTML = catalogPage();
     else if (state.page === 'artists') appView.innerHTML = artistsPage();
@@ -1130,6 +1199,7 @@
     else if (state.page === 'playlists') appView.innerHTML = playlistsPage();
     else if (state.page === 'playlist') appView.innerHTML = playlistPage(state.playlist);
     else if (state.page === 'admin') appView.innerHTML = adminPage();
+    else appView.innerHTML = homePage();
 
     renderSidebarPlaylists();
     updatePlayer();
@@ -1191,7 +1261,7 @@
 
     render();
 
-    appView?.focus({ preventScroll: true });
+    appView.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -1217,7 +1287,7 @@
     const choices = $('#playlist-choice-list');
     const dialog = $('#playlist-add-dialog');
 
-    if (!description || !choices || !dialog) {
+    if (!description || !choices || !dialog || typeof dialog.showModal !== 'function') {
       toast('Não foi possível abrir as opções de playlist.');
       return;
     }
@@ -1239,7 +1309,7 @@
     const name = $('#playlist-name');
     const dialog = $('#playlist-dialog');
 
-    if (!name || !dialog) {
+    if (!name || !dialog || typeof dialog.showModal !== 'function') {
       toast('Não foi possível abrir a criação de playlist.');
       return;
     }
@@ -1271,7 +1341,7 @@
   }
 
   function playTrack(id, queue = state.catalog) {
-    const song = state.catalog.find(s => s.id === id);
+    const song = state.catalog.find(s => s.id === String(id));
     if (!song) return;
 
     if (!hasPlayableAudio(song)) {
@@ -1279,13 +1349,16 @@
       return;
     }
 
-    const validQueue = queue
-      .map(item => typeof item === 'string' ? state.catalog.find(s => s.id === item) : item)
-      .filter(item => item && hasPlayableAudio(item));
+    const validQueue = (Array.isArray(queue) ? queue : [])
+      .map(item => typeof item === 'string'
+        ? state.catalog.find(s => s.id === item)
+        : item)
+      .filter(item => item && hasPlayableAudio(item))
+      .map(item => item.id);
 
     state.current = song;
-    state.queue = validQueue.some(item => item.id === song.id)
-      ? validQueue.map(item => item.id)
+    state.queue = validQueue.includes(song.id)
+      ? [...new Set(validQueue)]
       : [song.id];
 
     audio.pause();
@@ -1301,8 +1374,8 @@
       });
 
     state.history = [
-      id,
-      ...state.history.filter(x => x !== id)
+      song.id,
+      ...state.history.filter(x => x !== song.id)
     ].slice(0, 80);
 
     writeStore(STORE.history, state.history);
@@ -1310,37 +1383,45 @@
   }
 
   function navigateTrack(direction) {
-    if (!state.queue.length) {
-      state.queue = state.catalog
+    let queue = state.queue
+      .filter(id => state.catalog.some(song => song.id === id && hasPlayableAudio(song)));
+
+    if (!queue.length) {
+      queue = state.catalog
         .filter(hasPlayableAudio)
-        .map(s => s.id);
+        .map(song => song.id);
     }
 
-    if (!state.queue.length) {
+    if (!queue.length) {
       toast('Ainda não há outras faixas publicadas para reproduzir.');
       return;
     }
 
-    const currentIndex = state.queue.indexOf(state.current?.id);
+    state.queue = queue;
+
+    const currentIndex = queue.indexOf(state.current?.id);
     let nextIndex;
 
-    if (state.shuffle && state.queue.length > 1) {
+    if (state.shuffle && queue.length > 1) {
       do {
-        nextIndex = Math.floor(Math.random() * state.queue.length);
+        nextIndex = Math.floor(Math.random() * queue.length);
       } while (nextIndex === currentIndex);
+    } else if (currentIndex < 0) {
+      nextIndex = direction >= 0 ? 0 : queue.length - 1;
     } else {
-      nextIndex = (currentIndex + direction + state.queue.length) % state.queue.length;
+      nextIndex = (currentIndex + direction + queue.length) % queue.length;
     }
 
-    const nextSong = state.catalog.find(s => s.id === state.queue[nextIndex]);
-
-    if (nextSong) playTrack(nextSong.id, state.queue);
+    const nextSongId = queue[nextIndex];
+    if (nextSongId) playTrack(nextSongId, queue);
   }
 
   appView.addEventListener('click', async event => {
     const adminBtn = event.target.closest('[data-admin-action]');
 
     if (adminBtn) {
+      if (adminBtn.disabled) return;
+
       const adminAction = adminBtn.dataset.adminAction;
 
       if (adminAction === 'save-artist') {
@@ -1356,8 +1437,13 @@
       } else if (adminAction === 'sync') {
         try {
           const result = await adminRequest('/api/admin/sync', { method: 'POST' });
+          const results = Array.isArray(result.results) ? result.results : [];
+          const failed = results.filter(item => item.error).length;
 
-          toast(`Sincronização concluída: ${result.checked || 0} canal(is) consultado(s).`);
+          toast(failed
+            ? `Sincronização concluída: ${result.checked || 0} canal(is), ${failed} com erro. Consulte os detalhes no painel do Worker.`
+            : `Sincronização concluída: ${result.checked || 0} canal(is) consultado(s).`);
+
           await loadAdminData();
         } catch (error) {
           toast(error.message);
@@ -1455,6 +1541,8 @@
     state.search = event.target.value;
     state.artistFilter = 'all';
     state.yearFilter = 'all';
+    state.artist = null;
+    state.playlist = null;
 
     if (state.page !== 'catalog') state.page = 'catalog';
 
@@ -1475,13 +1563,13 @@
 
     const next = applyFilters(state.catalog);
     const count = appView.querySelector('.result-count');
-    const grid = appView.querySelector('.track-grid');
+    const results = appView.querySelector('.catalog-results');
 
     if (count) count.textContent = `${next.length} resultado(s)`;
 
-    if (grid) {
-      grid.innerHTML = next.length
-        ? next.map(card).join('')
+    if (results) {
+      results.innerHTML = next.length
+        ? `<div class="track-grid">${next.map(card).join('')}</div>`
         : '<div class="empty-state"><strong>Nenhuma faixa encontrada</strong>Altere os filtros ou tente outro termo de pesquisa.</div>';
     }
 
@@ -1603,7 +1691,7 @@
   }
 
   async function loadRemoteCatalog() {
-    const base = (window.BREED_CONFIG?.API_BASE_URL || '').replace(/\/$/, '');
+    const base = getApiBase();
 
     if (!base) {
       const connection = $('#connection-label');
@@ -1616,47 +1704,52 @@
         headers: { 'Accept': 'application/json' }
       });
 
+      const payload = await response.json().catch(() => null);
+
       if (!response.ok) {
-        throw new Error(`API ${response.status}`);
+        const detail = payload?.code ? ` · ${payload.code}` : '';
+        throw new Error(`${payload?.error || `API ${response.status}`}${detail}`);
       }
 
-      const records = await response.json();
-
-      if (!Array.isArray(records)) {
+      if (!Array.isArray(payload)) {
         throw new Error('A API retornou um formato de catálogo inválido.');
       }
 
-      const remote = records.map((r, index) => ({
-        id: String(r.id ?? `live-${index}`),
-        title: r.title || 'Faixa sem título',
-        artist: canonicalArtistName(
-          r.artist?.name || r.artist_name || 'Artista'
-        ),
-        release_date: r.release_date || null,
-        view_count: r.view_count == null ? null : Number(r.view_count),
-        audio_url: r.audio_url || null,
-        is_new_release: Boolean(r.is_new_release),
-        status: r.status || 'metadata_seed',
-        source: 'api'
-      }));
+      const remote = payload
+        .filter(record => record && !isExcludedArtist(
+          record.artist?.name || record.artist_name || 'Artista'
+        ))
+        .map((record, index) => ({
+          id: String(record.id ?? `live-${index}`),
+          title: record.title || 'Faixa sem título',
+          artist: canonicalArtistName(
+            record.artist?.name || record.artist_name || 'Artista'
+          ),
+          release_date: record.release_date || null,
+          view_count: record.view_count == null ? null : Number(record.view_count),
+          audio_url: typeof record.audio_url === 'string' ? record.audio_url : null,
+          is_new_release: Boolean(record.is_new_release),
+          status: record.status || 'metadata_seed',
+          source: 'api'
+        }));
 
       const remoteIds = new Set(
-        remote.map(x => normalize(`${x.title} ${x.artist}`))
+        remote.map(song => normalize(`${song.title} ${song.artist}`))
       );
 
       const localSeed = seed.filter(
-        x => !remoteIds.has(normalize(`${x.title} ${x.artist}`))
+        song => !remoteIds.has(normalize(`${song.title} ${song.artist}`))
       );
 
       state.catalog = [...remote, ...localSeed];
 
       const remoteArtists = [
-        ...new Set(remote.map(x => canonicalArtistName(x.artist)))
+        ...new Set(remote.map(song => canonicalArtistName(song.artist)))
       ];
 
       for (const name of remoteArtists) {
         const existing = state.artistDirectory.find(
-          a => canonicalArtistName(a.name) === name
+          artist => canonicalArtistName(artist.name) === name
         );
 
         if (existing) {
@@ -1680,13 +1773,18 @@
       render();
     } catch (error) {
       const connection = $('#connection-label');
+      const mode = $('#mode-chip');
+
       if (connection) connection.textContent = 'API indisponível';
+      if (mode) mode.textContent = 'PRÉVIA';
 
       console.warn('BREED API não conectada:', error);
       toast('A API não respondeu. O catálogo de demonstração continua disponível.');
     }
   }
 
+  // Render inicial antes da chamada de rede: a interface não fica em branco
+  // enquanto o Worker consulta o catálogo no Supabase.
   render();
   loadRemoteCatalog();
 })();
