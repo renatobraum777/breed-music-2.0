@@ -522,7 +522,7 @@ async function discoverGeekArtist(env:Env,artist:GeekArtistConfig,channel:YTChan
  const add=(v:YTVideo|undefined,kind:string)=>{if(v&&!used.has(v.id)&&chosen.length<15){chosen.push({video:v,kind});used.add(v.id)}};
  popular.sort((a,b)=>Number(b.statistics?.viewCount||0)-Number(a.statistics?.viewCount||0));
  recent.sort((a,b)=>Date.parse(b.snippet.publishedAt)-Date.parse(a.snippet.publishedAt));
- popular.slice(0,3).forEach(v=>add(v,'Mais ouvidas'));
+ popular.slice(0,3).forEach(v=>add(v,'Mais populares'));
  recent.slice(0,3).forEach(v=>add(v,'Lançamento'));
  popular.forEach(v=>{if(chosen.length<15)add(v,'Destaque')});
  recent.forEach(v=>{if(chosen.length<15)add(v,'Destaque')});
