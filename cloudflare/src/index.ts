@@ -459,11 +459,118 @@ async function streamAudio(request: Request, env: Env, key: string) {
   return Response.redirect(publicAudioUrl(env,key),302);
 }
 
+
+type GeekArtistConfig = {slug:string;name:string;handle:string;channelId?:string;aliases:string[];description:string};
+type YTChannel = {id:string;snippet?:{title?:string;description?:string;thumbnails?:Record<string,{url:string}>};brandingSettings?:{image?:{bannerExternalUrl?:string}}};
+type YTSearchItem = {id?:{videoId?:string};snippet?:{title?:string;description?:string;publishedAt?:string;thumbnails?:Record<string,{url:string}>}};
+type YTVideo = {id:string;snippet:{title:string;description?:string;publishedAt:string;thumbnails?:Record<string,{url:string}>};statistics?:{viewCount?:string};contentDetails?:{duration?:string};status?:{embeddable?:boolean;privacyStatus?:string}};
+const GEEK_ARTISTS:GeekArtistConfig[]=[
+ {slug:'basara',name:'Basara',handle:'BasaraMusic',channelId:'UCNVyVWsvo0NBdAvMi111BzQ',aliases:[],description:'Rap geek, animes e universos de cultura pop.'},
+ {slug:'m4rkim',name:'M4rkim',handle:'M4rkim',channelId:'UC8F_XIeG-FYJ8ezSB352MYg',aliases:['Marquin'],description:'Rap geek, personagens de anime, séries e games.'},
+ {slug:'henrique-mendonca',name:'Henrique Mendonça',handle:'henriquemendonca',channelId:'UCEUyKlyA1ePwt0cqr24B4iw',aliases:['Rick Mendonça'],description:'Rap geek, anime, games e narrativas originais.'},
+ {slug:'enygma',name:'Enygma',handle:'Enygma_Music',channelId:'UCLF8_zKbdb5plxlpZV2KS2Q',aliases:['Enigma'],description:'Rap geek autoral e narrativas de personagens.'},
+ {slug:'mhrap',name:'MHRAP',handle:'mhrapoficial',aliases:[],description:'Trap e rap geek brasileiro.'},
+ {slug:'vmz',name:'VMZ',handle:'VMZoficial',channelId:'UCgnKIwH7COU1ellkhepcvEg',aliases:[],description:'Rap geek, anime, games e histórias autorais.'},
+ {slug:'anirap',name:'AniRap',handle:'AniRap',channelId:'UCXBPFEVfOPPBop4-ICdA0iA',aliases:['Aine Rap'],description:'Rap de anime e cultura pop.'},
+ {slug:'tk-raps',name:'TK RAPS',handle:'TKRAPS',channelId:'UCemKUCHgBD12_p0RkfO-2pw',aliases:[],description:'Rap geek de anime, séries e quadrinhos.'},
+ {slug:'7-minutoz',name:'7 Minutoz',handle:'7minutoz',channelId:'UCe6pKugTDyOPT1Md2DTybbQ',aliases:[],description:'Grupo brasileiro de rap geek e Nerd Hits.'},
+ {slug:'neko',name:'Neko',handle:'n3koficial',channelId:'UCiqceYOrM7tM5RYsFCqffUQ',aliases:[],description:'Rap geek de anime, jogos e cultura pop.'},
+ {slug:'kaito',name:'Kaito',handle:'KaitoOFC',channelId:'UCV1F-Pmha31LMq5T7E5VeEA',aliases:['Kaito Rapper'],description:'Rap geek de anime, jogos e cultura pop.'},
+ {slug:'daarui',name:'Daarui',handle:'DaaruiOficial',aliases:[],description:'Rap geek e produção musical autoral.'},
+ {slug:'blxck',name:'BLXCK',handle:'blxckoficial',channelId:'UC2HoU9eqcVX7vCeavbLrqGw',aliases:[],description:'Rap geek, anime e nerdcore.'}
+];
+function youtubeThumb(item: {snippet?:{thumbnails?:Record<string,{url:string}>}}):string {
+ const t=item.snippet?.thumbnails;
+ return t?.maxres?.url||t?.high?.url||t?.medium?.url||t?.default?.url||'';
+}
+function validGeekVideo(v:YTVideo):boolean {
+ const title=v.snippet?.title||'';
+ const duration=parseIsoDuration(v.contentDetails?.duration||'')||0;
+ const excluded=/\b(shorts?|live|ao vivo|react|reaction|bastidores|making of|trailer|teaser|entrevista|podcast|vlog|gameplay|an[uú]ncio|announcement|reacting|stream|prévia|preview|pre-save|pré-save)\b/i.test(title);
+ return v.status?.privacyStatus==='public' && v.status?.embeddable!==false && duration>=60 && duration<=1200 && !excluded;
+}
+async function getChannelForGeekArtist(env:Env,artist:GeekArtistConfig):Promise<YTChannel|null>{
+ const result=await youtube<{items?:YTChannel[]}>(env,'channels',{part:'snippet,brandingSettings',forHandle:artist.handle});
+ return result.items?.[0]||null;
+}
+async function searchGeekVideos(env:Env,channelId:string,order:'viewCount'|'date'):Promise<YTSearchItem[]>{
+ const result=await youtube<{items?:YTSearchItem[]}>(env,'search',{
+  part:'snippet',channelId,type:'video',order,maxResults:'25',
+  videoEmbeddable:'true',videoSyndicated:'true'
+ });
+ return result.items||[];
+}
+async function discoverGeekArtist(env:Env,artist:GeekArtistConfig,channel:YTChannel|null){
+ if(!channel)return {...artist,avatarUrl:'',bannerUrl:'',tracks:[],catalogStatus:'channel_not_found'};
+ const [popularSearch,recentSearch]=await Promise.all([
+  searchGeekVideos(env,channel.id,'viewCount'),
+  searchGeekVideos(env,channel.id,'date')
+ ]);
+ const popularIds=popularSearch.map(x=>x.id?.videoId).filter((x):x is string=>Boolean(x));
+ const recentIds=recentSearch.map(x=>x.id?.videoId).filter((x):x is string=>Boolean(x));
+ const allIds=[...new Set([...popularIds,...recentIds])].slice(0,50);
+ let videos:YTVideo[]=[];
+ if(allIds.length){
+  const detail=await youtube<{items?:YTVideo[]}>(env,'videos',{part:'snippet,statistics,contentDetails,status',id:allIds.join(',')});
+  videos=detail.items||[];
+ }
+ const byId=new Map(videos.map(v=>[v.id,v]));
+ const popular=popularIds.map(id=>byId.get(id)).filter((v):v is YTVideo=>Boolean(v&&validGeekVideo(v)));
+ const recent=recentIds.map(id=>byId.get(id)).filter((v):v is YTVideo=>Boolean(v&&validGeekVideo(v)));
+ const chosen: Array<{video:YTVideo;kind:string}>=[];
+ const used=new Set<string>();
+ const add=(v:YTVideo|undefined,kind:string)=>{if(v&&!used.has(v.id)&&chosen.length<15){chosen.push({video:v,kind});used.add(v.id)}};
+ popular.sort((a,b)=>Number(b.statistics?.viewCount||0)-Number(a.statistics?.viewCount||0));
+ recent.sort((a,b)=>Date.parse(b.snippet.publishedAt)-Date.parse(a.snippet.publishedAt));
+ popular.slice(0,3).forEach(v=>add(v,'Mais populares'));
+ recent.slice(0,3).forEach(v=>add(v,'Lançamento'));
+ popular.forEach(v=>{if(chosen.length<15)add(v,'Destaque')});
+ recent.forEach(v=>{if(chosen.length<15)add(v,'Destaque')});
+ return {
+  slug:artist.slug,name:artist.name,handle:artist.handle,aliases:artist.aliases,
+  channelUrl:'https://www.youtube.com/@'+artist.handle,
+  description:artist.description,
+  avatarUrl:youtubeThumb({snippet:channel.snippet}),
+  bannerUrl:channel.brandingSettings?.image?.bannerExternalUrl||'',
+  channelTitle:channel.snippet?.title||artist.name,
+  catalogStatus:chosen.length>=15?'ready':'partial',
+  tracks:chosen.map(({video,kind})=>({
+   id:'yt-'+video.id,videoId:video.id,title:video.snippet.title,
+   subtitle:artist.name,artist:artist.name,anime:'',
+   views:Number(video.statistics?.viewCount||0),
+   date:video.snippet.publishedAt?.slice(0,10)||'',
+   kind,thumbnail:youtubeThumb({snippet:video.snippet})
+  }))
+ };
+}
+async function getGeekCatalog(request:Request,env:Env):Promise<Response>{
+ const cacheKey=new Request(new URL('/api/geek-catalog-v1',request.url).toString(),{method:'GET'});
+ const cached=await caches.default.match(cacheKey);
+ if(cached)return cached;
+ const fixedIds=GEEK_ARTISTS.map(a=>a.channelId).filter((x):x is string=>Boolean(x));
+ const fixed=await youtube<{items?:YTChannel[]}>(env,'channels',{part:'snippet,brandingSettings',id:fixedIds.join(',')});
+ const channelMap=new Map((fixed.items||[]).map(c=>[c.id,c]));
+ const missing=GEEK_ARTISTS.filter(a=>!a.channelId);
+ const resolved=await Promise.all(missing.map(async a=>{
+  try{return {slug:a.slug,channel:await getChannelForGeekArtist(env,a)}}catch{return {slug:a.slug,channel:null}}
+ }));
+ const resolvedMap=new Map(resolved.map(x=>[x.slug,x.channel]));
+ const artists=await Promise.all(GEEK_ARTISTS.map(async artist=>{
+  try{return await discoverGeekArtist(env,artist,artist.channelId?channelMap.get(artist.channelId)||null:resolvedMap.get(artist.slug)||null)}
+  catch(error){return {...artist,avatarUrl:'',bannerUrl:'',tracks:[],catalogStatus:'temporarily_unavailable',error:String(error).slice(0,180)}}
+ }));
+ const body={artists,updatedAt:new Date().toISOString(),source:'YouTube Data API · official channel uploads'};
+ const response=json(body,200,{'cache-control':'public, max-age=43200'});
+ await caches.default.put(cacheKey,response.clone());
+ return response;
+}
+
 async function route(request: Request, env: Env): Promise<Response> {
   const url=new URL(request.url);
   if (request.method==='OPTIONS') return new Response(null,{status:204,headers:corsHeaders(env)});
   if (url.pathname==='/api/health' && request.method==='GET') return json({ok:true,service:'BREED MUSIC API',mode:'catalog-and-metadata',audio_ingestion:'supabase-storage',audio_bucket:storageBucket(env),scheduled_discovery:'github-actions-or-manual-sync'});
   if (url.pathname==='/api/catalog' && request.method==='GET') return getCatalog(request,env);
+  if (url.pathname==='/api/geek-catalog' && request.method==='GET') return getGeekCatalog(request,env);
   if (url.pathname==='/api/admin/artists' && request.method==='GET') return adminArtists(request,env);
   if (url.pathname==='/api/admin/artists' && request.method==='POST') return createArtist(request,env);
   if (url.pathname==='/api/admin/artist' && request.method==='POST') return updateArtistConfig(request,env);
