@@ -90,14 +90,18 @@
   function card(song) {
     const liked = state.favorites.includes(song.id);
     const hasAudio = Boolean(song.audio_url);
-    const badge = song.status === 'published' && hasAudio ? '<span class="pill good">Áudio disponível</span>' : '<span class="pill muted">Pré-cadastro</span>';
+    const hasYoutube = Boolean(song.youtube_video_id);
+    const badge = hasYoutube ? '<span class="pill good">YouTube</span>' : song.status === 'published' && hasAudio ? '<span class="pill good">Áudio disponível</span>' : '<span class="pill muted">Pré-cadastro</span>';
+    const playButton = hasYoutube
+      ? `<button class="round-action play-card" data-breed-yt-play="1" data-video-id="${html(song.youtube_video_id)}" data-title="${html(song.title)}" data-artist="${html(song.artist)}" aria-label="Reproduzir ${html(song.title)} no YouTube">▶</button>`
+      : `<button class="round-action play-card" data-action="play" data-id="${html(song.id)}" data-audio-url="${html(song.audio_url || '')}" aria-label="Reproduzir ${html(song.title)}">▶</button>`;
     return `<article class="track-card">
       ${cover(song)}
       <div class="track-meta"><div class="track-meta-copy"><strong title="${html(song.title)}">${html(song.title)}</strong><small>${html(song.artist)}</small></div></div>
       <div class="track-bottom"><span class="track-year">${html(prettyYear(song.release_date))}</span><div class="track-actions">
         <button class="round-action ${liked?'is-liked':''}" data-action="favorite" data-id="${html(song.id)}" aria-label="${liked?'Remover dos':'Adicionar aos'} favoritos">${liked?'♥':'♡'}</button>
         <button class="round-action" data-action="add-playlist" data-id="${html(song.id)}" aria-label="Adicionar à playlist">＋</button>
-        <button class="round-action play-card" data-action="play" data-id="${html(song.id)}" data-audio-url="${html(song.audio_url || '')}" aria-label="Reproduzir ${html(song.title)}">▶</button>
+        ${playButton}
       </div></div>
       <div class="track-bottom"><span>${badge}</span><span class="track-year">${song.view_count == null ? '—' : html(prettyViews(song.view_count))}</span></div>
     </article>`;
@@ -480,7 +484,7 @@
       if(!response.ok)throw new Error(`API ${response.status}`);
       const records=await response.json();
       if(Array.isArray(records)){
-        const remote=records.map((r,index)=>({id:String(r.id??`live-${index}`),title:r.title||'Faixa sem título',artist:r.artist?.name||r.artist_name||'Artista',release_date:r.release_date||null,view_count:r.view_count==null?null:Number(r.view_count),audio_url:r.audio_url||null,is_new_release:Boolean(r.is_new_release),status:r.status||'published',source:'api'}));
+        const remote=records.map((r,index)=>({id:String(r.id??`live-${index}`),title:r.title||'Faixa sem título',artist:r.artist?.name||r.artist_name||'Artista',release_date:r.release_date||null,view_count:r.view_count==null?null:Number(r.view_count),audio_url:r.audio_url||null,youtube_video_id:r.youtube_video_id||r.video_id||r.source_video_id||null,is_new_release:Boolean(r.is_new_release),status:r.status||'published',source:'api'}));
         const remoteIds=new Set(remote.map(x=>normalize(`${x.title} ${x.artist}`)));
         state.catalog=[...remote,...seed.filter(x=>!remoteIds.has(normalize(`${x.title} ${x.artist}`)))];
         const remoteArtists = [...new Set(remote.map(x=>x.artist))];
