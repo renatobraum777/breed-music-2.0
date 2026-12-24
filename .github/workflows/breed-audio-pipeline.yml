@@ -1,0 +1,51 @@
+name: BREED MUSIC Audio Pipeline
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 */12 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: breed-audio-pipeline
+  cancel-in-progress: false
+
+jobs:
+  process-audio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Instalar dependências
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install requests yt-dlp
+
+      - name: Verificar ferramentas
+        run: |
+          python --version
+          yt-dlp --version
+          ffmpeg -version
+
+      - name: Executar pipeline de áudio
+        env:
+          BREED_API_URL: ${{ secrets.BREED_API_URL }}
+          BREED_INGEST_TOKEN: ${{ secrets.BREED_INGEST_TOKEN }}
+          MAX_TRACKS_PER_RUN: "3"
+        run: |
+          python -u automation/run_pipeline.py
