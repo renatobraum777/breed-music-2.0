@@ -636,7 +636,7 @@ async function getCatalog(
 ) {
   const response = await dbRequest(
     env,
-    'songs?select=id,title,release_date,view_count,is_new_release,status,audio_object_key,rights_approved,artist:artists(name)&status=in.(approved,published)&rights_approved=eq.true&order=release_date.desc.nullslast,view_count.desc.nullslast'
+    'songs?select=id,title,release_date,view_count,is_new_release,status,audio_object_key,source_video_id,rights_approved,artist:artists(name)&status=in.(approved,published)&rights_approved=eq.true&order=release_date.desc.nullslast,view_count.desc.nullslast'
   );
 
   if (!response.ok) {
@@ -662,6 +662,7 @@ async function getCatalog(
     is_new_release: boolean;
     status: string;
     audio_object_key: string | null;
+    source_video_id: string | null;
     rights_approved: boolean;
     artist?: { name: string } | null;
   }>;
@@ -686,6 +687,9 @@ async function getCatalog(
               `/audio/${encodeStorageKey(row.audio_object_key!)}`,
               request.url
             ).toString()
+          : null,
+        thumbnail_url: row.source_video_id
+          ? `https://i.ytimg.com/vi/${encodeURIComponent(row.source_video_id)}/hqdefault.jpg`
           : null
       };
     })
@@ -1939,20 +1943,67 @@ type YTVideo = {
 
 const GEEK_ARTISTS: GeekArtistConfig[] = [
   {
+    slug: '7-minutoz',
+    name: '7 MINUTOZ',
+    handle: '7minutoz',
+    channelId: 'UCe6pKugTDyOPT1Md2DTybbQ',
+    aliases: ['Sete Minutos', '7 Minutoz'],
+    description: 'Rap geek e música nerd brasileira.'
+  },
+  {
+    slug: 'anirap',
+    name: 'Anirap',
+    handle: 'AniRap',
+    channelId: 'UCXBPFEVfOPPBop4-ICdA0iA',
+    aliases: ['AniRap', 'Any Rap'],
+    description: 'Rap de anime e cultura pop.'
+  },
+  {
     slug: 'basara',
-    name: 'Basara',
+    name: 'BASARA',
     handle: 'BasaraMusic',
     channelId: 'UCNVyVWsvo0NBdAvMi111BzQ',
-    aliases: [],
+    aliases: ['Basara'],
     description: 'Rap geek, animes e universos de cultura pop.'
   },
   {
-    slug: 'm4rkim',
-    name: 'M4rkim',
-    handle: 'M4rkim',
-    channelId: 'UC8F_XIeG-FYJ8ezSB352MYg',
+    slug: 'blxck',
+    name: 'BLXCK',
+    handle: 'blxckoficial',
+    channelId: 'UC2HoU9eqcVX7vCeavbLrqGw',
     aliases: [],
-    description: 'Rap geek, personagens de anime, séries e games.'
+    description: 'Rap geek, anime e nerdcore.'
+  },
+  {
+    slug: 'chrono',
+    name: 'CHRONO',
+    handle: 'Chrono0',
+    channelId: 'UCIgwOzhDnR0uoT59pJJONxg',
+    aliases: ['Crono', 'Chrono'],
+    description: 'Rap geek e histórias de anime, games e cultura pop.'
+  },
+  {
+    slug: 'daarui',
+    name: 'Daarui',
+    handle: 'DaaruiOficial',
+    aliases: ['Darui'],
+    description: 'Rap geek e produção musical autoral.'
+  },
+  {
+    slug: 'enygma',
+    name: 'ENYGMA',
+    handle: 'Enygma_Music',
+    channelId: 'UCLF8_zKbdb5plxlpZV2KS2Q',
+    aliases: ['Enigma', 'Enygma'],
+    description: 'Rap geek autoral e narrativas de personagens.'
+  },
+  {
+    slug: 'fabvl',
+    name: 'FabvL',
+    handle: 'FabvL',
+    channelId: 'UCcp1BdbmWa9xEXujKtgQ-VQ',
+    aliases: ['Fable', 'Fab VL'],
+    description: 'Anime, games e nerdcore.'
   },
   {
     slug: 'henrique-mendonca',
@@ -1963,59 +2014,11 @@ const GEEK_ARTISTS: GeekArtistConfig[] = [
     description: 'Rap geek, anime, games e narrativas originais.'
   },
   {
-    slug: 'enygma',
-    name: 'Enygma',
-    handle: 'Enygma_Music',
-    channelId: 'UCLF8_zKbdb5plxlpZV2KS2Q',
-    aliases: ['Enigma'],
-    description: 'Rap geek autoral e narrativas de personagens.'
-  },
-  {
-    slug: 'mhrap',
-    name: 'MHRAP',
-    handle: 'mhrapoficial',
-    channelId: 'UC_4PRrKey0iv18cqHuj9CLA',
-    aliases: [],
-    description: 'Trap e rap geek brasileiro.'
-  },
-  {
-    slug: 'vmz',
-    name: 'VMZ',
-    handle: 'VMZoficial',
-    channelId: 'UCgnKIwH7COU1ellkhepcvEg',
-    aliases: [],
-    description: 'Rap geek, anime, games e histórias autorais.'
-  },
-  {
-    slug: 'anirap',
-    name: 'AniRap',
-    handle: 'AniRap',
-    channelId: 'UCXBPFEVfOPPBop4-ICdA0iA',
-    aliases: [],
-    description: 'Rap de anime e cultura pop.'
-  },
-  {
-    slug: 'tk-raps',
-    name: 'TK RAPS',
-    handle: 'TKRAPS',
-    channelId: 'UCemKUCHgBD12_p0RkfO-2pw',
-    aliases: [],
-    description: 'Rap geek de anime, séries e quadrinhos.'
-  },
-  {
-    slug: 'aine-rap',
-    name: 'Aine Rap',
+    slug: 'jhonald',
+    name: 'Jhonald',
     handle: '',
-    aliases: [],
-    description: 'Perfil solicitado; canal oficial ainda não identificado.'
-  },
-  {
-    slug: 'neko',
-    name: 'Neko',
-    handle: 'n3koficial',
-    channelId: 'UCiqceYOrM7tM5RYsFCqffUQ',
-    aliases: [],
-    description: 'Rap geek de anime, jogos e cultura pop.'
+    aliases: ['Donald'],
+    description: 'Artista do catálogo BREED MUSIC.'
   },
   {
     slug: 'kaito',
@@ -2026,21 +2029,68 @@ const GEEK_ARTISTS: GeekArtistConfig[] = [
     description: 'Rap geek de anime, jogos e cultura pop.'
   },
   {
-    slug: 'daarui',
-    name: 'Daarui',
-    handle: 'DaaruiOficial',
-    aliases: [],
-    description: 'Rap geek e produção musical autoral.'
+    slug: 'lexclash',
+    name: 'LexClash',
+    handle: 'LexClash',
+    channelId: 'UCnWsKBYR7HHFOWCgLPlUVGA',
+    aliases: ['Lex Clash'],
+    description: 'Música geek, anime e games.'
   },
   {
-    slug: 'blxck',
-    name: 'BLXCK',
-    handle: 'blxckoficial',
-    channelId: 'UC2HoU9eqcVX7vCeavbLrqGw',
+    slug: 'm4rkim',
+    name: 'M4rkim',
+    handle: 'M4rkim',
+    channelId: 'UC8F_XIeG-FYJ8ezSB352MYg',
+    aliases: ['Marquin'],
+    description: 'Rap geek, personagens de anime, séries e games.'
+  },
+  {
+    slug: 'mhrap',
+    name: 'MHRAP',
+    handle: 'mhrapoficial',
+    channelId: 'UC_4PRrKey0iv18cqHuj9CLA',
+    aliases: ['MH Rap'],
+    description: 'Trap e rap geek brasileiro.'
+  },
+  {
+    slug: 'neko',
+    name: 'NEKO',
+    handle: 'n3koficial',
+    channelId: 'UCiqceYOrM7tM5RYsFCqffUQ',
     aliases: [],
-    description: 'Rap geek, anime e nerdcore.'
+    description: 'Rap geek de anime, jogos e cultura pop.'
+  },
+  {
+    slug: 'novatroop',
+    name: 'NovaTroop',
+    handle: '',
+    aliases: ['Nova Trupe', 'Nova Troop', 'NOVATROOP'],
+    description: 'Artista do catálogo BREED MUSIC.'
+  },
+  {
+    slug: 'okabe',
+    name: 'Okabe',
+    handle: '',
+    aliases: [],
+    description: 'Artista do catálogo BREED MUSIC.'
+  },
+  {
+    slug: 'tk-raps',
+    name: 'TK RAPS',
+    handle: 'TKRAPS',
+    channelId: 'UCemKUCHgBD12_p0RkfO-2pw',
+    aliases: [],
+    description: 'Rap geek de anime, séries e quadrinhos.'
+  },
+  {
+    slug: 'vmz',
+    name: 'VMZ',
+    handle: 'VMZoficial',
+    channelId: 'UCgnKIwH7COU1ellkhepcvEg',
+    aliases: [],
+    description: 'Rap geek, anime, games e histórias autorais.'
   }
-];
+];;
 
 function youtubeThumb(
   item: {
