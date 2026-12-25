@@ -2187,106 +2187,29 @@ async function discoverGeekArtist(
     };
   }
 
-  const [popularSearch, recentSearch] = await Promise.all([
-    searchGeekVideos(env, channel.id, 'viewCount'),
-    searchGeekVideos(env, channel.id, 'date')
-  ]);
+  // O YouTube fornece apenas imagens e metadados de referência.
+  // Uma busca por canal basta; os MP3 continuam vindo do Supabase.
+  const search = await searchGeekVideos(env, channel.id, 'viewCount');
+  const tracks = search
+    .slice(0, 25)
+    .map(item => {
+      const videoId = item.id?.videoId;
+      if (!videoId) return null;
 
-  const popularIds = popularSearch
-    .map(x => x.id?.videoId)
-    .filter((x): x is string => Boolean(x));
-
-  const recentIds = recentSearch
-    .map(x => x.id?.videoId)
-    .filter((x): x is string => Boolean(x));
-
-  const allIds = [
-    ...new Set([...popularIds, ...recentIds])
-  ].slice(0, 50);
-
-  let videos: YTVideo[] = [];
-
-  if (allIds.length) {
-    const detail = await youtube<{
-      items?: YTVideo[];
-    }>(
-      env,
-      'videos',
-      {
-        part: 'snippet,statistics,contentDetails,status',
-        id: allIds.join(',')
-      }
-    );
-
-    videos = detail.items || [];
-  }
-
-  const byId = new Map(
-    videos.map(v => [v.id, v])
-  );
-
-  const popular = popularIds
-    .map(id => byId.get(id))
-    .filter(
-      (v): v is YTVideo =>
-        Boolean(v && validGeekVideo(v))
-    );
-
-  const recent = recentIds
-    .map(id => byId.get(id))
-    .filter(
-      (v): v is YTVideo =>
-        Boolean(v && validGeekVideo(v))
-    );
-
-  const chosen: Array<{
-    video: YTVideo;
-    kind: string;
-  }> = [];
-
-  const used = new Set<string>();
-
-  const add = (
-    v: YTVideo | undefined,
-    kind: string
-  ) => {
-    if (
-      v &&
-      !used.has(v.id) &&
-      chosen.length < 15
-    ) {
-      chosen.push({ video: v, kind });
-      used.add(v.id);
-    }
-  };
-
-  popular.sort(
-    (a, b) =>
-      Number(b.statistics?.viewCount || 0) -
-      Number(a.statistics?.viewCount || 0)
-  );
-
-  recent.sort(
-    (a, b) =>
-      Date.parse(b.snippet.publishedAt) -
-      Date.parse(a.snippet.publishedAt)
-  );
-
-  popular.slice(0, 3).forEach(v =>
-    add(v, 'Mais populares')
-  );
-
-  recent.slice(0, 3).forEach(v =>
-    add(v, 'Lançamento')
-  );
-
-  popular.forEach(v => {
-    if (chosen.length < 15) add(v, 'Destaque');
-  });
-
-  recent.forEach(v => {
-    if (chosen.length < 15) add(v, 'Destaque');
-  });
+      return {
+        id: `yt-${videoId}`,
+        videoId,
+        title: item.snippet?.title || '',
+        subtitle: artist.name,
+        artist: artist.name,
+        anime: '',
+        views: 0,
+        date: item.snippet?.publishedAt?.slice(0, 10) || '',
+        kind: 'Miniatura oficial do canal',
+        thumbnail: youtubeThumb({ snippet: item.snippet })
+      };
+    })
+    .filter((track): track is NonNullable<typeof track> => Boolean(track));
 
   return {
     slug: artist.slug,
@@ -2303,22 +2226,8 @@ async function discoverGeekArtist(
     bannerUrl:
       channel.brandingSettings?.image?.bannerExternalUrl || '',
     channelTitle: channel.snippet?.title || artist.name,
-    catalogStatus:
-      chosen.length >= 15 ? 'ready' : 'partial',
-    tracks: chosen.map(({ video, kind }) => ({
-      id: `yt-${video.id}`,
-      videoId: video.id,
-      title: video.snippet.title,
-      subtitle: artist.name,
-      artist: artist.name,
-      anime: '',
-      views: Number(video.statistics?.viewCount || 0),
-      date: video.snippet.publishedAt?.slice(0, 10) || '',
-      kind,
-      thumbnail: youtubeThumb({
-        snippet: video.snippet
-      })
-    }))
+    catalogStatus: tracks.length ? 'ready' : 'partial',
+    tracks
   };
 }
 
