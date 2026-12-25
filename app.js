@@ -1319,13 +1319,13 @@
           : 'Escolha uma faixa do catálogo';
     }
 
-    $('[data-action="toggle-play"]').forEach(button => {
+    document.querySelectorAll('[data-action="toggle-play"]').forEach(button => {
       button.textContent = audio.paused ? '▶' : 'Ⅱ';
     });
-    $('[data-action="shuffle"]').forEach(button => {
+    document.querySelectorAll('[data-action="shuffle"]').forEach(button => {
       button.classList.toggle('is-on', state.shuffle);
     });
-    $('[data-action="repeat"]').forEach(button => {
+    document.querySelectorAll('[data-action="repeat"]').forEach(button => {
       button.classList.toggle('is-on', state.repeat);
     });
 
