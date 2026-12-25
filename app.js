@@ -74,9 +74,9 @@
 
   function cleanDisplayTitle(value) {
     return String(value || 'Faixa sem título')
-      .replace(/^\\s*(?:\\d+\\s*[-_. ]*)?mp3\\s*[-_. ]*/i, '')
-      .replace(/\\.mp3$/i, '')
-      .replace(/\\s+/g, ' ')
+      .replace(/^\s*(?:\d+\s*[-_. ]*)?mp3\s*[-_. ]*/i, '')
+      .replace(/\.mp3$/i, '')
+      .replace(/\s+/g, ' ')
       .trim() || 'Faixa sem título';
   }
 
