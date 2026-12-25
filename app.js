@@ -1788,6 +1788,18 @@
 
       state.catalog = [...remote, ...localSeed];
 
+      // Se o canal não entregar avatar, usa a miniatura de uma faixa publicada
+      // como imagem temática do artista, sem substituir um avatar oficial.
+      for (const song of remote) {
+        if (!song.thumbnail_url) continue;
+        const artist = state.artistDirectory.find(
+          item => canonicalArtistName(item.name) === canonicalArtistName(song.artist)
+        );
+        if (artist && !artist.avatarUrl) {
+          artist.avatarUrl = song.thumbnail_url;
+        }
+      }
+
       const remoteArtists = [
         ...new Set(remote.map(song => canonicalArtistName(song.artist)))
       ];
@@ -1861,9 +1873,16 @@
         }
 
         const avatar = safeExternalUrl(profile.avatarUrl || profile.thumbnail);
+        const representativeArt = safeExternalUrl(
+          Array.isArray(profile.tracks)
+            ? profile.tracks.find(track => track?.thumbnail)?.thumbnail
+            : ''
+        );
         if (avatar) {
           local.avatarUrl = avatar;
           local.verified = true;
+        } else if (!local.avatarUrl && representativeArt) {
+          local.avatarUrl = representativeArt;
         }
         if (!local.description && profile.description) {
           local.description = String(profile.description);
