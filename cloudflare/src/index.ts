@@ -2016,7 +2016,7 @@ const GEEK_ARTISTS: GeekArtistConfig[] = [
   {
     slug: 'jhonald',
     name: 'Jhonald',
-    handle: '',
+    handle: 'JohnaldMusic',
     aliases: ['Donald'],
     description: 'Artista do catálogo BREED MUSIC.'
   },
@@ -2063,14 +2063,16 @@ const GEEK_ARTISTS: GeekArtistConfig[] = [
   {
     slug: 'novatroop',
     name: 'NovaTroop',
-    handle: '',
+    handle: 'NovatroopOfc',
+    channelId: 'UCrSi0uwl1SPyd6-jrLkIVhg',
     aliases: ['Nova Trupe', 'Nova Troop', 'NOVATROOP'],
     description: 'Artista do catálogo BREED MUSIC.'
   },
   {
     slug: 'okabe',
     name: 'Okabe',
-    handle: '',
+    handle: 'OkabeYal',
+    channelId: 'UCoS6AP22hg_c7TgJeaMq0tQ',
     aliases: [],
     description: 'Artista do catálogo BREED MUSIC.'
   },
@@ -2325,7 +2327,7 @@ async function getGeekCatalog(
   env: Env
 ): Promise<Response> {
   const cacheKey = new Request(
-    new URL('/api/geek-catalog-v1', request.url).toString(),
+    new URL('/api/geek-catalog-v2', request.url).toString(),
     { method: 'GET' }
   );
 
