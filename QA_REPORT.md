@@ -42,3 +42,36 @@ Data: 22/12/2026
 8. Confirmar que a faixa aparece no catálogo e toca no navegador em desktop e celular.
 
 **Conclusão:** a base de código e os fluxos simulados passaram pelas verificações realizadas. O pacote é uma versão de desenvolvimento pronta para configuração, não um serviço já publicado e com músicas reais tocando. A validação de ponta a ponta depende das contas e credenciais externas.
+
+
+---
+
+## Revisão BREED MUSIC refresh — 25/12/2026
+
+Escopo realizado na branch `breed-refresh-2026`:
+
+- Diretório frontend substituído por 19 nomes canônicos.
+- Catálogo local de demonstração limpo; a fonte de faixas continua sendo `/api/catalog` no Worker e o Supabase.
+- Normalização de variações de ditado atualizada para reduzir perfis duplicados.
+- Página de artistas usa avatares retornados pelo Worker e, como alternativa, miniaturas de faixas públicas.
+- Catálogo do Worker retorna miniatura oficial quando existe `source_video_id`.
+- Dock/elementos visíveis de reprodução do YouTube removidos do layout principal.
+- Player expandido adicionado sem criar uma segunda instância de áudio.
+- Imagem enviada pelo usuário (Luffy Gear 5) aplicada ao destaque principal com animação CSS discreta.
+- Vídeo MP4 enviado pelo usuário não foi incorporado: os quadros não puderam ser inspecionados para confirmar que mostram um personagem de anime, então foi mantido fora do site.
+
+### Verificações desta revisão
+
+| Verificação | Resultado | Observação |
+|---|---|---|
+| Sintaxe JavaScript de `app.js`, `artists.seed.js`, `catalog.seed.js` e `config.js` | Aprovada | Compilação sintática no runtime JavaScript |
+| HTML | Verificação estrutural básica aprovada | Nova folha CSS presente; scripts antigos e dock YouTube removidos; player expandido presente |
+| CSS | Verificação estrutural básica aprovada | Chaves balanceadas |
+| Catálogo local | Aprovado | `BREED_SEED` vazio; faixas reais continuam vindo da API |
+| Banco Supabase e Storage | Não alterados | Nenhum registro ou arquivo foi apagado |
+| Teste visual em navegador | Pendente | Não foi possível executar navegador nesta sessão |
+| Compilação TypeScript do Worker | Pendente | Alterações revisadas estaticamente; não foi executado `wrangler deploy` |
+| Teste real de avatares, capas e áudio | Pendente | Depende da versão publicada do Worker, da API do YouTube e dos registros reais no Supabase |
+| Deploy | Não executado | Alterações permanecem isoladas na branch `breed-refresh-2026` |
+
+A branch principal `main` não foi alterada por esta revisão. O reset SQL destrutivo não foi executado.
