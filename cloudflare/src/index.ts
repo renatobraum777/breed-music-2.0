@@ -1484,12 +1484,15 @@ async function ingestAudio(
     ok: true,
     song_id: song.id,
     status: 'published',
-    audio_url: publicAudioUrl(env, key)
+    audio_url: new URL(
+      `/audio/${encodeStorageKey(key)}`,
+      request.url
+    ).toString()
   });
 }
 
 /* =========================================================
-   ENTREGA DO ÁUDIO
+   ENTREGA DO ÁUDIO PRIVADO
    ========================================================= */
 
 async function streamAudio(
@@ -1508,9 +1511,67 @@ async function streamAudio(
     }, 404);
   }
 
-  return Response.redirect(
-    publicAudioUrl(env, key),
-    302
+  const headers = new Headers();
+
+  const range = request.headers.get('range');
+
+  if (range) {
+    headers.set('range', range);
+  }
+
+  const response = await storageRequest(
+    env,
+    key,
+    {
+      method: request.method === 'HEAD' ? 'HEAD' : 'GET',
+      headers
+    }
+  );
+
+  if (!response.ok) {
+    const details = await response.text();
+
+    console.error(
+      'Erro ao buscar áudio privado:',
+      response.status,
+      details
+    );
+
+    return json({
+      error: response.status === 404
+        ? 'Arquivo de áudio não encontrado.'
+        : 'Não foi possível carregar o áudio.'
+    }, response.status === 404 ? 404 : 502);
+  }
+
+  const responseHeaders = new Headers();
+
+  for (const header of [
+    'content-type',
+    'content-length',
+    'content-range',
+    'accept-ranges',
+    'etag',
+    'last-modified'
+  ]) {
+    const value = response.headers.get(header);
+
+    if (value) {
+      responseHeaders.set(header, value);
+    }
+  }
+
+  responseHeaders.set(
+    'cache-control',
+    'private, no-store'
+  );
+
+  return new Response(
+    request.method === 'HEAD' ? null : response.body,
+    {
+      status: response.status,
+      headers: responseHeaders
+    }
   );
 }
 
