@@ -1975,11 +1975,11 @@ const GEEK_ARTISTS: GeekArtistConfig[] = [
     description: 'Rap geek, anime e nerdcore.'
   },
   {
-    slug: 'chrono',
-    name: 'CHRONO',
+    slug: 'crono',
+    name: 'Crono',
     handle: 'Chrono0',
     channelId: 'UCIgwOzhDnR0uoT59pJJONxg',
-    aliases: ['Crono', 'Chrono'],
+    aliases: ['Chrono'],
     description: 'Rap geek e histórias de anime, games e cultura pop.'
   },
   {
@@ -2017,7 +2017,7 @@ const GEEK_ARTISTS: GeekArtistConfig[] = [
     slug: 'jhonald',
     name: 'Jhonald',
     handle: 'JohnaldMusic',
-    aliases: ['Donald'],
+    aliases: [],
     description: 'Artista do catálogo BREED MUSIC.'
   },
   {
