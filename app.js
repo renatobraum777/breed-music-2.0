@@ -1269,6 +1269,11 @@
     const art = $('#player-art');
     const favorite = $('#player-favorite');
     const audioState = $('#audio-state');
+    const expandedTitle = $('#expanded-player-title');
+    const expandedArtist = $('#expanded-player-artist');
+    const expandedCover = $('#expanded-cover');
+    const expandedFavorite = $('.expanded-favorite');
+    const expandedAudioState = $('#expanded-audio-state');
     const toggle = $('[data-action="toggle-play"]');
     const shuffle = $('[data-action="shuffle"]');
     const repeat = $('[data-action="repeat"]');
@@ -1293,9 +1298,37 @@
           : 'Catálogo em preparação';
     }
 
-    if (toggle) toggle.textContent = audio.paused ? '▶' : 'Ⅱ';
-    if (shuffle) shuffle.classList.toggle('is-on', state.shuffle);
-    if (repeat) repeat.classList.toggle('is-on', state.repeat);
+    if (expandedTitle) expandedTitle.textContent = current?.title || 'Escolha uma música';
+    if (expandedArtist) expandedArtist.textContent = current?.artist || 'BREED MUSIC';
+    if (expandedCover) {
+      expandedCover.innerHTML = current
+        ? cover(current)
+        : '<div class="expanded-cover-empty">♫</div>';
+    }
+    if (expandedFavorite) {
+      expandedFavorite.textContent = current && state.favorites.includes(current.id) ? '♥' : '♡';
+      expandedFavorite.classList.toggle('is-liked', Boolean(current && state.favorites.includes(current.id)));
+    }
+    if (expandedAudioState) {
+      expandedAudioState.textContent = hasPlayableAudio(current)
+        ? (audio.paused ? 'Áudio pronto' : 'Tocando agora')
+        : current
+          ? 'Áudio ainda não publicado'
+          : 'Escolha uma faixa do catálogo';
+    }
+
+    $('[data-action="toggle-play"]').forEach(button => {
+      button.textContent = audio.paused ? '▶' : 'Ⅱ';
+    });
+    $('[data-action="shuffle"]').forEach(button => {
+      button.classList.toggle('is-on', state.shuffle);
+    });
+    $('[data-action="repeat"]').forEach(button => {
+      button.classList.toggle('is-on', state.repeat);
+    });
+
+    const expandedVolume = $('#expanded-volume');
+    if (expandedVolume) expandedVolume.value = String(audio.volume);
   }
 
   function go(page) {
@@ -1641,7 +1674,18 @@
   document.addEventListener('click', event => {
     const action = event.target.closest('[data-action]')?.dataset.action;
 
-    if (action === 'new-playlist') {
+    if (action === 'open-expanded-player') {
+      const panel = $('#expanded-player');
+      if (panel) {
+        panel.hidden = false;
+        document.body.classList.add('expanded-player-open');
+        updatePlayer();
+      }
+    } else if (action === 'close-expanded-player') {
+      const panel = $('#expanded-player');
+      if (panel) panel.hidden = true;
+      document.body.classList.remove('expanded-player-open');
+    } else if (action === 'new-playlist') {
       openPlaylistDialog();
     } else if (action === 'toggle-current-favorite' && state.current) {
       toggleFavorite(state.current.id);
@@ -1675,29 +1719,41 @@
     }
   });
 
-  $('#seek')?.addEventListener('input', event => {
+  const updateAudioSeek = event => {
     if (audio.duration) {
       audio.currentTime = (Number(event.target.value) / 1000) * audio.duration;
     }
-  });
+  };
+  $('#seek')?.addEventListener('input', updateAudioSeek);
+  $('#expanded-seek')?.addEventListener('input', updateAudioSeek);
 
-  $('#volume')?.addEventListener('input', event => {
+  const updateAudioVolume = event => {
     audio.volume = Number(event.target.value);
-  });
+    const compactVolume = $('#volume');
+    const expandedVolume = $('#expanded-volume');
+    if (compactVolume) compactVolume.value = String(audio.volume);
+    if (expandedVolume) expandedVolume.value = String(audio.volume);
+  };
+  $('#volume')?.addEventListener('input', updateAudioVolume);
+  $('#expanded-volume')?.addEventListener('input', updateAudioVolume);
 
   audio.addEventListener('timeupdate', () => {
     if (!audio.duration) return;
 
+    const seekValue = String(Math.round((audio.currentTime / audio.duration) * 1000));
     const seek = $('#seek');
+    const expandedSeek = $('#expanded-seek');
     const currentTime = $('#current-time');
     const duration = $('#duration');
+    const expandedCurrentTime = $('#expanded-current-time');
+    const expandedDuration = $('#expanded-duration');
 
-    if (seek) {
-      seek.value = String(Math.round((audio.currentTime / audio.duration) * 1000));
-    }
-
+    if (seek) seek.value = seekValue;
+    if (expandedSeek) expandedSeek.value = seekValue;
     if (currentTime) currentTime.textContent = formatTime(audio.currentTime);
     if (duration) duration.textContent = formatTime(audio.duration);
+    if (expandedCurrentTime) expandedCurrentTime.textContent = formatTime(audio.currentTime);
+    if (expandedDuration) expandedDuration.textContent = formatTime(audio.duration);
   });
 
   audio.addEventListener('loadedmetadata', () => {
