@@ -2260,6 +2260,7 @@ async function searchCover(request: Request, env: Env): Promise<Response> {
   const cached = await caches.default.match(cacheKey);
   if (cached) return cached;
 
+  // A busca permanece presa ao canal oficial: nunca aceitamos vídeos de outros canais.
   let channel: YTChannel | null = null;
   if (artist.channelId) {
     const result = await youtube<{ items?: YTChannel[] }>(
@@ -2273,28 +2274,34 @@ async function searchCover(request: Request, env: Env): Promise<Response> {
 
   if (!channel) {
     const response = json({ thumbnail: null, reason: 'official_channel_not_found' }, 200, {
-      'cache-control': 'public, max-age=86400'
+      'cache-control': 'public, max-age=3600'
     });
     await caches.default.put(cacheKey, response.clone());
     return response;
   }
 
+  // O título curto do catálogo é pesquisado sempre junto do nome oficial do artista.
+  // Sem aspas para permitir títulos longos com personagem, anime e separadores extras.
   const queryVariants = [...new Set([
-    `"${title}" ${artist.name}`,
-    `"${normalizedTitle}" ${artist.aliases[0] || artist.name}`
+    `${title} ${artist.name}`,
+    `${artist.name} ${title}`
   ])];
+
+  const ignoredWords = new Set(['a', 'o', 'as', 'os', 'de', 'da', 'do', 'das', 'dos', 'e', 'um', 'uma']);
+  const titleTokens = normalizedTitle.split(' ').filter(token => !ignoredWords.has(token));
 
   let match: { videoId: string; title: string; thumbnail: string; score: number } | null = null;
 
   for (const query of queryVariants) {
     const search = await youtube<{ items?: YTSearchItem[] }>(
-      env, 'search',
+      env,
+      'search',
       {
         part: 'snippet',
         channelId: channel.id,
         type: 'video',
         q: query,
-        maxResults: '10',
+        maxResults: '25',
         videoEmbeddable: 'true',
         videoSyndicated: 'true'
       }
@@ -2305,20 +2312,24 @@ async function searchCover(request: Request, env: Env): Promise<Response> {
         const videoId = item.id?.videoId || '';
         const videoTitle = String(item.snippet?.title || '');
         const normalizedVideoTitle = normalizeTrackTitle(videoTitle);
-        const score = normalizedVideoTitle === normalizedTitle
-          ? 1
-          : normalizedVideoTitle.includes(normalizedTitle)
-            ? 0.96
-            : 0;
-        return { videoId, videoTitle, score };
+        const videoTokens = new Set(normalizedVideoTitle.split(' '));
+        const phraseMatch = normalizedVideoTitle === normalizedTitle ||
+          normalizedVideoTitle.includes(normalizedTitle);
+        const allTitleWordsMatch = titleTokens.length > 0 &&
+          titleTokens.every(token => videoTokens.has(token));
+        const singleWordMatch = titleTokens.length === 1 &&
+          titleTokens[0].length >= 4 && videoTokens.has(titleTokens[0]);
+        const score = phraseMatch ? 100 : allTitleWordsMatch ? 95 : singleWordMatch ? 90 : 0;
+        return { videoId, score };
       })
-      .filter(item => item.videoId && item.score >= 0.95)
+      .filter(item => item.videoId && item.score >= 90)
       .sort((a, b) => b.score - a.score);
 
     if (!candidates.length) continue;
-    if (candidates.length > 1 && candidates[0].score === candidates[1].score) continue;
 
-    const candidate = candidates[0];
+    // Valida os melhores candidatos no endpoint de vídeos antes de associar a miniatura.
+    const topScore = candidates[0].score;
+    const topCandidates = candidates.filter(item => item.score === topScore).slice(0, 5);
     const details = await youtube<{
       items?: Array<{
         id: string;
@@ -2327,31 +2338,46 @@ async function searchCover(request: Request, env: Env): Promise<Response> {
         status?: { embeddable?: boolean; privacyStatus?: string };
       }>;
     }>(
-      env, 'videos',
-      { part: 'snippet,contentDetails,status', id: candidate.videoId }
+      env,
+      'videos',
+      { part: 'snippet,contentDetails,status', id: topCandidates.map(item => item.videoId).join(',') }
     );
 
-    const video = details.items?.[0];
-    if (
-      !video ||
-      video.snippet.channelId !== channel.id ||
-      !validGeekVideo(video as YTVideo)
-    ) continue;
+    const verified = (details.items || [])
+      .filter(video =>
+        video.snippet.channelId === channel.id &&
+        validGeekVideo(video as YTVideo)
+      )
+      .map(video => {
+        const normalizedVideoTitle = normalizeTrackTitle(video.snippet.title);
+        const videoTokens = new Set(normalizedVideoTitle.split(' '));
+        const phraseMatch = normalizedVideoTitle === normalizedTitle ||
+          normalizedVideoTitle.includes(normalizedTitle);
+        const allTitleWordsMatch = titleTokens.length > 0 &&
+          titleTokens.every(token => videoTokens.has(token));
+        const singleWordMatch = titleTokens.length === 1 &&
+          titleTokens[0].length >= 4 && videoTokens.has(titleTokens[0]);
+        const score = phraseMatch ? 100 : allTitleWordsMatch ? 95 : singleWordMatch ? 90 : 0;
+        return { video, score };
+      })
+      .filter(item => item.score >= 90)
+      .sort((a, b) => b.score - a.score);
 
-    const verifiedTitle = normalizeTrackTitle(video.snippet.title);
-    if (verifiedTitle !== normalizedTitle && !verifiedTitle.includes(normalizedTitle)) continue;
+    if (!verified.length) continue;
+    if (verified.length > 1 && verified[0].score === verified[1].score) continue;
 
+    const video = verified[0].video;
     const thumbnail = youtubeThumb({ snippet: video.snippet });
     if (!thumbnail) continue;
 
-    match = { videoId: video.id, title: video.snippet.title, thumbnail, score: candidate.score };
+    match = { videoId: video.id, title: video.snippet.title, thumbnail, score: verified[0].score };
     break;
   }
 
   const response = json(
     match || { thumbnail: null, reason: 'no_confident_match' },
     200,
-    { 'cache-control': 'public, max-age=86400' }
+    { 'cache-control': match ? 'public, max-age=86400' : 'public, max-age=3600' }
   );
   await caches.default.put(cacheKey, response.clone());
   return response;
