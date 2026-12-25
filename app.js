@@ -59,12 +59,12 @@
       'sete minutos': '7 MINUTOZ', '7 minutoz': '7 MINUTOZ',
       'fabvl': 'FabVL', 'fable': 'FabVL', 'fab vl': 'FabVL',
       'basara': 'Basara', 'enygma': 'ENYGMA', 'enigma': 'ENYGMA',
-      'neko': 'Neko', 'chrono': 'Chrono', 'crono': 'Crono',
+      'neko': 'Neko', 'chrono': 'Crono', 'crono': 'Crono',
       'nova troope': 'Nova Troop', 'nova troop': 'Nova Troop',
       'nova trupe': 'Nova Troop', 'novatroop': 'Nova Troop',
       'lex clash': 'Lex Clash', 'lexclash': 'Lex Clash',
       'jhonald': 'Jhonald', 'johnald': 'Jhonald', 'the johnald': 'Jhonald',
-      'donald': 'Jhonald', 'darui': 'Daarui', 'daarui': 'Daarui',
+      'darui': 'Daarui', 'daarui': 'Daarui',
       'tk raps': 'TK RAPS', 'mhrap': 'MHRAP', 'vmz': 'VMZ',
       'kaito': 'Kaito', 'okabe': 'Okabe', 'blxck': 'BLXCK'
     };
@@ -75,7 +75,9 @@
   function cleanDisplayTitle(value) {
     return String(value || 'Faixa sem título')
       .replace(/^\s*(?:\d+\s*[-_. ]*)?mp3\s*[-_. ]*/i, '')
-      .replace(/\.mp3$/i, '')
+      .replace(/\.mp3\b/gi, '')
+      .replace(/\bmp3\b/gi, '')
+      .replace(/[_-]+/g, ' ')
       .replace(/\s+/g, ' ')
       .trim() || 'Faixa sem título';
   }
@@ -186,9 +188,16 @@
   }
 
   function getArtists() {
-    const artists = new Map();
+    // Mantém também os perfis oficiais sem faixas publicadas, como Jhonald e Okabe.
+    const artists = new Map(
+      state.artistDirectory
+        .filter(profile => profile && profile.name && !isExcludedArtist(profile.name))
+        .map(profile => {
+          const name = canonicalArtistName(profile.name);
+          return [name, { ...profile, name, slug: profile.slug || normalize(name).replace(/\\s+/g, '-'), count: 0 }];
+        })
+    );
 
-    // Exibe apenas artistas que possuem faixas reais no catálogo.
     for (const song of state.catalog) {
       if (isExcludedArtist(song.artist)) continue;
 
@@ -305,11 +314,25 @@
     return { theme: d[0], symbol: d[1], label: d[2] };
   }
 
+  function getCoverImage(song) {
+    const direct = safeExternalUrl(song?.thumbnail_url || song?.cover_url || song?.artwork_url);
+    if (direct) return direct;
+
+    const artist = state.artistDirectory.find(
+      profile => normalize(canonicalArtistName(profile.name)) === normalize(canonicalArtistName(song?.artist))
+    );
+    const tracks = Array.isArray(artist?.youtubeTracks) ? artist.youtubeTracks : [];
+    const title = normalize(song?.title);
+    const matched = tracks.find(track => {
+      const candidate = normalize(track?.title);
+      return candidate && (candidate === title || candidate.includes(title) || title.includes(candidate));
+    });
+    return safeExternalUrl(matched?.thumbnail || artist?.avatarUrl || artist?.bannerUrl);
+  }
+
   function cover(song) {
     const c = coverMeta(song);
-    const image = safeExternalUrl(
-      song.thumbnail_url || song.cover_url || song.artwork_url
-    );
+    const image = getCoverImage(song);
 
     return `<div class="cover-art ${c.theme}${image ? ' has-cover-image' : ''}" aria-hidden="true">
       ${image ? `<img class="cover-image" src="${html(image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
@@ -454,7 +477,7 @@
     return `
       <section class="hero" aria-label="Apresentação BREED MUSIC">
         <div class="hero-copy">
-          <span class="hero-kicker">♛ ANIME · GAMES · CULTURA GEEK</span>
+          <span class="hero-kicker">♛ ANIMES, GAMES E CULTURA GEEK</span>
           <h2>SEU UNIVERSO.<br><span>SUA TRILHA SONORA.</span></h2>
           <p>Rap geek, personagens, batalhas e histórias que atravessam animes e games. Um espaço feito para descobrir artistas e acompanhar cada lançamento.</p>
           <div class="hero-actions">
@@ -1270,7 +1293,12 @@
 
     if (title) title.textContent = current?.title || 'Escolha uma música';
     if (artist) artist.textContent = current?.artist || 'BREED MUSIC';
-    if (art) art.textContent = current ? coverMeta(current).symbol : '♫';
+    if (art) {
+      const image = current ? getCoverImage(current) : '';
+      art.innerHTML = image
+        ? `<img src="${html(image)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
+        : (current ? html(coverMeta(current).symbol) : '♫');
+    }
 
     if (favorite) {
       favorite.textContent = current && state.favorites.includes(current.id) ? '♥' : '♡';
