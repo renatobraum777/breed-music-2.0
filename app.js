@@ -1926,7 +1926,7 @@
     if (!base) return;
 
     try {
-      const response = await fetch(`${base}/api/geek-catalog`, {
+      const response = await fetch(`${base}/api/geek-catalog?v=2`, {
         headers: { 'Accept': 'application/json' }
       });
       if (!response.ok) throw new Error(`API de artistas ${response.status}`);
