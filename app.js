@@ -1726,6 +1726,14 @@
       audio.currentTime = (Number(event.target.value) / 1000) * audio.duration;
     }
   };
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    const panel = $('#expanded-player');
+    if (!panel || panel.hidden) return;
+    panel.hidden = true;
+    document.body.classList.remove('expanded-player-open');
+  });
+
   $('#seek')?.addEventListener('input', updateAudioSeek);
   $('#expanded-seek')?.addEventListener('input', updateAudioSeek);
 
@@ -1760,7 +1768,9 @@
 
   audio.addEventListener('loadedmetadata', () => {
     const duration = $('#duration');
+    const expandedDuration = $('#expanded-duration');
     if (duration) duration.textContent = formatTime(audio.duration);
+    if (expandedDuration) expandedDuration.textContent = formatTime(audio.duration);
   });
 
   audio.addEventListener('play', updatePlayer);
