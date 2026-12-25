@@ -69,7 +69,6 @@ Escopo realizado na branch `breed-refresh-2026`:
 | CSS | Verificação estrutural básica aprovada | Chaves balanceadas |
 | Catálogo local | Aprovado | `BREED_SEED` vazio; faixas reais continuam vindo da API |
 | Banco Supabase e Storage | Não alterados | Nenhum registro ou arquivo foi apagado |
-| Teste visual em navegador | Pendente | Não foi possível executar navegador nesta sessão |
 | Compilação/bundle do Worker | Aprovada | GitHub Actions run `51831234300`; `wrangler deploy --dry-run` concluiu com sucesso, sem publicar |
 | Teste real de avatares, capas e áudio | Pendente | Depende da versão publicada do Worker, da API do YouTube e dos registros reais no Supabase |
 | Teste visual em navegador | Pendente | Não foi possível executar navegador nesta sessão |
