@@ -1536,19 +1536,28 @@ async function syncStorageUploads(env: Env) {
     artist: typeof artists[number];
     alias: string;
     normalized: string;
+    compact: string;
   }> = [];
 
   for (const artist of artists) {
-    for (const alias of [artist.name, artist.slug]) {
+    const canonical = normalizeTrackTitle(String(artist.name || '')).replace(/\s+/g, '');
+    const aliases = [artist.name, artist.slug];
+
+    // Variações de grafia usadas em nomes de arquivos.
+    if (canonical === 'mhrap') aliases.push('MH Rap');
+    if (canonical === 'enigma') aliases.push('ENYGMA');
+    if (canonical === 'enygma') aliases.push('Enigma');
+
+    for (const alias of aliases) {
       const normalized = normalizeTrackTitle(String(alias || ''));
-      if (normalized.length >= 2) {
-        artistAliases.push({ artist, alias: String(alias), normalized });
+      const compact = normalized.replace(/\s+/g, '');
+      if (compact.length >= 2) {
+        artistAliases.push({ artist, alias: String(alias), normalized, compact });
       }
     }
   }
 
-  // Nomes maiores têm prioridade para evitar correspondências parciais.
-  artistAliases.sort((a, b) => b.normalized.length - a.normalized.length);
+  artistAliases.sort((a, b) => b.compact.length - a.compact.length);
 
   const objects: Array<{
     name: string;
@@ -1620,55 +1629,44 @@ async function syncStorageUploads(env: Env) {
     }
 
     const fileBase = objectName.slice(0, -(extension.length + 1));
-    const normalizedFile = normalizeTrackTitle(fileBase);
-    const paddedFile = ` ${normalizedFile} `;
+    const fileParts = fileBase.trim().split(/\s+/);
+    const matches: Array<{
+      artist: typeof artists[number];
+      compact: string;
+      start: number;
+      end: number;
+    }> = [];
 
-    // Procura o nome de um artista cadastrado em qualquer posição do arquivo.
-    // Aceita tanto "ARTISTA - MÚSICA.mp3" quanto "MÚSICA ... ARTISTA.mp3".
-    const matches = artistAliases.filter(item =>
-      paddedFile.includes(` ${item.normalized} `)
-    );
+    // Compara grupos de palavras sem espaços/pontuação: "MHRAP" = "MH Rap".
+    for (const item of artistAliases) {
+      for (let start = 0; start < fileParts.length; start++) {
+        for (let end = start + 1; end <= Math.min(fileParts.length, start + 6); end++) {
+          const candidate = normalizeTrackTitle(fileParts.slice(start, end).join(' '))
+            .replace(/\s+/g, '');
+          if (candidate === item.compact) {
+            matches.push({ artist: item.artist, compact: item.compact, start, end });
+          }
+        }
+      }
+    }
 
-    const longestLength = matches[0]?.normalized.length || 0;
-    const bestMatches = matches.filter(item =>
-      item.normalized.length === longestLength
-    );
+    const longestLength = matches[0]?.compact.length || 0;
+    const bestMatches = matches.filter(item => item.compact.length === longestLength);
     const matchedArtistIds = new Set(bestMatches.map(item => item.artist.id));
 
-    // Em caso de empate entre artistas diferentes, não importa automaticamente.
     if (!bestMatches.length || matchedArtistIds.size !== 1) {
       skipped++;
       if (unmatched.length < 30) unmatched.push(objectName);
       continue;
     }
 
-    const matched = bestMatches[0];
+    const matched = bestMatches[bestMatches.length - 1];
     const artist = matched.artist;
-    const aliasWordCount = matched.normalized.split(' ').length;
-    const fileParts = fileBase.trim().split(/\s+/);
-    let artistStart = -1;
-
-    // Procura a ocorrência do artista no nome original, preservando o título.
-    for (let index = 0; index <= fileParts.length - aliasWordCount; index++) {
-      const candidate = normalizeTrackTitle(
-        fileParts.slice(index, index + aliasWordCount).join(' ')
-      );
-
-      if (candidate === matched.normalized) {
-        artistStart = index;
-      }
-    }
-
-    if (artistStart < 0) {
-      skipped++;
-      if (unmatched.length < 30) unmatched.push(objectName);
-      continue;
-    }
+    const artistStart = matched.start;
+    const artistEnd = matched.end;
 
     const title = fileParts
-      .filter((_, index) =>
-        index < artistStart || index >= artistStart + aliasWordCount
-      )
+      .filter((_, index) => index < artistStart || index >= artistEnd)
       .join(' ')
       .replace(/[()[\]{}.,_-]+/g, ' ')
       .replace(/\s+/g, ' ')
@@ -2511,42 +2509,26 @@ export default {
   async scheduled(
     controller: ScheduledController,
     env: Env,
-    ctx: ExecutionContext
+    _ctx: ExecutionContext
   ) {
     if (controller.cron === '*/10 * * * *') {
-      ctx.waitUntil(
-        syncStorageUploads(env)
-          .then(result =>
-            console.log(
-              'BREED Storage sync',
-              JSON.stringify(result)
-            )
-          )
-          .catch(error =>
-            console.error(
-              'BREED Storage sync failed',
-              error
-            )
-          )
-      );
+      try {
+        const result = await syncStorageUploads(env);
+        console.log('BREED Storage sync', JSON.stringify(result));
+      } catch (error) {
+        console.error('BREED Storage sync failed', error);
+        throw error;
+      }
     }
 
     if (controller.cron === '0 */12 * * *') {
-      ctx.waitUntil(
-        syncChannels(env)
-          .then(result =>
-            console.log(
-              'BREED scheduled channel sync',
-              JSON.stringify(result)
-            )
-          )
-          .catch(error =>
-            console.error(
-              'BREED scheduled channel sync failed',
-              error
-            )
-          )
-      );
+      try {
+        const result = await syncChannels(env);
+        console.log('BREED scheduled channel sync', JSON.stringify(result));
+      } catch (error) {
+        console.error('BREED scheduled channel sync failed', error);
+        throw error;
+      }
     }
   }
 };
