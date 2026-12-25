@@ -2322,7 +2322,7 @@ async function searchCover(request: Request, env: Env): Promise<Response> {
     const details = await youtube<{
       items?: Array<{
         id: string;
-        snippet: { title: string; channelId?: string; thumbnails?: Record<string, { url: string }> };
+        snippet: { title: string; publishedAt: string; channelId?: string; thumbnails?: Record<string, { url: string }> };
         contentDetails?: { duration?: string };
         status?: { embeddable?: boolean; privacyStatus?: string };
       }>;
