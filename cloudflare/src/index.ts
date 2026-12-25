@@ -2092,7 +2092,7 @@ const GEEK_ARTISTS: GeekArtistConfig[] = [
     aliases: [],
     description: 'Rap geek, anime, games e histórias autorais.'
   }
-];;
+];
 
 function youtubeThumb(
   item: {
