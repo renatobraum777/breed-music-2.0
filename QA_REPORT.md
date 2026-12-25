@@ -70,8 +70,19 @@ Escopo realizado na branch `breed-refresh-2026`:
 | Catálogo local | Aprovado | `BREED_SEED` vazio; faixas reais continuam vindo da API |
 | Banco Supabase e Storage | Não alterados | Nenhum registro ou arquivo foi apagado |
 | Teste visual em navegador | Pendente | Não foi possível executar navegador nesta sessão |
-| Compilação TypeScript do Worker | Pendente | Alterações revisadas estaticamente; não foi executado `wrangler deploy` |
+| Compilação/bundle do Worker | Aprovada | GitHub Actions run `51831234300`; `wrangler deploy --dry-run` concluiu com sucesso, sem publicar |
 | Teste real de avatares, capas e áudio | Pendente | Depende da versão publicada do Worker, da API do YouTube e dos registros reais no Supabase |
+| Teste visual em navegador | Pendente | Não foi possível executar navegador nesta sessão |
 | Deploy | Não executado | Alterações permanecem isoladas na branch `breed-refresh-2026` |
 
 A branch principal `main` não foi alterada por esta revisão. O reset SQL destrutivo não foi executado.
+
+
+### Ajustes finais após o primeiro QA
+
+- Corrigido o caminho do arquivo do Luffy: o conteúdo é WebP, então foi adicionada a cópia `assets/luffy-gear-5.webp` e o hero passou a usar a extensão correta. O arquivo original enviado ao repositório foi mantido.
+- Corrigido o uso de `querySelectorAll` para atualizar os controles duplicados do player compacto e expandido.
+- A reprodução iniciada por um card abre o player expandido automaticamente.
+- Os controles de progresso, volume, favorito, anterior/próxima, aleatório e repetir continuam compartilhando a mesma instância de áudio.
+- Verificação estática final: JavaScript principal e seeds passaram; 19 artistas foram encontrados; seed local vazio; HTML referencia a nova folha visual; CSS com chaves balanceadas; Worker mantém rota de áudio e sincronização de uploads.
+- O workflow do Worker foi executado com sucesso como dry-run; não houve deploy real.
