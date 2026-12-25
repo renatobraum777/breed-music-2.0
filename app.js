@@ -1852,6 +1852,27 @@
           source: 'api'
         }));
 
+      // Carrega imagens oficiais dos canais e miniaturas de referência.
+      // O endpoint já existe no Worker; a interface só o consome aqui.
+      try {
+        const profileResponse = await fetch(`${base}/api/geek-catalog`, {
+          headers: { 'Accept': 'application/json' }
+        });
+        if (profileResponse.ok) {
+          const profilePayload = await profileResponse.json();
+          if (Array.isArray(profilePayload?.artists)) {
+            const profiles = profilePayload.artists.map(profile => ({
+              ...profile,
+              name: canonicalArtistName(profile.name),
+              youtubeTracks: Array.isArray(profile.tracks) ? profile.tracks : []
+            }));
+            state.artistDirectory = profiles;
+          }
+        }
+      } catch (profileError) {
+        console.warn('BREED MUSIC: imagens oficiais de artistas indisponíveis.', profileError);
+      }
+
       const remoteIds = new Set(
         remote.map(song => normalize(`${song.title} ${song.artist}`))
       );
