@@ -331,8 +331,17 @@
     const candidate = normalize(videoTitle);
     if (!wanted || !candidate) return 0;
     if (wanted === candidate) return 100;
-    if (wanted.split(' ').length < 2) return 0;
-    return candidate.includes(wanted) ? 95 : 0;
+    if (candidate.includes(wanted)) return 98;
+
+    const ignored = new Set(['a', 'o', 'as', 'os', 'de', 'da', 'do', 'das', 'dos', 'e', 'um', 'uma']);
+    const tokens = wanted.split(' ').filter(token => !ignored.has(token));
+    const candidateTokens = new Set(candidate.split(' '));
+    if (!tokens.length) return 0;
+    if (tokens.length === 1) {
+      return tokens[0].length >= 4 && candidateTokens.has(tokens[0]) ? 94 : 0;
+    }
+    const matched = tokens.filter(token => candidateTokens.has(token)).length;
+    return matched === tokens.length ? 94 : 0;
   }
 
   function findMatchingYoutubeTrack(song) {
@@ -365,34 +374,50 @@
     return safeExternalUrl(matched?.thumbnail || artist?.avatarUrl || artist?.bannerUrl);
   }
 
-  const searchedCoverSongIds = new Set();
+  const coverSearchAttempts = new Map();
+  let coverSearchInProgress = false;
 
   async function resolveMissingCoverImages(base) {
+    if (coverSearchInProgress) return;
+    coverSearchInProgress = true;
+
     const candidates = state.catalog
       .filter(song => song && !song.thumbnail_url &&
         !findMatchingYoutubeTrack(song) &&
-        !searchedCoverSongIds.has(String(song.id)))
+        (coverSearchAttempts.get(String(song.id)) || 0) < 3)
       .slice(0, 8);
 
-    for (const song of candidates) {
-      searchedCoverSongIds.add(String(song.id));
-      try {
-        const params = new URLSearchParams({
-          title: String(song.title || ''),
-          artist: String(song.artist || '')
-        });
-        const response = await fetch(`${base}/api/cover-search?${params.toString()}`, {
-          headers: { 'Accept': 'application/json' }
-        });
-        if (!response.ok) continue;
-        const result = await response.json().catch(() => null);
-        const thumbnail = safeExternalUrl(result?.thumbnail);
-        if (!thumbnail) continue;
-        song.thumbnail_url = thumbnail;
-        render();
-      } catch (error) {
-        console.warn('BREED MUSIC: não foi possível buscar uma capa adicional.', error);
+    try {
+      for (const song of candidates) {
+        const songId = String(song.id);
+        coverSearchAttempts.set(songId, (coverSearchAttempts.get(songId) || 0) + 1);
+        try {
+          const params = new URLSearchParams({
+            title: String(song.title || ''),
+            artist: String(song.artist || '')
+          });
+          const response = await fetch(`${base}/api/cover-search?${params.toString()}`, {
+            headers: { 'Accept': 'application/json' }
+          });
+          if (!response.ok) continue;
+          const result = await response.json().catch(() => null);
+          const thumbnail = safeExternalUrl(result?.thumbnail);
+          if (!thumbnail) continue;
+          song.thumbnail_url = thumbnail;
+          render();
+        } catch (error) {
+          console.warn('BREED MUSIC: não foi possível buscar uma capa adicional.', error);
+        }
       }
+    } finally {
+      coverSearchInProgress = false;
+    }
+
+    const hasMore = state.catalog.some(song => song && !song.thumbnail_url &&
+      !findMatchingYoutubeTrack(song) &&
+      (coverSearchAttempts.get(String(song.id)) || 0) < 3);
+    if (hasMore) {
+      window.setTimeout(() => resolveMissingCoverImages(base), 1800);
     }
   }
 
