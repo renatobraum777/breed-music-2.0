@@ -475,7 +475,7 @@
     return `
       <section class="hero" aria-label="Apresentação BREED MUSIC">
         <div class="hero-copy">
-          <span class="hero-kicker">♛ ANIME · GAMES · CULTURA GEEK</span>
+          <span class="hero-kicker">♛ ANIMES, GAMES E CULTURA GEEK</span>
           <h2>SEU UNIVERSO.<br><span>SUA TRILHA SONORA.</span></h2>
           <p>Rap geek, personagens, batalhas e histórias que atravessam animes e games. Um espaço feito para descobrir artistas e acompanhar cada lançamento.</p>
           <div class="hero-actions">
