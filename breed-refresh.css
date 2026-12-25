@@ -420,3 +420,11 @@ body.expanded-player-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .expanded-player-panel, .expanded-player-close, .player-expand-button { transition: none; }
 }
+
+/* Player sempre acima do conteúdo; a faixa também abre o modo expandido. */
+.player-bar { position: fixed; z-index: 80; }
+.player-track[data-action="open-expanded-player"] { cursor: pointer; }
+.player-track[data-action="open-expanded-player"]:focus-visible {
+  outline: 2px solid #c084fc; outline-offset: 4px; border-radius: 10px;
+}
+.expanded-player { z-index: 120; }

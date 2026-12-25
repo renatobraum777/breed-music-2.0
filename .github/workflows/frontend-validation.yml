@@ -1,0 +1,48 @@
+name: BREED MUSIC frontend validation
+
+on:
+  push:
+    branches:
+      - repair-feedback-2026
+    paths:
+      - "app.js"
+      - "artists.seed.js"
+      - "catalog.seed.js"
+      - "config.js"
+      - "index.html"
+      - "breed-refresh.css"
+      - ".github/workflows/frontend-validation.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "app.js"
+      - "artists.seed.js"
+      - "catalog.seed.js"
+      - "config.js"
+      - "index.html"
+      - "breed-refresh.css"
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check app.js
+          node --check artists.seed.js
+          node --check catalog.seed.js
+          node --check config.js
+      - name: Check required interface elements
+        run: |
+          grep -q 'id="expanded-player"' index.html
+          grep -q 'data-action="open-expanded-player"' index.html
+          grep -q 'function cleanDisplayTitle' app.js
+          grep -q '/api/geek-catalog' app.js

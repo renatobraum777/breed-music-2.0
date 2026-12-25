@@ -53,43 +53,31 @@
     const normalized = normalize(original);
 
     const aliases = {
-      'm4rkim': 'M4rkim',
-      'marquin': 'M4rkim',
-      'anirap': 'Anirap',
-      'ani rap': 'Anirap',
-      'henrique mendonca': 'Henrique Mendonça',
-      'rick mendonca': 'Henrique Mendonça',
-      'sete minutos': '7 MINUTOZ',
-      '7 minutoz': '7 MINUTOZ',
-      'fabvl': 'FabvL',
-      'fable': 'FabvL',
-      'fab vl': 'FabvL',
-      'basara': 'BASARA',
-      'enygma': 'ENYGMA',
-      'enigma': 'ENYGMA',
-      'neko': 'NEKO',
-      'chrono': 'CHRONO',
-      'crono': 'CHRONO',
-      'nova troope': 'NovaTroop',
-      'nova troop': 'NovaTroop',
-      'nova trupe': 'NovaTroop',
-      'novatroop': 'NovaTroop',
-      'lex clash': 'LexClash',
-      'lexclash': 'LexClash',
-      'jhonald': 'Jhonald',
-      'johnald': 'Jhonald',
-      'the johnald': 'Jhonald',
-      'donald': 'Jhonald',
-      'darui': 'Daarui',
-      'daarui': 'Daarui',
-      'tk raps': 'TK RAPS',
-      'mhrap': 'MHRAP',
-      'vmz': 'VMZ',
-      'kaito': 'Kaito',
-      'okabe': 'Okabe'
+      'm4rkim': 'M4RKIM', 'marquin': 'M4RKIM',
+      'anirap': 'Anirap', 'ani rap': 'Anirap',
+      'henrique mendonca': 'Henrique Mendonça', 'rick mendonca': 'Henrique Mendonça',
+      'sete minutos': '7 MINUTOZ', '7 minutoz': '7 MINUTOZ',
+      'fabvl': 'FabVL', 'fable': 'FabVL', 'fab vl': 'FabVL',
+      'basara': 'Basara', 'enygma': 'ENYGMA', 'enigma': 'ENYGMA',
+      'neko': 'Neko', 'chrono': 'Chrono', 'crono': 'Crono',
+      'nova troope': 'Nova Troop', 'nova troop': 'Nova Troop',
+      'nova trupe': 'Nova Troop', 'novatroop': 'Nova Troop',
+      'lex clash': 'Lex Clash', 'lexclash': 'Lex Clash',
+      'jhonald': 'Jhonald', 'johnald': 'Jhonald', 'the johnald': 'Jhonald',
+      'donald': 'Jhonald', 'darui': 'Daarui', 'daarui': 'Daarui',
+      'tk raps': 'TK RAPS', 'mhrap': 'MHRAP', 'vmz': 'VMZ',
+      'kaito': 'Kaito', 'okabe': 'Okabe', 'blxck': 'BLXCK'
     };
 
     return aliases[normalized] || original;
+  }
+
+  function cleanDisplayTitle(value) {
+    return String(value || 'Faixa sem título')
+      .replace(/^\s*(?:\d+\s*[-_. ]*)?mp3\s*[-_. ]*/i, '')
+      .replace(/\.mp3$/i, '')
+      .replace(/\s+/g, ' ')
+      .trim() || 'Faixa sem título';
   }
 
   const readStore = (key, fallback) => {
@@ -119,7 +107,7 @@
     .filter(t => normalize(t.artist) !== 'artista a confirmar')
     .map(t => ({
       id: String(t.id),
-      title: t.title || 'Faixa sem título',
+      title: cleanDisplayTitle(t.title),
       artist: canonicalArtistName(t.artist),
       release_date: t.release_date || null,
       view_count: t.view_count ?? null,
@@ -200,16 +188,16 @@
   function getArtists() {
     const artists = new Map();
 
-    for (const artist of state.artistDirectory) {
-      if (isExcludedArtist(artist.name)) continue;
-      artists.set(artist.name, { ...artist, count: 0 });
-    }
-
+    // Exibe apenas artistas que possuem faixas reais no catálogo.
     for (const song of state.catalog) {
       if (isExcludedArtist(song.artist)) continue;
 
       const name = canonicalArtistName(song.artist);
+      const profile = state.artistDirectory.find(
+        item => canonicalArtistName(item.name) === name
+      );
       const current = artists.get(name) || {
+        ...(profile || {}),
         name,
         slug: normalize(name).replace(/\s+/g, '-'),
         count: 0
@@ -401,8 +389,8 @@
       [/chrono/, ['artist-card-cosmic', '∞', 'ANIME · GAMES']],
       [/neko/, ['artist-card-ninja', '⚔', 'RAP GEEK · BR']],
       [/kaito/, ['artist-card-lightning', '⚡', 'ANIME · GAMES']],
-      [/novatroop/, ['artist-card-flame', '✧', 'RAP GEEK · BR']],
-      [/lexclash/, ['artist-card-shadow', '◈', 'GEEK · GAMES']],
+      [/nova ?troop/, ['artist-card-flame', '✧', 'RAP GEEK · BR']],
+      [/lex ?clash/, ['artist-card-shadow', '◈', 'GEEK · GAMES']],
       [/daarui/, ['artist-card-mist', '✦', 'RAP GEEK · BR']],
       [/okabe/, ['artist-card-cosmic', '∞', 'RAP GEEK · BR']]
     ];
@@ -1733,6 +1721,18 @@
     }
   };
   document.addEventListener('keydown', event => {
+    const playerTrack = event.target.closest?.('.player-track[data-action="open-expanded-player"]');
+    if (playerTrack && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      const panel = $('#expanded-player');
+      if (panel) {
+        panel.hidden = false;
+        document.body.classList.add('expanded-player-open');
+        updatePlayer();
+      }
+      return;
+    }
+
     if (event.key !== 'Escape') return;
     const panel = $('#expanded-player');
     if (!panel || panel.hidden) return;
@@ -1839,7 +1839,7 @@
         ))
         .map((record, index) => ({
           id: String(record.id ?? `live-${index}`),
-          title: record.title || 'Faixa sem título',
+          title: cleanDisplayTitle(record.title),
           artist: canonicalArtistName(
             record.artist?.name || record.artist_name || 'Artista'
           ),
@@ -1851,6 +1851,27 @@
           status: record.status || 'metadata_seed',
           source: 'api'
         }));
+
+      // Carrega imagens oficiais dos canais e miniaturas de referência.
+      // O endpoint já existe no Worker; a interface só o consome aqui.
+      try {
+        const profileResponse = await fetch(`${base}/api/geek-catalog`, {
+          headers: { 'Accept': 'application/json' }
+        });
+        if (profileResponse.ok) {
+          const profilePayload = await profileResponse.json();
+          if (Array.isArray(profilePayload?.artists)) {
+            const profiles = profilePayload.artists.map(profile => ({
+              ...profile,
+              name: canonicalArtistName(profile.name),
+              youtubeTracks: Array.isArray(profile.tracks) ? profile.tracks : []
+            }));
+            state.artistDirectory = profiles;
+          }
+        }
+      } catch (profileError) {
+        console.warn('BREED MUSIC: imagens oficiais de artistas indisponíveis.', profileError);
+      }
 
       const remoteIds = new Set(
         remote.map(song => normalize(`${song.title} ${song.artist}`))
