@@ -10,6 +10,7 @@ interface Env {
   CATALOG_END_DATE?: string;
   MAX_PAGES_PER_CHANNEL?: string;
   INCREMENTAL_PAGES_PER_CHANNEL?: string;
+  MANUAL_UPLOADS_RIGHTS_CONFIRMED?: string;
 }
 
 interface ArtistRow {
@@ -1491,6 +1492,248 @@ async function ingestAudio(
   });
 }
 
+
+/* =========================================================
+   SINCRONIZAÇÃO DE MP3 ENVIADOS DIRETAMENTE PELO STORAGE
+   Nome obrigatório: "ARTISTA - NOME DA MÚSICA.mp3"
+   ========================================================= */
+
+async function syncStorageUploads(env: Env) {
+  if (env.MANUAL_UPLOADS_RIGHTS_CONFIRMED !== 'true') {
+    return {
+      enabled: false,
+      imported: 0,
+      skipped: 0,
+      message: 'Sincronização pausada: configure MANUAL_UPLOADS_RIGHTS_CONFIRMED=true após confirmar que os arquivos enviados têm autorização.'
+    };
+  }
+
+  const base = env.SUPABASE_URL.replace(/\/$/, '');
+  const headers = new Headers({
+    apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+    authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+    'content-type': 'application/json'
+  });
+
+  const artistResponse = await dbRequest(
+    env,
+    'artists?select=id,name,slug&order=name.asc'
+  );
+
+  if (!artistResponse.ok) {
+    throw new Error(
+      `Falha ao listar artistas: ${artistResponse.status} ${await artistResponse.text()}`
+    );
+  }
+
+  const artists = await artistResponse.json() as Array<{
+    id: string;
+    name: string;
+    slug: string;
+  }>;
+
+  const artistByName = new Map<string, typeof artists[number]>();
+
+  for (const artist of artists) {
+    artistByName.set(normalizeTrackTitle(artist.name), artist);
+    artistByName.set(normalizeTrackTitle(artist.slug), artist);
+  }
+
+  const objects: Array<{
+    name: string;
+    id?: string | null;
+    metadata?: {
+      mimetype?: string;
+      size?: number | string;
+      contentLength?: number | string;
+    } | null;
+  }> = [];
+
+  for (let page = 0; page < 20; page++) {
+    const response = await fetch(
+      `${base}/storage/v1/object/list/${encodeURIComponent(storageBucket(env))}`,
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          prefix: '',
+          limit: 100,
+          offset: page * 100,
+          sortBy: { column: 'name', order: 'asc' }
+        })
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error(
+        `Falha ao listar arquivos do Storage: ${response.status} ${await response.text()}`
+      );
+    }
+
+    const pageObjects = await response.json() as typeof objects;
+    objects.push(...pageObjects);
+
+    if (pageObjects.length < 100) break;
+  }
+
+  const mimeByExtension: Record<string, string> = {
+    mp3: 'audio/mpeg',
+    m4a: 'audio/mp4',
+    aac: 'audio/aac',
+    ogg: 'audio/ogg',
+    wav: 'audio/wav',
+    flac: 'audio/flac',
+    webm: 'audio/webm'
+  };
+
+  let imported = 0;
+  let skipped = 0;
+  const unmatched: string[] = [];
+  const errors: Array<{ file: string; error: string }> = [];
+
+  for (const object of objects) {
+    const objectName = String(object.name || '');
+
+    // Esta rotina considera somente arquivos enviados na raiz do bucket.
+    if (!objectName || objectName.includes('/')) {
+      skipped++;
+      continue;
+    }
+
+    const extension = objectName.split('.').pop()?.toLowerCase() || '';
+    const mimeType = mimeByExtension[extension];
+
+    if (!mimeType) {
+      skipped++;
+      continue;
+    }
+
+    const fileBase = objectName.slice(0, -(extension.length + 1));
+    const separator = fileBase.indexOf(' - ');
+
+    if (separator < 1 || separator >= fileBase.length - 3) {
+      skipped++;
+      continue;
+    }
+
+    const artistLabel = fileBase.slice(0, separator).trim();
+    const title = fileBase.slice(separator + 3).trim().replace(/\s+/g, ' ');
+
+    if (!artistLabel || !title) {
+      skipped++;
+      continue;
+    }
+
+    const artist = artistByName.get(normalizeTrackTitle(artistLabel));
+
+    if (!artist) {
+      skipped++;
+      if (unmatched.length < 30) unmatched.push(objectName);
+      continue;
+    }
+
+    try {
+      const existingResponse = await dbRequest(
+        env,
+        `songs?select=id&audio_object_key=eq.${encodeURIComponent(objectName)}&limit=1`
+      );
+
+      if (!existingResponse.ok) {
+        throw new Error(
+          `Falha ao verificar duplicidade: ${existingResponse.status} ${await existingResponse.text()}`
+        );
+      }
+
+      const existing = await existingResponse.json() as Array<{ id: string }>;
+
+      if (existing.length) {
+        skipped++;
+        continue;
+      }
+
+      const audioBytes = Number(
+        object.metadata?.size || object.metadata?.contentLength || 0
+      ) || null;
+
+      const storedMime = String(object.metadata?.mimetype || mimeType);
+      const now = new Date().toISOString();
+
+      const created = await dbRequest(
+        env,
+        'songs',
+        {
+          method: 'POST',
+          headers: { prefer: 'return=representation' },
+          body: JSON.stringify({
+            artist_id: artist.id,
+            title,
+            release_date: null,
+            is_new_release: false,
+            status: 'published',
+            rights_approved: true,
+            audio_object_key: objectName,
+            audio_mime_type: storedMime,
+            audio_bytes: audioBytes,
+            audio_provider: 'supabase_storage_manual',
+            audio_source_reference: 'Upload manual pelo Supabase Storage',
+            published_at: now
+          })
+        }
+      );
+
+      if (!created.ok) {
+        throw new Error(
+          `Falha ao cadastrar no catálogo: ${created.status} ${await created.text()}`
+        );
+      }
+
+      const rows = await created.json() as Array<{ id: string }>;
+
+      if (!rows[0]) {
+        throw new Error('O Supabase não retornou o registro criado.');
+      }
+
+      await dbRequest(
+        env,
+        'ingestion_audit',
+        {
+          method: 'POST',
+          headers: { prefer: 'return=minimal' },
+          body: JSON.stringify({
+            song_id: rows[0].id,
+            action: 'manual_storage_audio_published',
+            actor: 'storage_sync',
+            details: {
+              file: objectName,
+              artist: artist.name,
+              title,
+              mime_type: storedMime,
+              size: audioBytes
+            }
+          })
+        }
+      );
+
+      imported++;
+    } catch (error) {
+      errors.push({
+        file: objectName,
+        error: String(error).slice(0, 300)
+      });
+    }
+  }
+
+  return {
+    enabled: true,
+    scanned: objects.length,
+    imported,
+    skipped,
+    unmatched,
+    errors,
+    synced_at: new Date().toISOString()
+  };
+}
+
 /* =========================================================
    ENTREGA DO ÁUDIO PRIVADO
    ========================================================= */
@@ -2162,6 +2405,17 @@ async function route(
   }
 
   if (
+    url.pathname === '/api/admin/sync-storage' &&
+    request.method === 'POST'
+  ) {
+    if (!isAdmin(request, env)) {
+      return json({ error: 'Não autorizado.' }, 401);
+    }
+
+    return json(await syncStorageUploads(env));
+  }
+
+  if (
     url.pathname === '/api/admin/ingest' &&
     request.method === 'POST'
   ) {
@@ -2207,24 +2461,44 @@ export default {
   },
 
   async scheduled(
-    _event: ScheduledController,
+    controller: ScheduledController,
     env: Env,
     ctx: ExecutionContext
   ) {
-    ctx.waitUntil(
-      syncChannels(env)
-        .then(result =>
-          console.log(
-            'BREED scheduled sync',
-            JSON.stringify(result)
+    if (controller.cron === '*/10 * * * *') {
+      ctx.waitUntil(
+        syncStorageUploads(env)
+          .then(result =>
+            console.log(
+              'BREED Storage sync',
+              JSON.stringify(result)
+            )
           )
-        )
-        .catch(error =>
-          console.error(
-            'BREED scheduled sync failed',
-            error
+          .catch(error =>
+            console.error(
+              'BREED Storage sync failed',
+              error
+            )
           )
-        )
-    );
+      );
+    }
+
+    if (controller.cron === '0 */12 * * *') {
+      ctx.waitUntil(
+        syncChannels(env)
+          .then(result =>
+            console.log(
+              'BREED scheduled channel sync',
+              JSON.stringify(result)
+            )
+          )
+          .catch(error =>
+            console.error(
+              'BREED scheduled channel sync failed',
+              error
+            )
+          )
+      );
+    }
   }
 };
