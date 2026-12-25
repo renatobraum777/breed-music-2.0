@@ -428,3 +428,30 @@ body.expanded-player-open { overflow: hidden; }
   outline: 2px solid #c084fc; outline-offset: 4px; border-radius: 10px;
 }
 .expanded-player { z-index: 120; }
+
+
+/* BREED MUSIC · artwork e player refinados */
+.player-art { overflow: hidden; position: relative; }
+.player-art img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.expanded-cover .cover-art { overflow: hidden; }
+.expanded-cover .cover-image { width: 100%; height: 100%; object-fit: cover; }
+.expanded-cover .cover-art.has-cover-image .cover-label,
+.expanded-cover .cover-art.has-cover-image .cover-symbol,
+.expanded-cover .cover-art.has-cover-image strong {
+  position: relative;
+  z-index: 1;
+  text-shadow: 0 2px 14px rgba(0,0,0,.8);
+}
+.expanded-player-panel { width: min(1120px, 100%); }
+.expanded-player-content { gap: clamp(30px, 7vw, 84px); }
+.expanded-cover { max-width: 430px; }
+.expanded-cover .cover-art { box-shadow: 0 22px 60px rgba(0,0,0,.42); }
+@media (max-width: 700px) {
+  .expanded-player { padding: 12px; }
+  .expanded-player-panel { max-height: calc(100dvh - 24px); padding: 18px; border-radius: 20px; }
+  .expanded-player-content { grid-template-columns: minmax(0,1fr); gap: 22px; }
+  .expanded-cover { width: min(72vw, 310px); }
+  .expanded-player-info { text-align: center; }
+  .expanded-player-actions, .expanded-controls { justify-content: center; }
+  .expanded-volume { justify-content: center; }
+}
