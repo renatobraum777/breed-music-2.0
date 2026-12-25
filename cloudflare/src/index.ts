@@ -1569,31 +1569,53 @@ async function syncStorageUploads(env: Env) {
     } | null;
   }> = [];
 
-  for (let page = 0; page < 20; page++) {
-    const response = await fetch(
-      `${base}/storage/v1/object/list/${encodeURIComponent(storageBucket(env))}`,
-      {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          prefix: '',
-          limit: 100,
-          offset: page * 100,
-          sortBy: { column: 'name', order: 'asc' }
-        })
-      }
-    );
+  // Percorre a raiz e as subpastas do bucket, preservando a chave completa.
+  const pendingPrefixes = [''];
+  const visitedPrefixes = new Set<string>();
 
-    if (!response.ok) {
-      throw new Error(
-        `Falha ao listar arquivos do Storage: ${response.status} ${await response.text()}`
+  while (pendingPrefixes.length) {
+    const prefix = pendingPrefixes.shift()!;
+    if (visitedPrefixes.has(prefix)) continue;
+    visitedPrefixes.add(prefix);
+
+    for (let page = 0; page < 20; page++) {
+      const response = await fetch(
+        `${base}/storage/v1/object/list/${encodeURIComponent(storageBucket(env))}`,
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            prefix,
+            limit: 100,
+            offset: page * 100,
+            sortBy: { column: 'name', order: 'asc' }
+          })
+        }
       );
+
+      if (!response.ok) {
+        throw new Error(
+          `Falha ao listar arquivos do Storage (${prefix || 'raiz'}): ${response.status} ${await response.text()}`
+        );
+      }
+
+      const pageObjects = await response.json() as typeof objects;
+
+      for (const entry of pageObjects) {
+        const fullName = `${prefix}${entry.name}`;
+
+        // Pastas retornadas pelo Storage têm id e metadata vazios.
+        if (entry.id == null && !entry.metadata) {
+          const folderPrefix = fullName.endsWith('/') ? fullName : `${fullName}/`;
+          if (folderPrefix !== prefix) pendingPrefixes.push(folderPrefix);
+          continue;
+        }
+
+        objects.push({ ...entry, name: fullName });
+      }
+
+      if (pageObjects.length < 100) break;
     }
-
-    const pageObjects = await response.json() as typeof objects;
-    objects.push(...pageObjects);
-
-    if (pageObjects.length < 100) break;
   }
 
   const mimeByExtension: Record<string, string> = {
@@ -1614,13 +1636,13 @@ async function syncStorageUploads(env: Env) {
   for (const object of objects) {
     const objectName = String(object.name || '');
 
-    // Esta rotina considera somente arquivos enviados na raiz do bucket.
-    if (!objectName || objectName.includes('/')) {
+    if (!objectName) {
       skipped++;
       continue;
     }
 
-    const extension = objectName.split('.').pop()?.toLowerCase() || '';
+    const fileName = objectName.split('/').pop() || '';
+    const extension = fileName.split('.').pop()?.toLowerCase() || '';
     const mimeType = mimeByExtension[extension];
 
     if (!mimeType) {
@@ -1628,7 +1650,7 @@ async function syncStorageUploads(env: Env) {
       continue;
     }
 
-    const fileBase = objectName.slice(0, -(extension.length + 1));
+    const fileBase = fileName.slice(0, -(extension.length + 1));
     const fileParts = fileBase.trim().split(/\s+/);
     const matches: Array<{
       artist: typeof artists[number];
