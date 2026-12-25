@@ -1644,21 +1644,34 @@ async function syncStorageUploads(env: Env) {
 
     const matched = bestMatches[0];
     const artist = matched.artist;
-    const escapedAlias = matched.alias
-      .trim()
-      .split(/\\s+/)
-      .map(part => part.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&'))
-      .join('\\\\s+');
-    const artistPattern = new RegExp(
-      `(^|[^a-z0-9])${escapedAlias}(?=$|[^a-z0-9])`,
-      'i'
-    );
+    const aliasWordCount = matched.normalized.split(' ').length;
+    const fileParts = fileBase.trim().split(/\s+/);
+    let artistStart = -1;
 
-    // Remove o artista do nome e usa o restante como título da faixa.
-    const title = fileBase
-      .replace(artistPattern, '$1')
-      .replace(/[()[\\]{}.,_\\-]+/g, ' ')
-      .replace(/\\s+/g, ' ')
+    // Procura a ocorrência do artista no nome original, preservando o título.
+    for (let index = 0; index <= fileParts.length - aliasWordCount; index++) {
+      const candidate = normalizeTrackTitle(
+        fileParts.slice(index, index + aliasWordCount).join(' ')
+      );
+
+      if (candidate === matched.normalized) {
+        artistStart = index;
+      }
+    }
+
+    if (artistStart < 0) {
+      skipped++;
+      if (unmatched.length < 30) unmatched.push(objectName);
+      continue;
+    }
+
+    const title = fileParts
+      .filter((_, index) =>
+        index < artistStart || index >= artistStart + aliasWordCount
+      )
+      .join(' ')
+      .replace(/[()[\]{}.,_-]+/g, ' ')
+      .replace(/\s+/g, ' ')
       .trim();
 
     if (!title) {
