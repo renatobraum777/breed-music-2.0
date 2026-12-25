@@ -77,6 +77,8 @@
       'lex clash': 'LexClash',
       'lexclash': 'LexClash',
       'jhonald': 'Jhonald',
+      'johnald': 'Jhonald',
+      'the johnald': 'Jhonald',
       'donald': 'Jhonald',
       'darui': 'Daarui',
       'daarui': 'Daarui',
