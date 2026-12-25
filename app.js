@@ -7,7 +7,6 @@
   // descobrir metadados e referências oficiais, nunca como player.
 
   const EXCLUDED_ARTISTS = new Set([
-    'sete minutos',
     'felicia rock'
   ]);
 
@@ -56,10 +55,38 @@
     const aliases = {
       'm4rkim': 'M4rkim',
       'marquin': 'M4rkim',
-      'anirap': 'AniRap',
-      'ani rap': 'AniRap',
+      'anirap': 'Anirap',
+      'ani rap': 'Anirap',
       'henrique mendonca': 'Henrique Mendonça',
-      'rick mendonca': 'Henrique Mendonça'
+      'rick mendonca': 'Henrique Mendonça',
+      'sete minutos': '7 MINUTOZ',
+      '7 minutoz': '7 MINUTOZ',
+      'fabvl': 'FabvL',
+      'fable': 'FabvL',
+      'fab vl': 'FabvL',
+      'basara': 'BASARA',
+      'enygma': 'ENYGMA',
+      'enigma': 'ENYGMA',
+      'neko': 'NEKO',
+      'chrono': 'CHRONO',
+      'crono': 'CHRONO',
+      'nova troope': 'NovaTroop',
+      'nova troop': 'NovaTroop',
+      'nova trupe': 'NovaTroop',
+      'novatroop': 'NovaTroop',
+      'lex clash': 'LexClash',
+      'lexclash': 'LexClash',
+      'jhonald': 'Jhonald',
+      'johnald': 'Jhonald',
+      'the johnald': 'Jhonald',
+      'donald': 'Jhonald',
+      'darui': 'Daarui',
+      'daarui': 'Daarui',
+      'tk raps': 'TK RAPS',
+      'mhrap': 'MHRAP',
+      'vmz': 'VMZ',
+      'kaito': 'Kaito',
+      'okabe': 'Okabe'
     };
 
     return aliases[normalized] || original;
@@ -222,6 +249,17 @@
       .toUpperCase();
   }
 
+  function artistAvatarMarkup(artist, className = 'artist-avatar-photo') {
+    const name = String(artist?.name || 'Artista');
+    const avatarUrl = safeExternalUrl(artist?.avatarUrl || artist?.imageUrl);
+
+    if (avatarUrl) {
+      return `<img class="${html(className)}" src="${html(avatarUrl)}" alt="Imagem de ${html(name)}" loading="lazy" referrerpolicy="no-referrer">`;
+    }
+
+    return `<span class="${html(className)} artist-avatar-fallback" aria-hidden="true">${html(initials(name))}</span>`;
+  }
+
   function hasPlayableAudio(song) {
     return Boolean(
       song &&
@@ -281,8 +319,12 @@
 
   function cover(song) {
     const c = coverMeta(song);
+    const image = safeExternalUrl(
+      song.thumbnail_url || song.cover_url || song.artwork_url
+    );
 
-    return `<div class="cover-art ${c.theme}" aria-hidden="true">
+    return `<div class="cover-art ${c.theme}${image ? ' has-cover-image' : ''}" aria-hidden="true">
+      ${image ? `<img class="cover-image" src="${html(image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
       <span class="cover-label">${html(c.label)}</span>
       <span class="cover-symbol">${html(c.symbol)}</span>
       <strong>${html(song.title)}</strong>
@@ -344,6 +386,7 @@
     const n = normalize(name);
 
     const map = [
+      [/7 minutoz/, ['artist-card-sun', '☀', 'RAP GEEK · BR']],
       [/henrique mendonca/, ['artist-card-flame', '☀', 'ÉPICO · ANIME']],
       [/m4rkim/, ['artist-card-cosmic', '∞', 'MULTIVERSO · GEEK']],
       [/basara/, ['artist-card-ninja', '⚔', 'BATALHAS · ANIME']],
@@ -351,7 +394,17 @@
       [/tk raps/, ['artist-card-lightning', '⚡', 'RAP GEEK · BR']],
       [/enygma/, ['artist-card-mist', '✧', 'RAP GEEK · BR']],
       [/vmz/, ['artist-card-cosmic', '☄', 'RAP GEEK · BR']],
-      [/anirap/, ['artist-card-lightning', '✦', 'RAP GEEK · BR']]
+      [/anirap/, ['artist-card-lightning', '✦', 'RAP GEEK · BR']],
+      [/fabvl/, ['artist-card-flame', '🔥', 'NERDCORE']],
+      [/blxck/, ['artist-card-shadow', '✦', 'RAP GEEK · BR']],
+      [/jhonald/, ['artist-card-mist', '◈', 'RAP GEEK · BR']],
+      [/chrono/, ['artist-card-cosmic', '∞', 'ANIME · GAMES']],
+      [/neko/, ['artist-card-ninja', '⚔', 'RAP GEEK · BR']],
+      [/kaito/, ['artist-card-lightning', '⚡', 'ANIME · GAMES']],
+      [/novatroop/, ['artist-card-flame', '✧', 'RAP GEEK · BR']],
+      [/lexclash/, ['artist-card-shadow', '◈', 'GEEK · GAMES']],
+      [/daarui/, ['artist-card-mist', '✦', 'RAP GEEK · BR']],
+      [/okabe/, ['artist-card-cosmic', '∞', 'RAP GEEK · BR']]
     ];
 
     return map.find(([re]) => re.test(n))?.[1] ||
@@ -362,23 +415,20 @@
     const [theme, symbol, label] = artistVisual(artist.name);
     const status = artist.count
       ? `${artist.count} faixa(s) no catálogo`
-      : 'Canal em preparação';
-
-    const verified = artist.verified
-      ? '<span class="artist-verified">CANAL IDENTIFICADO</span>'
-      : '<span class="artist-verified pending">CANAL A CONFIGURAR</span>';
+      : 'Perfil no catálogo';
 
     return `<button class="artist-card ${theme}"
       data-action="open-artist"
       data-artist="${html(artist.name)}">
       <span class="artist-cover">
+        ${artistAvatarMarkup(artist, 'artist-cover-photo')}
+        <span class="artist-cover-overlay"></span>
         <small>${html(label)}</small>
         <b>${html(symbol)}</b>
         <em>${html(artist.name)}</em>
       </span>
       <strong>${html(artist.name)}</strong>
       <small>${html(status)}</small>
-      ${verified}
     </button>`;
   }
 
@@ -426,11 +476,7 @@
         </div>
         <div class="mascot-stage">
           <div class="mascot-glow"></div>
-          <img class="mascot" src="assets/pantera.webp" alt="Mascote pantera preta com olhos roxos e fones de ouvido">
-          <div class="eye-blink">
-            <i class="eyelid left"></i>
-            <i class="eyelid right"></i>
-          </div>
+          <img class="mascot breed-anime-mascot" src="assets/luffy-gear-5.webp" alt="Luffy Gear 5 em arte 3D" fetchpriority="high">
         </div>
       </section>
 
@@ -647,7 +693,7 @@
     );
 
     return `<div class="artist-header">
-      <span class="artist-avatar">${html(initials(canonicalName))}</span>
+      <div class="artist-page-avatar">${artistAvatarMarkup(profile || { name: canonicalName }, 'artist-page-avatar-image')}</div>
       <div>
         <span class="eyebrow">BIBLIOTECA DO ARTISTA</span>
         <h2>${html(canonicalName)}</h2>
@@ -1225,6 +1271,11 @@
     const art = $('#player-art');
     const favorite = $('#player-favorite');
     const audioState = $('#audio-state');
+    const expandedTitle = $('#expanded-player-title');
+    const expandedArtist = $('#expanded-player-artist');
+    const expandedCover = $('#expanded-cover');
+    const expandedFavorite = $('.expanded-favorite');
+    const expandedAudioState = $('#expanded-audio-state');
     const toggle = $('[data-action="toggle-play"]');
     const shuffle = $('[data-action="shuffle"]');
     const repeat = $('[data-action="repeat"]');
@@ -1249,9 +1300,37 @@
           : 'Catálogo em preparação';
     }
 
-    if (toggle) toggle.textContent = audio.paused ? '▶' : 'Ⅱ';
-    if (shuffle) shuffle.classList.toggle('is-on', state.shuffle);
-    if (repeat) repeat.classList.toggle('is-on', state.repeat);
+    if (expandedTitle) expandedTitle.textContent = current?.title || 'Escolha uma música';
+    if (expandedArtist) expandedArtist.textContent = current?.artist || 'BREED MUSIC';
+    if (expandedCover) {
+      expandedCover.innerHTML = current
+        ? cover(current)
+        : '<div class="expanded-cover-empty">♫</div>';
+    }
+    if (expandedFavorite) {
+      expandedFavorite.textContent = current && state.favorites.includes(current.id) ? '♥' : '♡';
+      expandedFavorite.classList.toggle('is-liked', Boolean(current && state.favorites.includes(current.id)));
+    }
+    if (expandedAudioState) {
+      expandedAudioState.textContent = hasPlayableAudio(current)
+        ? (audio.paused ? 'Áudio pronto' : 'Tocando agora')
+        : current
+          ? 'Áudio ainda não publicado'
+          : 'Escolha uma faixa do catálogo';
+    }
+
+    document.querySelectorAll('[data-action="toggle-play"]').forEach(button => {
+      button.textContent = audio.paused ? '▶' : 'Ⅱ';
+    });
+    document.querySelectorAll('[data-action="shuffle"]').forEach(button => {
+      button.classList.toggle('is-on', state.shuffle);
+    });
+    document.querySelectorAll('[data-action="repeat"]').forEach(button => {
+      button.classList.toggle('is-on', state.repeat);
+    });
+
+    const expandedVolume = $('#expanded-volume');
+    if (expandedVolume) expandedVolume.value = String(audio.volume);
   }
 
   function go(page) {
@@ -1468,6 +1547,12 @@
       go(btn.dataset.page);
     } else if (action === 'play') {
       playTrack(id, applyFilters(state.catalog));
+      const expandedPlayer = $('#expanded-player');
+      if (expandedPlayer) {
+        expandedPlayer.hidden = false;
+        document.body.classList.add('expanded-player-open');
+        updatePlayer();
+      }
     } else if (action === 'favorite') {
       toggleFavorite(id);
     } else if (action === 'toggle-current-favorite' && state.current) {
@@ -1597,7 +1682,18 @@
   document.addEventListener('click', event => {
     const action = event.target.closest('[data-action]')?.dataset.action;
 
-    if (action === 'new-playlist') {
+    if (action === 'open-expanded-player') {
+      const panel = $('#expanded-player');
+      if (panel) {
+        panel.hidden = false;
+        document.body.classList.add('expanded-player-open');
+        updatePlayer();
+      }
+    } else if (action === 'close-expanded-player') {
+      const panel = $('#expanded-player');
+      if (panel) panel.hidden = true;
+      document.body.classList.remove('expanded-player-open');
+    } else if (action === 'new-playlist') {
       openPlaylistDialog();
     } else if (action === 'toggle-current-favorite' && state.current) {
       toggleFavorite(state.current.id);
@@ -1631,34 +1727,56 @@
     }
   });
 
-  $('#seek')?.addEventListener('input', event => {
+  const updateAudioSeek = event => {
     if (audio.duration) {
       audio.currentTime = (Number(event.target.value) / 1000) * audio.duration;
     }
+  };
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    const panel = $('#expanded-player');
+    if (!panel || panel.hidden) return;
+    panel.hidden = true;
+    document.body.classList.remove('expanded-player-open');
   });
 
-  $('#volume')?.addEventListener('input', event => {
+  $('#seek')?.addEventListener('input', updateAudioSeek);
+  $('#expanded-seek')?.addEventListener('input', updateAudioSeek);
+
+  const updateAudioVolume = event => {
     audio.volume = Number(event.target.value);
-  });
+    const compactVolume = $('#volume');
+    const expandedVolume = $('#expanded-volume');
+    if (compactVolume) compactVolume.value = String(audio.volume);
+    if (expandedVolume) expandedVolume.value = String(audio.volume);
+  };
+  $('#volume')?.addEventListener('input', updateAudioVolume);
+  $('#expanded-volume')?.addEventListener('input', updateAudioVolume);
 
   audio.addEventListener('timeupdate', () => {
     if (!audio.duration) return;
 
+    const seekValue = String(Math.round((audio.currentTime / audio.duration) * 1000));
     const seek = $('#seek');
+    const expandedSeek = $('#expanded-seek');
     const currentTime = $('#current-time');
     const duration = $('#duration');
+    const expandedCurrentTime = $('#expanded-current-time');
+    const expandedDuration = $('#expanded-duration');
 
-    if (seek) {
-      seek.value = String(Math.round((audio.currentTime / audio.duration) * 1000));
-    }
-
+    if (seek) seek.value = seekValue;
+    if (expandedSeek) expandedSeek.value = seekValue;
     if (currentTime) currentTime.textContent = formatTime(audio.currentTime);
     if (duration) duration.textContent = formatTime(audio.duration);
+    if (expandedCurrentTime) expandedCurrentTime.textContent = formatTime(audio.currentTime);
+    if (expandedDuration) expandedDuration.textContent = formatTime(audio.duration);
   });
 
   audio.addEventListener('loadedmetadata', () => {
     const duration = $('#duration');
+    const expandedDuration = $('#expanded-duration');
     if (duration) duration.textContent = formatTime(audio.duration);
+    if (expandedDuration) expandedDuration.textContent = formatTime(audio.duration);
   });
 
   audio.addEventListener('play', updatePlayer);
@@ -1728,6 +1846,7 @@
           release_date: record.release_date || null,
           view_count: record.view_count == null ? null : Number(record.view_count),
           audio_url: typeof record.audio_url === 'string' ? record.audio_url : null,
+          thumbnail_url: safeExternalUrl(record.thumbnail_url || record.cover_url),
           is_new_release: Boolean(record.is_new_release),
           status: record.status || 'metadata_seed',
           source: 'api'
@@ -1742,6 +1861,41 @@
       );
 
       state.catalog = [...remote, ...localSeed];
+
+      // Associa miniaturas oficiais aos títulos já cadastrados, independente
+      // de qual chamada (catálogo ou perfis) terminou primeiro.
+      for (const artist of state.artistDirectory) {
+        const tracks = Array.isArray(artist.youtubeTracks) ? artist.youtubeTracks : [];
+        for (const track of tracks) {
+          const artwork = safeExternalUrl(track?.thumbnail);
+          const videoTitle = normalize(track?.title).replace(/\s+/g, '');
+          if (!artwork || videoTitle.length < 5) continue;
+
+          for (const song of state.catalog) {
+            if (
+              canonicalArtistName(song.artist) !== canonicalArtistName(artist.name) ||
+              song.thumbnail_url
+            ) continue;
+
+            const songTitle = normalize(song.title).replace(/\s+/g, '');
+            if (songTitle.length >= 5 && videoTitle.includes(songTitle)) {
+              song.thumbnail_url = artwork;
+            }
+          }
+        }
+      }
+
+      // Se o canal não entregar avatar, usa a miniatura de uma faixa publicada
+      // como imagem temática do artista, sem substituir um avatar oficial.
+      for (const song of remote) {
+        if (!song.thumbnail_url) continue;
+        const artist = state.artistDirectory.find(
+          item => canonicalArtistName(item.name) === canonicalArtistName(song.artist)
+        );
+        if (artist && !artist.avatarUrl) {
+          artist.avatarUrl = song.thumbnail_url;
+        }
+      }
 
       const remoteArtists = [
         ...new Set(remote.map(song => canonicalArtistName(song.artist)))
@@ -1783,8 +1937,82 @@
     }
   }
 
+  async function loadRemoteArtistProfiles() {
+    const base = getApiBase();
+    if (!base) return;
+
+    try {
+      const response = await fetch(`${base}/api/geek-catalog?v=2`, {
+        headers: { 'Accept': 'application/json' }
+      });
+      if (!response.ok) throw new Error(`API de artistas ${response.status}`);
+
+      const payload = await response.json();
+      const profiles = Array.isArray(payload?.artists) ? payload.artists : [];
+
+      for (const profile of profiles) {
+        const rawName = profile?.name || profile?.channelTitle || '';
+        if (!String(rawName).trim()) continue;
+
+        const name = canonicalArtistName(rawName);
+        let local = state.artistDirectory.find(
+          item => canonicalArtistName(item.name) === name
+        );
+
+        if (!local) {
+          local = {
+            name,
+            slug: normalize(name).replace(/\s+/g, '-'),
+            description: 'Artista do catálogo BREED MUSIC.',
+            count: 0
+          };
+          state.artistDirectory.push(local);
+        }
+
+        const profileTracks = Array.isArray(profile.tracks) ? profile.tracks : [];
+        local.youtubeTracks = profileTracks;
+        for (const track of profileTracks) {
+          const artwork = safeExternalUrl(track?.thumbnail);
+          const videoTitle = normalize(track?.title).replace(/\s+/g, '');
+          if (!artwork || videoTitle.length < 5) continue;
+
+          for (const song of state.catalog) {
+            if (
+              canonicalArtistName(song.artist) !== name ||
+              song.thumbnail_url
+            ) continue;
+
+            const songTitle = normalize(song.title).replace(/\s+/g, '');
+            if (songTitle.length >= 5 && videoTitle.includes(songTitle)) {
+              song.thumbnail_url = artwork;
+            }
+          }
+        }
+
+        const avatar = safeExternalUrl(profile.avatarUrl || profile.thumbnail);
+        const representativeArt = safeExternalUrl(
+          profileTracks.find(track => track?.thumbnail)?.thumbnail
+        );
+        if (avatar) {
+          local.avatarUrl = avatar;
+          local.verified = true;
+        } else if (!local.avatarUrl && representativeArt) {
+          local.avatarUrl = representativeArt;
+        }
+        if (!local.description && profile.description) {
+          local.description = String(profile.description);
+        }
+      }
+
+      if (profiles.length) render();
+    } catch (error) {
+      console.warn('BREED: perfis de artistas indisponíveis:', error);
+    }
+  }
+
   // Render inicial antes da chamada de rede: a interface não fica em branco
   // enquanto o Worker consulta o catálogo no Supabase.
   render();
   loadRemoteCatalog();
+  loadRemoteArtistProfiles();
 })();

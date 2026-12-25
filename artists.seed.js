@@ -1,11 +1,23 @@
-/* Nomes e canais oficiais confirmados. A API /api/geek-catalog complementa avatar e banner do YouTube. */
+/* Diretório oficial de artistas do BREED MUSIC.
+   As músicas reais vêm do Supabase; este arquivo mantém apenas os perfis e nomes canônicos. */
 window.BREED_ARTISTS = [
-  {name:'VMZ',slug:'vmz',channelId:'UCgnKIwH7COU1ellkhepcvEg',channelUrl:'https://www.youtube.com/@VMZoficial',verified:true,description:'Rap geek, anime, games e histórias autorais.'},
-  {name:'M4rkim',slug:'m4rkim',channelId:'UC8F_XIeG-FYJ8ezSB352MYg',channelUrl:'https://www.youtube.com/@M4rkim',verified:true,description:'Rap geek e personagens de anime, séries e games.'},
-  {name:'Basara',slug:'basara',channelId:'UCNVyVWsvo0NBdAvMi111BzQ',channelUrl:'https://www.youtube.com/@BasaraMusic',verified:true,description:'Rap geek, batalhas e universos de anime.'},
-  {name:'MHRAP',slug:'mhrap',channelId:'UC_4PRrKey0iv18cqHuj9CLA',channelUrl:'https://www.youtube.com/@MHRAPOFICIAL',verified:true,description:'Rap e trap geek brasileiro.'},
-  {name:'TK RAPS',slug:'tk-raps',channelId:'UCemKUCHgBD12_p0RkfO-2pw',channelUrl:'https://www.youtube.com/@TKRAPS',verified:true,description:'Rap geek de anime, séries e quadrinhos.'},
-  {name:'Enygma',slug:'enygma',channelId:'UCLF8_zKbdb5plxlpZV2KS2Q',channelUrl:'https://www.youtube.com/channel/UCLF8_zKbdb5plxlpZV2KS2Q',verified:true,description:'Rap geek autoral e narrativas de personagens.'},
-  {name:'Henrique Mendonça',slug:'henrique-mendonca',channelId:'UCEUyKlyA1ePwt0cqr24B4iw',channelUrl:'https://www.youtube.com/@henriquemendonca',verified:true,aliases:['Rick Mendonça'],description:'Rap geek, anime, games e narrativas originais.'},
-  {name:'Aine Rap',slug:'aine-rap',channelId:'',channelUrl:'',verified:false,description:'Perfil reservado; canal oficial ainda precisa ser identificado.'}
+  {name:'7 MINUTOZ',slug:'7-minutoz',channelId:'UCe6pKugTDyOPT1Md2DTybbQ',verified:true,description:'Rap geek e música nerd brasileira.'},
+  {name:'Anirap',slug:'anirap',channelId:'UCXBPFEVfOPPBop4-ICdA0iA',verified:true,description:'Rap de anime e cultura pop.'},
+  {name:'BASARA',slug:'basara',channelId:'UCNVyVWsvo0NBdAvMi111BzQ',verified:true,description:'Rap geek, batalhas e universos de anime.'},
+  {name:'BLXCK',slug:'blxck',channelId:'UC2HoU9eqcVX7vCeavbLrqGw',verified:true,description:'Rap geek, anime e nerdcore.'},
+  {name:'CHRONO',slug:'chrono',channelId:'UCIgwOzhDnR0uoT59pJJONxg',verified:true,description:'Rap geek e histórias de anime, games e cultura pop.'},
+  {name:'Daarui',slug:'daarui',channelId:'',verified:false,description:'Artista do catálogo BREED MUSIC.'},
+  {name:'ENYGMA',slug:'enygma',channelId:'UCLF8_zKbdb5plxlpZV2KS2Q',verified:true,description:'Rap geek autoral e narrativas de personagens.'},
+  {name:'FabvL',slug:'fabvl',channelId:'UCcp1BdbmWa9xEXujKtgQ-VQ',verified:true,description:'Anime, games e nerdcore.'},
+  {name:'Henrique Mendonça',slug:'henrique-mendonca',channelId:'UCEUyKlyA1ePwt0cqr24B4iw',verified:true,description:'Rap geek, anime, games e narrativas originais.'},
+  {name:'Jhonald',slug:'jhonald',channelId:'',verified:false,description:'Artista do catálogo BREED MUSIC.'},
+  {name:'Kaito',slug:'kaito',channelId:'UCV1F-Pmha31LMq5T7E5VeEA',verified:true,description:'Rap geek de anime, jogos e cultura pop.'},
+  {name:'LexClash',slug:'lexclash',channelId:'UCnWsKBYR7HHFOWCgLPlUVGA',verified:true,description:'Música geek, anime e games.'},
+  {name:'M4rkim',slug:'m4rkim',channelId:'UC8F_XIeG-FYJ8ezSB352MYg',verified:true,description:'Rap geek e personagens de anime, séries e games.'},
+  {name:'MHRAP',slug:'mhrap',channelId:'UC_4PRrKey0iv18cqHuj9CLA',verified:true,description:'Trap e rap geek brasileiro.'},
+  {name:'NEKO',slug:'neko',channelId:'UCiqceYOrM7tM5RYsFCqffUQ',verified:false,description:'Rap geek de anime, jogos e cultura pop.'},
+  {name:'NovaTroop',slug:'novatroop',channelId:'',verified:false,description:'Artista do catálogo BREED MUSIC.'},
+  {name:'Okabe',slug:'okabe',channelId:'',verified:false,description:'Artista do catálogo BREED MUSIC.'},
+  {name:'TK RAPS',slug:'tk-raps',channelId:'UCemKUCHgBD12_p0RkfO-2pw',verified:true,description:'Rap geek de anime, séries e quadrinhos.'},
+  {name:'VMZ',slug:'vmz',channelId:'UCgnKIwH7COU1ellkhepcvEg',verified:true,description:'Rap geek, anime, games e histórias autorais.'}
 ];

@@ -10,20 +10,15 @@
   <meta property="og:type" content="website">
   <title>BREED MUSIC — Seu universo. Sua trilha sonora.</title>
   <link rel="icon" type="image/png" href="assets/favicon.png">
-  <link rel="dns-prefetch" href="//www.youtube.com">
-  <link rel="preconnect" href="https://www.youtube.com" crossorigin>
-  <link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin>
   <link rel="preconnect" href="https://i.ytimg.com" crossorigin>
   <link rel="preconnect" href="https://www.googleapis.com" crossorigin>
-  <link rel="dns-prefetch" href="//googlevideo.com">
 
   <link rel="stylesheet" href="styles.css">
-<link rel="stylesheet" href="geek-enhancements.css">
+  <link rel="stylesheet" href="breed-refresh.css">
   <script src="config.js"></script>
   <script src="artists.seed.js"></script>
   <script src="catalog.seed.js"></script>
   <script defer src="app.js"></script>
-<script defer src="geek-enhancements.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Pular para o conteúdo</a>
@@ -68,17 +63,12 @@
     </main>
   </div>
 
-  <aside id="breed-yt-dock" class="breed-yt-dock" aria-label="Player de vídeo do YouTube">
-    <div class="breed-yt-dock-head"><span id="breed-yt-dock-title">BREED MUSIC · YOUTUBE</span><button id="breed-yt-close" type="button" aria-label="Fechar player">×</button></div>
-    <div id="breed-yt-player"></div>
-    <p>Reprodução oficial pelo YouTube</p>
-  </aside>
-
   <footer class="player-bar" aria-label="Player de música">
     <div class="player-track">
       <div class="player-art" id="player-art">♫</div>
       <div class="player-track-copy"><strong id="player-title">Escolha uma música</strong><span id="player-artist">BREED MUSIC</span></div>
       <button id="player-favorite" class="player-like" data-action="toggle-current-favorite" aria-label="Favoritar música atual">♡</button>
+      <button class="player-expand-button" data-action="open-expanded-player" aria-label="Abrir player expandido" title="Player expandido">⤢</button>
     </div>
     <div class="player-center">
       <div class="player-controls">
@@ -92,6 +82,44 @@
     </div>
     <div class="player-tools"><span class="audio-state" id="audio-state">Player pronto · catálogo em preparação</span><span class="volume-icon">◖</span><input id="volume" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Volume"></div>
   </footer>
+
+  <section id="expanded-player" class="expanded-player" role="dialog" aria-modal="true" aria-labelledby="expanded-player-title" hidden>
+    <div class="expanded-player-backdrop" data-action="close-expanded-player"></div>
+    <div class="expanded-player-panel">
+      <div class="expanded-player-top">
+        <span class="eyebrow">BREED MUSIC · NOW PLAYING</span>
+        <button class="expanded-player-close" data-action="close-expanded-player" aria-label="Fechar player">×</button>
+      </div>
+      <div class="expanded-player-content">
+        <div id="expanded-cover" class="expanded-cover"></div>
+        <div class="expanded-player-info">
+          <span class="eyebrow">REPRODUZINDO AGORA</span>
+          <h2 id="expanded-player-title">Escolha uma música</h2>
+          <p id="expanded-player-artist">BREED MUSIC</p>
+          <div class="expanded-player-actions">
+            <button class="expanded-favorite" data-action="toggle-current-favorite" aria-label="Favoritar música atual">♡</button>
+            <span class="expanded-audio-state" id="expanded-audio-state">Player pronto</span>
+          </div>
+          <div class="expanded-seek-row">
+            <span id="expanded-current-time">0:00</span>
+            <input id="expanded-seek" type="range" min="0" max="1000" value="0" aria-label="Posição da música">
+            <span id="expanded-duration">0:00</span>
+          </div>
+          <div class="expanded-controls">
+            <button data-action="shuffle" aria-label="Aleatório">⤨</button>
+            <button data-action="previous" aria-label="Faixa anterior">|◀</button>
+            <button class="expanded-play" data-action="toggle-play" aria-label="Reproduzir ou pausar">▶</button>
+            <button data-action="next" aria-label="Próxima faixa">▶|</button>
+            <button data-action="repeat" aria-label="Repetir">↻</button>
+          </div>
+          <label class="expanded-volume">
+            <span>Volume</span>
+            <input id="expanded-volume" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Volume">
+          </label>
+        </div>
+      </div>
+    </div>
+  </section>
 
   <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
 

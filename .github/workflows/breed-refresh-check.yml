@@ -1,0 +1,33 @@
+name: BREED MUSIC worker validation
+
+on:
+  push:
+    branches:
+      - breed-refresh-2026
+    paths:
+      - "cloudflare/**"
+      - ".github/workflows/breed-refresh-check.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "cloudflare/**"
+      - ".github/workflows/breed-refresh-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  worker-dry-run:
+    name: Build Cloudflare Worker without deploying
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Bundle Worker for validation only
+        working-directory: cloudflare
+        run: npx --yes wrangler@4 deploy --dry-run --outdir=dist

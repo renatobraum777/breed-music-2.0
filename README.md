@@ -5,10 +5,13 @@ Plataforma de catálogo geek com identidade escura em roxo-neon, mascote pantera
 ## O que já vem no pacote
 
 - Frontend responsivo em HTML/CSS/JavaScript, sem etapa de build.
-- Mascote pantera original reaproveitada do material visual anterior.
-- Quatro perfis iniciais: Henrique Mendonça, M4rkim, Basara e Marquin. Marquin fica sem canal associado até confirmação do canal oficial.
-- 15 títulos de referência de Henrique Mendonça, M4rkim e Basara, somente como metadados para reconciliação com os canais; nenhum MP3 está incluído.
-- Busca, filtros, páginas de artista, favoritos, histórico, playlists e player persistente.
+- Identidade visual própria em preto, grafite e roxo, com navegação inspirada em bibliotecas musicais modernas.
+- Destaque animado do Luffy Gear 5 a partir da imagem enviada ao repositório.
+- Diretório inicial com 19 artistas e nomes canônicos, incluindo 7 MINUTOZ, Anirap, BASARA, BLXCK, CHRONO, Daarui, ENYGMA, FabvL, Henrique Mendonça, Jhonald, Kaito, LexClash, M4rkim, MHRAP, NEKO, NovaTroop, Okabe, TK RAPS e VMZ.
+- Catálogo de músicas carregado do Supabase; o arquivo local de demonstração não injeta mais os 15 títulos antigos.
+- Cards de artistas com avatar do canal oficial quando disponível e miniatura de música como alternativa; páginas individuais de artista e capas por miniaturas oficiais quando houver ID de vídeo.
+- Player persistente na parte inferior e player expandido, ambos usando a mesma instância de áudio HTML5.
+- Busca, filtros, favoritos, histórico, playlists e navegação responsiva.
 - Cloudflare Worker como API segura entre o site, YouTube Data API e Supabase.
 - GitHub Actions como rotina programada, dentro da cota gratuita do GitHub.
 - Pipeline de áudio separado que processa somente faixas já aprovadas no painel e envia os MP3 ao Supabase Storage.
@@ -39,7 +42,7 @@ Abra `http://localhost:8080`. O modo inicial é `demo`, com metadados de exemplo
 
 1. Faça backup do banco atual antes de mexer no catálogo.
 2. No SQL Editor do Supabase, execute `supabase/schema.sql`.
-3. Se o banco ainda contém a lista antiga e você quer substituí-la, execute `supabase/reset_catalog_v2.sql`. Esse script remove os registros antigos de `artists`, `songs` e `ingestion_audit`, mas não apaga o bucket Storage `music-audio`.
+3. **Não execute `supabase/reset_catalog_v2.sql` no projeto que já contém seus uploads.** Esse script apaga registros de `artists`, `songs` e `ingestion_audit`. A atualização visual do frontend não precisa desse reset e mantém os registros e arquivos do Storage intactos.
 4. Confirme que o bucket `music-audio` existe e está público para leitura, como foi configurado anteriormente. O Worker grava com a chave `service_role` no servidor.
 5. Nunca coloque `SUPABASE_SERVICE_ROLE_KEY` no `config.js` nem em GitHub Pages.
 
@@ -74,10 +77,10 @@ Publique o frontend em Cloudflare Pages ou GitHub Pages.
 ## Habilitar artistas e automação
 
 1. Abra `Gestão` no site e informe o `INGEST_TOKEN` criado no Worker.
-2. Confira os canais pré-preenchidos de Henrique Mendonça, M4rkim e Basara.
+2. Confira os perfis do diretório atualizado. Alguns canais têm ID confirmado; outros são resolvidos por identificador público ou permanecem sem avatar até a confirmação.
 3. Marque o canal como ativo apenas quando tiver confirmado a fonte e a autorização aplicável.
 4. Marque a auto-publicação se quiser que as músicas que passarem pelos filtros do catálogo sejam aprovadas automaticamente. Sem essa opção, os vídeos ficam na fila para revisão.
-5. Marquin já aparece no catálogo, mas não é monitorado até o canal oficial correto ser preenchido.
+5. Os nomes exibidos no frontend seguem a lista canônica do BREED MUSIC. A normalização de variações de ditado, como “Marquin” para M4rkim e “Sete Minutos” para 7 MINUTOZ, não cria artistas extras.
 
 ## Ativar GitHub Actions
 
