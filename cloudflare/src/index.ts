@@ -1624,7 +1624,7 @@ async function syncStorageUploads(env: Env) {
     const paddedFile = ` ${normalizedFile} `;
 
     // Procura o nome de um artista cadastrado em qualquer posição do arquivo.
-    // Assim, aceita tanto "ARTISTA - MÚSICA.mp3" quanto "MÚSICA ... ARTISTA.mp3".
+    // Aceita tanto "ARTISTA - MÚSICA.mp3" quanto "MÚSICA ... ARTISTA.mp3".
     const matches = artistAliases.filter(item =>
       paddedFile.includes(` ${item.normalized} `)
     );
@@ -1635,8 +1635,7 @@ async function syncStorageUploads(env: Env) {
     );
     const matchedArtistIds = new Set(bestMatches.map(item => item.artist.id));
 
-    // Se houver dois artistas diferentes com a mesma correspondência mais longa,
-    // não importa automaticamente para evitar atribuição incorreta.
+    // Em caso de empate entre artistas diferentes, não importa automaticamente.
     if (!bestMatches.length || matchedArtistIds.size !== 1) {
       skipped++;
       if (unmatched.length < 30) unmatched.push(objectName);
@@ -1647,41 +1646,19 @@ async function syncStorageUploads(env: Env) {
     const artist = matched.artist;
     const escapedAlias = matched.alias
       .trim()
-      .split(/\s+/)
-      .map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\    const fileBase = objectName.slice(0, -(extension.length + 1));
-    const separator = fileBase.indexOf(' - ');
-
-    if (separator < 1 || separator >= fileBase.length - 3) {
-      skipped++;
-      continue;
-    }
-
-    const artistLabel = fileBase.slice(0, separator).trim();
-    const title = fileBase.slice(separator + 3).trim().replace(/\s+/g, ' ');
-
-    if (!artistLabel || !title) {
-      skipped++;
-      continue;
-    }
-
-    const artist = artistByName.get(normalizeTrackTitle(artistLabel));
-
-    if (!artist) {
-      skipped++;
-      if (unmatched.length < 30) unmatched.push(objectName);
-      continue;
-    }'))
-      .join('\\s+');
+      .split(/\\s+/)
+      .map(part => part.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&'))
+      .join('\\\\s+');
     const artistPattern = new RegExp(
       `(^|[^a-z0-9])${escapedAlias}(?=$|[^a-z0-9])`,
       'i'
     );
 
-    // Remove somente o trecho identificado como artista e limpa separadores.
+    // Remove o artista do nome e usa o restante como título da faixa.
     const title = fileBase
       .replace(artistPattern, '$1')
-      .replace(/[()[\]{}.,_\-]+/g, ' ')
-      .replace(/\s+/g, ' ')
+      .replace(/[()[\\]{}.,_\\-]+/g, ' ')
+      .replace(/\\s+/g, ' ')
       .trim();
 
     if (!title) {
