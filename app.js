@@ -374,7 +374,7 @@
     return safeExternalUrl(matched?.thumbnail || artist?.avatarUrl || artist?.bannerUrl);
   }
 
-  const coverSearchAttempts = new Map();
+  const searchedCoverSongIds = new Set();
   let coverSearchInProgress = false;
 
   async function resolveMissingCoverImages(base) {
@@ -384,13 +384,13 @@
     const candidates = state.catalog
       .filter(song => song && !song.thumbnail_url &&
         !findMatchingYoutubeTrack(song) &&
-        (coverSearchAttempts.get(String(song.id)) || 0) < 3)
+        !searchedCoverSongIds.has(String(song.id)))
       .slice(0, 8);
 
     try {
       for (const song of candidates) {
         const songId = String(song.id);
-        coverSearchAttempts.set(songId, (coverSearchAttempts.get(songId) || 0) + 1);
+        searchedCoverSongIds.add(songId);
         try {
           const params = new URLSearchParams({
             title: String(song.title || ''),
@@ -415,7 +415,7 @@
 
     const hasMore = state.catalog.some(song => song && !song.thumbnail_url &&
       !findMatchingYoutubeTrack(song) &&
-      (coverSearchAttempts.get(String(song.id)) || 0) < 3);
+      !searchedCoverSongIds.has(String(song.id)));
     if (hasMore) {
       window.setTimeout(() => resolveMissingCoverImages(base), 1800);
     }
