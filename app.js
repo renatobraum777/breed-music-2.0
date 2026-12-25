@@ -474,11 +474,7 @@
         </div>
         <div class="mascot-stage">
           <div class="mascot-glow"></div>
-          <img class="mascot" src="assets/pantera.webp" alt="Mascote pantera preta com olhos roxos e fones de ouvido">
-          <div class="eye-blink">
-            <i class="eyelid left"></i>
-            <i class="eyelid right"></i>
-          </div>
+          <img class="mascot breed-anime-mascot" src="image%20%281%29.png" alt="Luffy Gear 5 em arte 3D" fetchpriority="high">
         </div>
       </section>
 
