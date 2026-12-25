@@ -389,8 +389,8 @@
       [/chrono/, ['artist-card-cosmic', '∞', 'ANIME · GAMES']],
       [/neko/, ['artist-card-ninja', '⚔', 'RAP GEEK · BR']],
       [/kaito/, ['artist-card-lightning', '⚡', 'ANIME · GAMES']],
-      [/novatroop/, ['artist-card-flame', '✧', 'RAP GEEK · BR']],
-      [/lexclash/, ['artist-card-shadow', '◈', 'GEEK · GAMES']],
+      [/nova ?troop/, ['artist-card-flame', '✧', 'RAP GEEK · BR']],
+      [/lex ?clash/, ['artist-card-shadow', '◈', 'GEEK · GAMES']],
       [/daarui/, ['artist-card-mist', '✦', 'RAP GEEK · BR']],
       [/okabe/, ['artist-card-cosmic', '∞', 'RAP GEEK · BR']]
     ];
@@ -1721,6 +1721,18 @@
     }
   };
   document.addEventListener('keydown', event => {
+    const playerTrack = event.target.closest?.('.player-track[data-action="open-expanded-player"]');
+    if (playerTrack && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      const panel = $('#expanded-player');
+      if (panel) {
+        panel.hidden = false;
+        document.body.classList.add('expanded-player-open');
+        updatePlayer();
+      }
+      return;
+    }
+
     if (event.key !== 'Escape') return;
     const panel = $('#expanded-player');
     if (!panel || panel.hidden) return;
