@@ -1846,6 +1846,29 @@
 
       state.catalog = [...remote, ...localSeed];
 
+      // Associa miniaturas oficiais aos títulos já cadastrados, independente
+      // de qual chamada (catálogo ou perfis) terminou primeiro.
+      for (const artist of state.artistDirectory) {
+        const tracks = Array.isArray(artist.youtubeTracks) ? artist.youtubeTracks : [];
+        for (const track of tracks) {
+          const artwork = safeExternalUrl(track?.thumbnail);
+          const videoTitle = normalize(track?.title).replace(/\s+/g, '');
+          if (!artwork || videoTitle.length < 5) continue;
+
+          for (const song of state.catalog) {
+            if (
+              canonicalArtistName(song.artist) !== canonicalArtistName(artist.name) ||
+              song.thumbnail_url
+            ) continue;
+
+            const songTitle = normalize(song.title).replace(/\s+/g, '');
+            if (songTitle.length >= 5 && videoTitle.includes(songTitle)) {
+              song.thumbnail_url = artwork;
+            }
+          }
+        }
+      }
+
       // Se o canal não entregar avatar, usa a miniatura de uma faixa publicada
       // como imagem temática do artista, sem substituir um avatar oficial.
       for (const song of remote) {
@@ -1931,6 +1954,7 @@
         }
 
         const profileTracks = Array.isArray(profile.tracks) ? profile.tracks : [];
+        local.youtubeTracks = profileTracks;
         for (const track of profileTracks) {
           const artwork = safeExternalUrl(track?.thumbnail);
           const videoTitle = normalize(track?.title).replace(/\s+/g, '');
