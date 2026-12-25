@@ -7,7 +7,6 @@
   // descobrir metadados e referências oficiais, nunca como player.
 
   const EXCLUDED_ARTISTS = new Set([
-    'sete minutos',
     'felicia rock'
   ]);
 
@@ -56,10 +55,36 @@
     const aliases = {
       'm4rkim': 'M4rkim',
       'marquin': 'M4rkim',
-      'anirap': 'AniRap',
-      'ani rap': 'AniRap',
+      'anirap': 'Anirap',
+      'ani rap': 'Anirap',
       'henrique mendonca': 'Henrique Mendonça',
-      'rick mendonca': 'Henrique Mendonça'
+      'rick mendonca': 'Henrique Mendonça',
+      'sete minutos': '7 MINUTOZ',
+      '7 minutoz': '7 MINUTOZ',
+      'fabvl': 'FabvL',
+      'fable': 'FabvL',
+      'fab vl': 'FabvL',
+      'basara': 'BASARA',
+      'enygma': 'ENYGMA',
+      'enigma': 'ENYGMA',
+      'neko': 'NEKO',
+      'chrono': 'CHRONO',
+      'crono': 'CHRONO',
+      'nova troope': 'NovaTroop',
+      'nova troop': 'NovaTroop',
+      'nova trupe': 'NovaTroop',
+      'novatroop': 'NovaTroop',
+      'lex clash': 'LexClash',
+      'lexclash': 'LexClash',
+      'jhonald': 'Jhonald',
+      'donald': 'Jhonald',
+      'darui': 'Daarui',
+      'daarui': 'Daarui',
+      'tk raps': 'TK RAPS',
+      'mhrap': 'MHRAP',
+      'vmz': 'VMZ',
+      'kaito': 'Kaito',
+      'okabe': 'Okabe'
     };
 
     return aliases[normalized] || original;
@@ -222,6 +247,17 @@
       .toUpperCase();
   }
 
+  function artistAvatarMarkup(artist, className = 'artist-avatar-photo') {
+    const name = String(artist?.name || 'Artista');
+    const avatarUrl = safeExternalUrl(artist?.avatarUrl || artist?.imageUrl);
+
+    if (avatarUrl) {
+      return `<img class="${html(className)}" src="${html(avatarUrl)}" alt="Imagem de ${html(name)}" loading="lazy" referrerpolicy="no-referrer">`;
+    }
+
+    return `<span class="${html(className)} artist-avatar-fallback" aria-hidden="true">${html(initials(name))}</span>`;
+  }
+
   function hasPlayableAudio(song) {
     return Boolean(
       song &&
@@ -281,8 +317,12 @@
 
   function cover(song) {
     const c = coverMeta(song);
+    const image = safeExternalUrl(
+      song.thumbnail_url || song.cover_url || song.artwork_url
+    );
 
-    return `<div class="cover-art ${c.theme}" aria-hidden="true">
+    return `<div class="cover-art ${c.theme}${image ? ' has-cover-image' : ''}" aria-hidden="true">
+      ${image ? `<img class="cover-image" src="${html(image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
       <span class="cover-label">${html(c.label)}</span>
       <span class="cover-symbol">${html(c.symbol)}</span>
       <strong>${html(song.title)}</strong>
@@ -344,6 +384,7 @@
     const n = normalize(name);
 
     const map = [
+      [/7 minutoz/, ['artist-card-sun', '☀', 'RAP GEEK · BR']],
       [/henrique mendonca/, ['artist-card-flame', '☀', 'ÉPICO · ANIME']],
       [/m4rkim/, ['artist-card-cosmic', '∞', 'MULTIVERSO · GEEK']],
       [/basara/, ['artist-card-ninja', '⚔', 'BATALHAS · ANIME']],
@@ -351,7 +392,17 @@
       [/tk raps/, ['artist-card-lightning', '⚡', 'RAP GEEK · BR']],
       [/enygma/, ['artist-card-mist', '✧', 'RAP GEEK · BR']],
       [/vmz/, ['artist-card-cosmic', '☄', 'RAP GEEK · BR']],
-      [/anirap/, ['artist-card-lightning', '✦', 'RAP GEEK · BR']]
+      [/anirap/, ['artist-card-lightning', '✦', 'RAP GEEK · BR']],
+      [/fabvl/, ['artist-card-flame', '🔥', 'NERDCORE']],
+      [/blxck/, ['artist-card-shadow', '✦', 'RAP GEEK · BR']],
+      [/jhonald/, ['artist-card-mist', '◈', 'RAP GEEK · BR']],
+      [/chrono/, ['artist-card-cosmic', '∞', 'ANIME · GAMES']],
+      [/neko/, ['artist-card-ninja', '⚔', 'RAP GEEK · BR']],
+      [/kaito/, ['artist-card-lightning', '⚡', 'ANIME · GAMES']],
+      [/novatroop/, ['artist-card-flame', '✧', 'RAP GEEK · BR']],
+      [/lexclash/, ['artist-card-shadow', '◈', 'GEEK · GAMES']],
+      [/daarui/, ['artist-card-mist', '✦', 'RAP GEEK · BR']],
+      [/okabe/, ['artist-card-cosmic', '∞', 'RAP GEEK · BR']]
     ];
 
     return map.find(([re]) => re.test(n))?.[1] ||
@@ -362,23 +413,20 @@
     const [theme, symbol, label] = artistVisual(artist.name);
     const status = artist.count
       ? `${artist.count} faixa(s) no catálogo`
-      : 'Canal em preparação';
-
-    const verified = artist.verified
-      ? '<span class="artist-verified">CANAL IDENTIFICADO</span>'
-      : '<span class="artist-verified pending">CANAL A CONFIGURAR</span>';
+      : 'Perfil no catálogo';
 
     return `<button class="artist-card ${theme}"
       data-action="open-artist"
       data-artist="${html(artist.name)}">
       <span class="artist-cover">
+        ${artistAvatarMarkup(artist, 'artist-cover-photo')}
+        <span class="artist-cover-overlay"></span>
         <small>${html(label)}</small>
         <b>${html(symbol)}</b>
         <em>${html(artist.name)}</em>
       </span>
       <strong>${html(artist.name)}</strong>
       <small>${html(status)}</small>
-      ${verified}
     </button>`;
   }
 
@@ -647,7 +695,7 @@
     );
 
     return `<div class="artist-header">
-      <span class="artist-avatar">${html(initials(canonicalName))}</span>
+      <div class="artist-page-avatar">${artistAvatarMarkup(profile || { name: canonicalName }, 'artist-page-avatar-image')}</div>
       <div>
         <span class="eyebrow">BIBLIOTECA DO ARTISTA</span>
         <h2>${html(canonicalName)}</h2>
@@ -1728,6 +1776,7 @@
           release_date: record.release_date || null,
           view_count: record.view_count == null ? null : Number(record.view_count),
           audio_url: typeof record.audio_url === 'string' ? record.audio_url : null,
+          thumbnail_url: safeExternalUrl(record.thumbnail_url || record.cover_url),
           is_new_release: Boolean(record.is_new_release),
           status: record.status || 'metadata_seed',
           source: 'api'
@@ -1783,8 +1832,57 @@
     }
   }
 
+  async function loadRemoteArtistProfiles() {
+    const base = getApiBase();
+    if (!base) return;
+
+    try {
+      const response = await fetch(`${base}/api/geek-catalog`, {
+        headers: { 'Accept': 'application/json' }
+      });
+      if (!response.ok) throw new Error(`API de artistas ${response.status}`);
+
+      const payload = await response.json();
+      const profiles = Array.isArray(payload?.artists) ? payload.artists : [];
+
+      for (const profile of profiles) {
+        const rawName = profile?.name || profile?.channelTitle || '';
+        if (!String(rawName).trim()) continue;
+
+        const name = canonicalArtistName(rawName);
+        let local = state.artistDirectory.find(
+          item => canonicalArtistName(item.name) === name
+        );
+
+        if (!local) {
+          local = {
+            name,
+            slug: normalize(name).replace(/\s+/g, '-'),
+            description: 'Artista do catálogo BREED MUSIC.',
+            count: 0
+          };
+          state.artistDirectory.push(local);
+        }
+
+        const avatar = safeExternalUrl(profile.avatarUrl || profile.thumbnail);
+        if (avatar) {
+          local.avatarUrl = avatar;
+          local.verified = true;
+        }
+        if (!local.description && profile.description) {
+          local.description = String(profile.description);
+        }
+      }
+
+      if (profiles.length) render();
+    } catch (error) {
+      console.warn('BREED: perfis de artistas indisponíveis:', error);
+    }
+  }
+
   // Render inicial antes da chamada de rede: a interface não fica em branco
   // enquanto o Worker consulta o catálogo no Supabase.
   render();
   loadRemoteCatalog();
+  loadRemoteArtistProfiles();
 })();
