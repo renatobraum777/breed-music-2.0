@@ -15,7 +15,7 @@ window.BREED_ARTISTS = [
   {name:'LexClash',slug:'lexclash',channelId:'UCnWsKBYR7HHFOWCgLPlUVGA',verified:true,description:'Música geek, anime e games.'},
   {name:'M4rkim',slug:'m4rkim',channelId:'UC8F_XIeG-FYJ8ezSB352MYg',verified:true,description:'Rap geek e personagens de anime, séries e games.'},
   {name:'MHRAP',slug:'mhrap',channelId:'UC_4PRrKey0iv18cqHuj9CLA',verified:true,description:'Trap e rap geek brasileiro.'},
-  {name:'NEKO',slug:'neko',channelId:'UCiqY0OrM7tM5RYsFCqffUQ',verified:false,description:'Rap geek de anime, jogos e cultura pop.'},
+  {name:'NEKO',slug:'neko',channelId:'UCiqceYOrM7tM5RYsFCqffUQ',verified:false,description:'Rap geek de anime, jogos e cultura pop.'},
   {name:'NovaTroop',slug:'novatroop',channelId:'',verified:false,description:'Artista do catálogo BREED MUSIC.'},
   {name:'Okabe',slug:'okabe',channelId:'',verified:false,description:'Artista do catálogo BREED MUSIC.'},
   {name:'TK RAPS',slug:'tk-raps',channelId:'UCemKUCHgBD12_p0RkfO-2pw',verified:true,description:'Rap geek de anime, séries e quadrinhos.'},
