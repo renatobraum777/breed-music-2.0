@@ -476,7 +476,7 @@
         </div>
         <div class="mascot-stage">
           <div class="mascot-glow"></div>
-          <img class="mascot breed-anime-mascot" src="image%20%281%29.png" alt="Luffy Gear 5 em arte 3D" fetchpriority="high">
+          <img class="mascot breed-anime-mascot" src="assets/luffy-gear-5.webp" alt="Luffy Gear 5 em arte 3D" fetchpriority="high">
         </div>
       </section>
 
