@@ -1930,11 +1930,28 @@
           state.artistDirectory.push(local);
         }
 
+        const profileTracks = Array.isArray(profile.tracks) ? profile.tracks : [];
+        for (const track of profileTracks) {
+          const artwork = safeExternalUrl(track?.thumbnail);
+          const videoTitle = normalize(track?.title).replace(/\s+/g, '');
+          if (!artwork || videoTitle.length < 5) continue;
+
+          for (const song of state.catalog) {
+            if (
+              canonicalArtistName(song.artist) !== name ||
+              song.thumbnail_url
+            ) continue;
+
+            const songTitle = normalize(song.title).replace(/\s+/g, '');
+            if (songTitle.length >= 5 && videoTitle.includes(songTitle)) {
+              song.thumbnail_url = artwork;
+            }
+          }
+        }
+
         const avatar = safeExternalUrl(profile.avatarUrl || profile.thumbnail);
         const representativeArt = safeExternalUrl(
-          Array.isArray(profile.tracks)
-            ? profile.tracks.find(track => track?.thumbnail)?.thumbnail
-            : ''
+          profileTracks.find(track => track?.thumbnail)?.thumbnail
         );
         if (avatar) {
           local.avatarUrl = avatar;
