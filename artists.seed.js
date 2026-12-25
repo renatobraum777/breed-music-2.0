@@ -5,7 +5,7 @@ window.BREED_ARTISTS = [
   {name:'Anirap',slug:'anirap',channelId:'UCXBPFEVfOPPBop4-ICdA0iA',verified:true,description:'Rap de anime e cultura pop.'},
   {name:'Basara',slug:'basara',channelId:'UCNVyVWsvo0NBdAvMi111BzQ',verified:true,description:'Rap geek, batalhas e universos de anime.'},
   {name:'BLXCK',slug:'blxck',channelId:'UC2HoU9eqcVX7vCeavbLrqGw',verified:true,description:'Rap geek, anime e nerdcore.'},
-  {name:'Chrono',slug:'chrono',channelId:'UCIgwOzhDnR0uoT59pJJONxg',verified:true,description:'Rap geek e histórias de anime, games e cultura pop.'},
+  {name:'Crono',slug:'crono',channelId:'UCIgwOzhDnR0uoT59pJJONxg',verified:true,description:'Rap geek e histórias de anime, games e cultura pop.'},
   {name:'Daarui',slug:'daarui',channelId:'',verified:false,description:'Artista do catálogo BREED MUSIC.'},
   {name:'ENYGMA',slug:'enygma',channelId:'UCLF8_zKbdb5plxlpZV2KS2Q',verified:true,description:'Rap geek autoral e narrativas de personagens.'},
   {name:'FabVL',slug:'fabvl',channelId:'UCcp1BdbmWa9xEXujKtgQ-VQ',verified:true,description:'Anime, games e nerdcore.'},
