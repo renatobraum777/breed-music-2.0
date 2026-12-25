@@ -1547,6 +1547,12 @@
       go(btn.dataset.page);
     } else if (action === 'play') {
       playTrack(id, applyFilters(state.catalog));
+      const expandedPlayer = $('#expanded-player');
+      if (expandedPlayer) {
+        expandedPlayer.hidden = false;
+        document.body.classList.add('expanded-player-open');
+        updatePlayer();
+      }
     } else if (action === 'favorite') {
       toggleFavorite(id);
     } else if (action === 'toggle-current-favorite' && state.current) {
