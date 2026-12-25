@@ -314,20 +314,86 @@
     return { theme: d[0], symbol: d[1], label: d[2] };
   }
 
+  function coverArtistMatches(profile, artistName) {
+    const wanted = normalize(canonicalArtistName(artistName)).replace(/\s+/g, '');
+    if (!wanted) return false;
+    const candidates = [
+      profile?.name, profile?.channelTitle, profile?.handle, profile?.slug,
+      ...(Array.isArray(profile?.aliases) ? profile.aliases : [])
+    ];
+    return candidates.some(candidate =>
+      normalize(canonicalArtistName(candidate)).replace(/\s+/g, '') === wanted
+    );
+  }
+
+  function coverTitleMatchScore(songTitle, videoTitle) {
+    const wanted = normalize(songTitle);
+    const candidate = normalize(videoTitle);
+    if (!wanted || !candidate) return 0;
+    if (wanted === candidate) return 100;
+    if (wanted.split(' ').length < 2) return 0;
+    return candidate.includes(wanted) ? 95 : 0;
+  }
+
+  function findMatchingYoutubeTrack(song) {
+    let best = null;
+    let bestScore = 0;
+    let ambiguous = false;
+    for (const profile of state.artistDirectory) {
+      if (!coverArtistMatches(profile, song?.artist)) continue;
+      const tracks = Array.isArray(profile?.youtubeTracks) ? profile.youtubeTracks : [];
+      for (const track of tracks) {
+        const score = coverTitleMatchScore(song?.title, track?.title);
+        if (!score || !safeExternalUrl(track?.thumbnail)) continue;
+        if (score > bestScore) {
+          best = track;
+          bestScore = score;
+          ambiguous = false;
+        } else if (score === bestScore) {
+          ambiguous = true;
+        }
+      }
+    }
+    return ambiguous ? null : best;
+  }
+
   function getCoverImage(song) {
     const direct = safeExternalUrl(song?.thumbnail_url || song?.cover_url || song?.artwork_url);
     if (direct) return direct;
-
-    const artist = state.artistDirectory.find(
-      profile => normalize(canonicalArtistName(profile.name)) === normalize(canonicalArtistName(song?.artist))
-    );
-    const tracks = Array.isArray(artist?.youtubeTracks) ? artist.youtubeTracks : [];
-    const title = normalize(song?.title);
-    const matched = tracks.find(track => {
-      const candidate = normalize(track?.title);
-      return candidate && (candidate === title || candidate.includes(title) || title.includes(candidate));
-    });
+    const artist = state.artistDirectory.find(profile => coverArtistMatches(profile, song?.artist));
+    const matched = findMatchingYoutubeTrack(song);
     return safeExternalUrl(matched?.thumbnail || artist?.avatarUrl || artist?.bannerUrl);
+  }
+
+  const searchedCoverSongIds = new Set();
+
+  async function resolveMissingCoverImages(base) {
+    const candidates = state.catalog
+      .filter(song => song && !song.thumbnail_url &&
+        !findMatchingYoutubeTrack(song) &&
+        !searchedCoverSongIds.has(String(song.id)))
+      .slice(0, 8);
+
+    for (const song of candidates) {
+      searchedCoverSongIds.add(String(song.id));
+      try {
+        const params = new URLSearchParams({
+          title: String(song.title || ''),
+          artist: String(song.artist || '')
+        });
+        const response = await fetch(`${base}/api/cover-search?${params.toString()}`, {
+          headers: { 'Accept': 'application/json' }
+        });
+        if (!response.ok) continue;
+        const result = await response.json().catch(() => null);
+        const thumbnail = safeExternalUrl(result?.thumbnail);
+        if (!thumbnail) continue;
+        song.thumbnail_url = thumbnail;
+        render();
+      } catch (error) {
+        console.warn('BREED MUSIC: não foi possível buscar uma capa adicional.', error);
+      }
+    }
   }
 
   function cover(song) {
@@ -1911,27 +1977,13 @@
 
       state.catalog = [...remote, ...localSeed];
 
-      // Associa miniaturas oficiais aos títulos já cadastrados, independente
-      // de qual chamada (catálogo ou perfis) terminou primeiro.
-      for (const artist of state.artistDirectory) {
-        const tracks = Array.isArray(artist.youtubeTracks) ? artist.youtubeTracks : [];
-        for (const track of tracks) {
-          const artwork = safeExternalUrl(track?.thumbnail);
-          const videoTitle = normalize(track?.title).replace(/\s+/g, '');
-          if (!artwork || videoTitle.length < 5) continue;
-
-          for (const song of state.catalog) {
-            if (
-              canonicalArtistName(song.artist) !== canonicalArtistName(artist.name) ||
-              song.thumbnail_url
-            ) continue;
-
-            const songTitle = normalize(song.title).replace(/\s+/g, '');
-            if (songTitle.length >= 5 && videoTitle.includes(songTitle)) {
-              song.thumbnail_url = artwork;
-            }
-          }
-        }
+      // Associa miniaturas oficiais somente com artista compatível e título
+      // correspondente após normalização de caixa, acentos e pontuação.
+      for (const song of state.catalog) {
+        if (song.thumbnail_url) continue;
+        const matched = findMatchingYoutubeTrack(song);
+        const artwork = safeExternalUrl(matched?.thumbnail);
+        if (artwork) song.thumbnail_url = artwork;
       }
 
       // Se o canal não entregar avatar, usa a miniatura de uma faixa publicada
@@ -1974,6 +2026,7 @@
       if (mode) mode.textContent = 'ONLINE';
 
       render();
+      resolveMissingCoverImages(base);
     } catch (error) {
       const connection = $('#connection-label');
       const mode = $('#mode-chip');
@@ -2020,22 +2073,11 @@
 
         const profileTracks = Array.isArray(profile.tracks) ? profile.tracks : [];
         local.youtubeTracks = profileTracks;
-        for (const track of profileTracks) {
-          const artwork = safeExternalUrl(track?.thumbnail);
-          const videoTitle = normalize(track?.title).replace(/\s+/g, '');
-          if (!artwork || videoTitle.length < 5) continue;
-
-          for (const song of state.catalog) {
-            if (
-              canonicalArtistName(song.artist) !== name ||
-              song.thumbnail_url
-            ) continue;
-
-            const songTitle = normalize(song.title).replace(/\s+/g, '');
-            if (songTitle.length >= 5 && videoTitle.includes(songTitle)) {
-              song.thumbnail_url = artwork;
-            }
-          }
+        for (const song of state.catalog) {
+          if (song.thumbnail_url || !coverArtistMatches(local, song.artist)) continue;
+          const matched = findMatchingYoutubeTrack(song);
+          const artwork = safeExternalUrl(matched?.thumbnail);
+          if (artwork) song.thumbnail_url = artwork;
         }
 
         const avatar = safeExternalUrl(profile.avatarUrl || profile.thumbnail);

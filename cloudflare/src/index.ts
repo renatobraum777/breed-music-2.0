@@ -2231,6 +2231,132 @@ async function discoverGeekArtist(
   };
 }
 
+
+async function searchCover(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  const title = String(url.searchParams.get('title') || '').trim().slice(0, 120);
+  const artistName = String(url.searchParams.get('artist') || '').trim().slice(0, 80);
+  const normalizedTitle = normalizeTrackTitle(title);
+
+  if (normalizedTitle.length < 3 || !artistName) {
+    return json({ error: 'Informe o título e o artista.' }, 400);
+  }
+
+  const normalizedArtist = normalizeTrackTitle(artistName).replace(/\s+/g, '');
+  const artist = GEEK_ARTISTS.find(config =>
+    [config.name, config.slug, config.handle, ...config.aliases]
+      .some(alias => normalizeTrackTitle(alias).replace(/\s+/g, '') === normalizedArtist)
+  );
+
+  if (!artist) {
+    return json({ error: 'Artista não reconhecido para busca de capa.' }, 422);
+  }
+
+  const cacheUrl = new URL('/api/cover-search', request.url);
+  cacheUrl.search = '';
+  cacheUrl.searchParams.set('title', normalizedTitle);
+  cacheUrl.searchParams.set('artist', artist.slug);
+  const cacheKey = new Request(cacheUrl.toString(), { method: 'GET' });
+  const cached = await caches.default.match(cacheKey);
+  if (cached) return cached;
+
+  let channel: YTChannel | null = null;
+  if (artist.channelId) {
+    const result = await youtube<{ items?: YTChannel[] }>(
+      env, 'channels',
+      { part: 'snippet,brandingSettings', id: artist.channelId }
+    );
+    channel = result.items?.[0] || null;
+  } else {
+    channel = await getChannelForGeekArtist(env, artist);
+  }
+
+  if (!channel) {
+    const response = json({ thumbnail: null, reason: 'official_channel_not_found' }, 200, {
+      'cache-control': 'public, max-age=86400'
+    });
+    await caches.default.put(cacheKey, response.clone());
+    return response;
+  }
+
+  const queryVariants = [...new Set([
+    `"${title}" ${artist.name}`,
+    `"${normalizedTitle}" ${artist.aliases[0] || artist.name}`
+  ])];
+
+  let match: { videoId: string; title: string; thumbnail: string; score: number } | null = null;
+
+  for (const query of queryVariants) {
+    const search = await youtube<{ items?: YTSearchItem[] }>(
+      env, 'search',
+      {
+        part: 'snippet',
+        channelId: channel.id,
+        type: 'video',
+        q: query,
+        maxResults: '10',
+        videoEmbeddable: 'true',
+        videoSyndicated: 'true'
+      }
+    );
+
+    const candidates = (search.items || [])
+      .map(item => {
+        const videoId = item.id?.videoId || '';
+        const videoTitle = String(item.snippet?.title || '');
+        const normalizedVideoTitle = normalizeTrackTitle(videoTitle);
+        const score = normalizedVideoTitle === normalizedTitle
+          ? 1
+          : normalizedVideoTitle.includes(normalizedTitle)
+            ? 0.96
+            : 0;
+        return { videoId, videoTitle, score };
+      })
+      .filter(item => item.videoId && item.score >= 0.95)
+      .sort((a, b) => b.score - a.score);
+
+    if (!candidates.length) continue;
+    if (candidates.length > 1 && candidates[0].score === candidates[1].score) continue;
+
+    const candidate = candidates[0];
+    const details = await youtube<{
+      items?: Array<{
+        id: string;
+        snippet: { title: string; publishedAt: string; channelId?: string; thumbnails?: Record<string, { url: string }> };
+        contentDetails?: { duration?: string };
+        status?: { embeddable?: boolean; privacyStatus?: string };
+      }>;
+    }>(
+      env, 'videos',
+      { part: 'snippet,contentDetails,status', id: candidate.videoId }
+    );
+
+    const video = details.items?.[0];
+    if (
+      !video ||
+      video.snippet.channelId !== channel.id ||
+      !validGeekVideo(video as YTVideo)
+    ) continue;
+
+    const verifiedTitle = normalizeTrackTitle(video.snippet.title);
+    if (verifiedTitle !== normalizedTitle && !verifiedTitle.includes(normalizedTitle)) continue;
+
+    const thumbnail = youtubeThumb({ snippet: video.snippet });
+    if (!thumbnail) continue;
+
+    match = { videoId: video.id, title: video.snippet.title, thumbnail, score: candidate.score };
+    break;
+  }
+
+  const response = json(
+    match || { thumbnail: null, reason: 'no_confident_match' },
+    200,
+    { 'cache-control': 'public, max-age=86400' }
+  );
+  await caches.default.put(cacheKey, response.clone());
+  return response;
+}
+
 async function getGeekCatalog(
   request: Request,
   env: Env
@@ -2368,6 +2494,13 @@ async function route(
     request.method === 'GET'
   ) {
     return getCatalog(request, env);
+  }
+
+  if (
+    url.pathname === '/api/cover-search' &&
+    request.method === 'GET'
+  ) {
+    return searchCover(request, env);
   }
 
   if (
