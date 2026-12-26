@@ -7,6 +7,11 @@ on:
         description: Maximum published tracks to scan (1-500)
         required: false
         default: "500"
+  push:
+    branches:
+      - feat/automated-letras-batch-collector
+    paths:
+      - ".github/workflows/lyrics-local-network.yml"
 
 permissions:
   contents: read
