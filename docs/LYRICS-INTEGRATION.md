@@ -58,7 +58,7 @@ A autorização de conteúdo já resolvida para Letras.mus.br não se estende au
 
 scripts/lyrics-import.mjs importa JSON normalizado em lotes de até 25 registros, com intervalo de 1,5 s. O modo padrão é dry-run. Só envia dados com --apply.
 
-A área Gestão também tem um formulário para colar LRC ou texto estático. O formulário:
+A área Gestão também tem um formulário para colar LRC ou texto estático. Depois de salvar, os rascunhos ficam numa fila consultada no Worker por rota administrativa autenticada; a prévia continua acessível mesmo após atualizar a página. O formulário:
 
 - associa o texto a uma faixa publicada;
 - aceita um ajuste de sincronização em milissegundos;
