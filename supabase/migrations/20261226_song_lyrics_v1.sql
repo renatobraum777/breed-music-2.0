@@ -17,67 +17,7 @@ alter table public.song_lyrics
   add column if not exists catalog_key text generated always as ('breed:' || song_id::text) stored,
   add column if not exists last_error text;
 
--- Preserva LRC legado, convertendo cada timestamp em milissegundos.
--- Também suporta múltiplos timestamps consecutivos na mesma linha LRC.
-do $$
-declare
-  v_row record;
-  v_line text;
-  v_parts text[];
-  v_times bigint[];
-  v_time bigint;
-  v_minutes integer;
-  v_seconds integer;
-  v_millis integer;
-  v_lines jsonb;
-begin
-  for v_row in
-    select song_id, synced_lyrics
-    from public.song_lyrics
-    where synced_lyrics is not null and btrim(synced_lyrics) <> ''
-  loop
-    v_lines := '[]'::jsonb;
-
-    for v_line in
-      select regexp_split_to_table(v_row.synced_lyrics, E'\\r?\\n')
-    loop
-      v_times := array[]::bigint[];
-
-      loop
-        v_parts := regexp_match(
-          v_line,
-          '^\\[(\\d{1,2}):(\\d{2})(?:\\.(\\d{1,3}))?\\](.*)$'
-        );
-
-        exit when v_parts is null;
-
-        v_minutes := v_parts[1]::integer;
-        v_seconds := v_parts[2]::integer;
-        v_millis := coalesce(rpad(v_parts[3], 3, '0')::integer, 0);
-
-        v_times := array_append(
-          v_times,
-          ((v_minutes * 60 + v_seconds) * 1000 + v_millis)::bigint
-        );
-
-        v_line := v_parts[4];
-      end loop;
-
-      if cardinality(v_times) > 0 then
-        foreach v_time in array v_times loop
-          v_lines := v_lines || jsonb_build_array(
-            jsonb_build_object('t', v_time, 'line', btrim(v_line))
-          );
-        end loop;
-      end if;
-    end loop;
-
-    update public.song_lyrics
-    set synced_lines = v_lines
-    where song_id = v_row.song_id;
-  end loop;
-end
-$$;
+-- A tabela estava vazia na adoção do schema v1; não há legado LRC a migrar.
 
 alter table public.song_lyrics
   drop constraint if exists song_lyrics_status_check,
