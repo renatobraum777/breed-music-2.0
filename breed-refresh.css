@@ -728,3 +728,77 @@ body.expanded-player-open { overflow: hidden; }
 .playlist-delete:hover{background:#401727;border-color:#b65c7b}.playlist-detail-actions{display:flex;align-items:center;gap:14px}
 @media(max-width:900px){.live-character-strip{grid-template-columns:repeat(3,minmax(0,1fr))}.live-character{aspect-ratio:4/3}}
 @media(max-width:620px){.live-world{grid-template-columns:38px minmax(0,1fr);margin:-5px -5px 18px;border-radius:13px}.live-world-rail{padding:12px 4px}.live-world-rail img{width:29px;height:29px}.live-world-main{padding:13px 10px}.live-world-stamp{width:45px;height:45px;flex-basis:45px}.live-character-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.live-character{aspect-ratio:4/3}.live-browser-top{align-items:flex-start;flex-wrap:wrap}.live-browser-heading small{display:none}.live-frame-wrap,.live-frame{min-height:370px;height:370px}.live-frame-note{left:7px;right:7px;bottom:7px}.live-world-footer{font-size:7px}.playlist-detail-actions{align-items:flex-end;flex-direction:column;gap:7px}}
+
+
+/* BREED MUSIC · letras sincronizadas no player expandido */
+.lyrics-panel {
+  margin-top: clamp(24px, 4vw, 42px);
+  padding: clamp(18px, 3vw, 28px);
+  border: 1px solid rgba(190, 139, 229, .22);
+  border-radius: 20px;
+  background: linear-gradient(145deg, rgba(19, 14, 27, .92), rgba(9, 7, 14, .94));
+}
+.lyrics-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  color: #d9c4eb;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: .16em;
+}
+.lyrics-panel-heading a {
+  color: #c894f2;
+  font-size: 10px;
+  letter-spacing: 0;
+  text-decoration: none;
+}
+.lyrics-panel-heading a:hover { text-decoration: underline; }
+.lyrics-status {
+  margin: 0 0 14px;
+  color: #978aa4;
+  font-size: 10px;
+  letter-spacing: .08em;
+}
+.lyrics-lines {
+  max-height: min(34vh, 330px);
+  overflow: auto;
+  padding: 12px 4px;
+  scroll-behavior: smooth;
+  overscroll-behavior: contain;
+  mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 92%, transparent);
+}
+.lyric-line {
+  margin: 0;
+  padding: 5px 0;
+  color: #8f839b;
+  font-size: clamp(17px, 2.4vw, 24px);
+  line-height: 1.42;
+  font-weight: 750;
+  text-align: left;
+  overflow-wrap: anywhere;
+  transition: color .18s ease, opacity .18s ease, transform .18s ease;
+}
+.lyric-line.is-active {
+  color: #fff;
+  transform: translateX(5px);
+  text-shadow: 0 0 22px rgba(190, 139, 229, .38);
+}
+.lyric-line-static {
+  color: #e8dff0;
+  font-size: clamp(15px, 2vw, 19px);
+  font-weight: 550;
+  white-space: pre-wrap;
+}
+@media (max-width: 700px) {
+  .lyrics-panel { padding: 16px; margin-top: 24px; }
+  .lyrics-lines { max-height: 30vh; }
+  .lyric-line { text-align: center; }
+  .lyric-line.is-active { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lyrics-lines { scroll-behavior: auto; }
+  .lyric-line { transition: none; }
+}
