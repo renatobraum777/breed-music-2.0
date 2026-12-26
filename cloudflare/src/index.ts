@@ -14,7 +14,6 @@ interface Env {
   PUBLIC_ORIGIN?: string;
   SUPABASE_AUDIO_BUCKET?: string;
   LETRAS_ATTRIBUTION?: string;
-  LRCLIB_CONTENT_RIGHTS_CONFIRMED?: string;
   CATALOG_START_DATE?: string;
   CATALOG_END_DATE?: string;
   MAX_PAGES_PER_CHANNEL?: string;
@@ -2830,12 +2829,6 @@ async function importLyricsBatch(request: Request, env: Env): Promise<Response> 
       continue;
     }
     const sourceName = String(item.source_name || 'Letras.mus.br').trim().slice(0, 120);
-    const isLrclib = /lrclib/i.test(sourceName) ||
-      Boolean(sourceUrl && new URL(sourceUrl).hostname.toLowerCase().endsWith('lrclib.net'));
-    if (isLrclib && env.LRCLIB_CONTENT_RIGHTS_CONFIRMED !== 'true') {
-      errors.push({ index, error: 'Importação de conteúdo do LRCLIB está desativada até haver autorização específica para essa fonte.' });
-      continue;
-    }
     const offsetMs = item.offset_ms == null ? 0 : Number(item.offset_ms);
     if (!Number.isInteger(offsetMs) || offsetMs < -30000 || offsetMs > 30000) {
       errors.push({ index, error: 'offset_ms deve ser inteiro entre -30000 e 30000.' });
