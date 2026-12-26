@@ -30,19 +30,19 @@ function harness() {
     if (url.origin === SUPABASE_ORIGIN) {
       const path = url.pathname + url.search;
 
-      if (url.pathname === '/rest/v1/songs' && path.includes('artist:artists(name)')) {
-        return jsonResponse([{
-          id: SONG_ID,
-          status: 'published',
-          rights_approved: true,
-          artist: { name: 'M4rkim' }
-        }]);
-      }
       if (url.pathname === '/rest/v1/songs' && path.includes('select=id,title,duration_seconds,artist:artists(name)')) {
         return jsonResponse([{
           id: SONG_ID,
           title: 'New Gen (Blue Lock)',
           duration_seconds: 214,
+          artist: { name: 'M4rkim' }
+        }]);
+      }
+      if (url.pathname === '/rest/v1/songs' && path.includes('artist:artists(name)')) {
+        return jsonResponse([{
+          id: SONG_ID,
+          status: 'published',
+          rights_approved: true,
           artist: { name: 'M4rkim' }
         }]);
       }
