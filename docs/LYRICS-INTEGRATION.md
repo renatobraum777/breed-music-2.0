@@ -93,6 +93,8 @@ A busca é sequencial, identifica o cliente no User-Agent, aplica intervalo conf
 
 A autorização de conteúdo já resolvida para Letras.mus.br não se estende automaticamente ao LRCLIB. Por isso, o Worker rejeita importações identificadas como LRCLIB enquanto LRCLIB_CONTENT_RIGHTS_CONFIRMED não estiver explicitamente configurado como true no ambiente do Worker. Esse controle permanece desligado; a descoberta de metadados continua disponível sem baixar texto de letras.
 
+O endpoint administrativo autenticado `GET /api/admin/lyrics/catalog` fornece ao coletor somente ID interno, título, artista e duração de faixas publicadas com aprovação de direitos. Ele não consulta a tabela de letras nem retorna texto protegido. O workflow `.github/workflows/lyrics-discovery.yml` usa os segredos já empregados pelo pipeline de áudio (`BREED_API_URL` e `BREED_INGEST_TOKEN`) para gerar um relatório de candidatos LRCLIB como artefato do GitHub Actions. A execução é manual ou semanal; o relatório informa disponibilidade de letra simples/sincronizada e exige conferência humana. Não importa nem publica letras.
+
 ### 4. Importação e revisão
 
 scripts/lyrics-import.mjs importa JSON normalizado em lotes de até 25 registros, com intervalo de 1,5 s. O modo padrão é dry-run. Só envia dados com --apply.
