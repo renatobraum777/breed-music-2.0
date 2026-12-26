@@ -27,7 +27,8 @@
   const STORE = {
     favorites: 'breed:favorites:v1',
     playlists: 'breed:playlists:v1',
-    history: 'breed:history:v1'
+    history: 'breed:history:v1',
+    liveSites: 'breed:live-sites:v1'
   };
 
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -125,6 +126,8 @@
 
   const state = {
     page: 'home',
+    liveSites: readArrayStore('breed:live-sites:v1', [{ id: 'youtube', name: 'YouTube', url: 'https://www.youtube.com/' }, { id: 'chatgpt', name: 'ChatGPT', url: 'https://chatgpt.com/' }]),
+    activeLiveSite: 'youtube',
     artist: null,
     playlist: null,
     search: '',
@@ -1059,6 +1062,37 @@
     </section>`;
   }
 
+  function livePage() {
+    const sites = state.liveSites;
+    const active = sites.find(site => site.id === state.activeLiveSite) || sites[0];
+    const tabs = sites.map(site => `
+      <div class="live-tab ${site.id === active?.id ? 'is-active' : ''}">
+        <button class="live-tab-select" data-live-select="${html(site.id)}" title="Abrir ${html(site.name)}"><span class="live-tab-mark">${html(site.name.slice(0,1).toUpperCase())}</span><span>${html(site.name)}</span></button>
+        <button class="live-tab-remove" data-live-remove="${html(site.id)}" aria-label="Remover ${html(site.name)}" title="Remover">×</button>
+      </div>`).join('');
+    return `
+      <section class="live-page">
+        <div class="live-hero"><div class="live-hero-art" aria-hidden="true"><span class="live-art-word">ANIME<br>UNIVERSE</span></div><div class="live-hero-copy">
+          <span class="live-kicker">PERSONAL BROWSER · ANIME MODE</span><h2>Seu mundo. Suas abas.</h2>
+          <p>Reúna seus sites favoritos em um só lugar e continue com a trilha sonora do BREED tocando.</p><span class="live-hero-tag">黒 · PURPLE SIGNAL · LIVE</span>
+        </div></div>
+        <div class="live-browser">
+          <div class="live-browser-top"><div class="live-browser-heading"><span class="live-status-dot"></span><strong>LIVE BROWSER</strong><small>YOUR PERSONAL SPACE</small></div><button class="live-add-button" type="button" data-live-add><span>＋</span> Adicionar site</button></div>
+          <div class="live-tabs" role="tablist" aria-label="Sites salvos">${tabs}<button class="live-new-tab" type="button" data-live-add aria-label="Adicionar nova aba" title="Adicionar site">＋</button></div>
+          ${active ? `<div class="live-address-row"><span class="live-lock">⌑</span><span class="live-address">${html(active.url)}</span><a class="live-open-external" href="${html(active.url)}" target="_blank" rel="noopener noreferrer">Abrir fora ↗</a></div>
+            <div class="live-frame-wrap"><iframe class="live-frame" src="${html(active.url)}" title="${html(active.name)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-forms allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads"></iframe>
+            <div class="live-frame-note"><strong>O site não apareceu?</strong><span>Alguns serviços bloqueiam a abertura dentro de outros sites.</span><a href="${html(active.url)}" target="_blank" rel="noopener noreferrer">Abrir ${html(active.name)} em uma nova aba ↗</a></div></div>`
+            : `<div class="live-empty"><strong>Seu navegador está vazio.</strong><span>Adicione um site para começar sua coleção.</span><button class="live-add-button" data-live-add>＋ Adicionar primeiro site</button></div>`}
+        </div>
+        <div class="live-footnote"><span>✦</span> Suas abas ficam salvas neste navegador. O player do BREED MUSIC continua independente.</div>
+        <dialog class="live-add-dialog" id="live-add-dialog"><form id="live-add-form"><div class="live-dialog-top"><span class="live-kicker">NEW DESTINATION</span><button type="button" data-live-close aria-label="Fechar">×</button></div>
+          <h3>Adicionar um site</h3><p>Crie uma nova aba para seu universo.</p><label for="live-site-name">Nome do site</label><input id="live-site-name" maxlength="28" required placeholder="Ex.: Anime, YouTube, ChatGPT">
+          <label for="live-site-url">Endereço do site</label><input id="live-site-url" type="url" required placeholder="https://exemplo.com">
+          <div class="live-dialog-actions"><button type="button" class="live-cancel" data-live-close>Cancelar</button><button type="submit" class="live-add-button">Salvar aba</button></div></form></dialog>
+      </section>`;
+  }
+  function saveLiveSites() { writeStore(STORE.liveSites, state.liveSites); }
+
   async function adminRequest(path, options = {}) {
     const base = getApiBase();
     if (!base) throw new Error('API_BASE_URL não está configurada.');
@@ -1267,7 +1301,8 @@
       playlists: 'Suas músicas, suas coleções.',
       favorites: 'As faixas que você curte.',
       history: 'Continue de onde parou.',
-      admin: 'Gestão do catálogo e dos áudios.'
+      admin: 'Gestão do catálogo e dos áudios.',
+      live: 'Seu navegador pessoal de anime.'
     };
 
     const heading = $('#page-heading');
@@ -1290,6 +1325,7 @@
     else if (state.page === 'playlists') appView.innerHTML = playlistsPage();
     else if (state.page === 'playlist') appView.innerHTML = playlistPage(state.playlist);
     else if (state.page === 'admin') appView.innerHTML = adminPage();
+    else if (state.page === 'live') appView.innerHTML = livePage();
     else appView.innerHTML = homePage();
 
     renderSidebarPlaylists();
@@ -1628,6 +1664,31 @@
       state.yearFilter = 'all';
       go('catalog');
     }
+  });
+
+  document.addEventListener('click', event => {
+    const select = event.target.closest('[data-live-select]');
+    if (select) { state.activeLiveSite = select.dataset.liveSelect; render(); return; }
+    const remove = event.target.closest('[data-live-remove]');
+    if (remove) {
+      const id = remove.dataset.liveRemove;
+      state.liveSites = state.liveSites.filter(site => site.id !== id);
+      if (state.activeLiveSite === id) state.activeLiveSite = state.liveSites[0]?.id || null;
+      saveLiveSites(); render(); return;
+    }
+    if (event.target.closest('[data-live-add]')) { $('#live-add-dialog')?.showModal(); return; }
+    if (event.target.closest('[data-live-close]')) $('#live-add-dialog')?.close();
+  });
+  appView.addEventListener('submit', event => {
+    if (event.target.id !== 'live-add-form') return;
+    event.preventDefault();
+    const name = $('#live-site-name')?.value.trim(), rawUrl = $('#live-site-url')?.value.trim();
+    let url; try { url = new URL(rawUrl); } catch { toast('Informe um endereço válido.'); return; }
+    if (url.protocol !== 'https:') { toast('Por segurança, use endereços HTTPS.'); return; }
+    if (!name) return;
+    if (state.liveSites.some(site => site.url.replace(/\/$/, '') === url.href.replace(/\/$/, ''))) { toast('Esse site já está nas suas abas.'); return; }
+    const id = `site-${Date.now().toString(36)}`;
+    state.liveSites.push({ id, name, url: url.href }); state.activeLiveSite = id; saveLiveSites(); render();
   });
 
   document.addEventListener('click', event => {
