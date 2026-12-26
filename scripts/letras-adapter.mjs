@@ -178,8 +178,7 @@ const record = {
     source_name: 'Letras.mus.br',
     source_url: parsedUrl.toString(),
     source_record_id: parsedUrl.pathname.replace(/\\/+$/, ''),
-    language: 'pt',
-    match_confidence: 1
+    language: 'pt'
   }],
   adapter: {
     name: 'letras-mus-br-html',
