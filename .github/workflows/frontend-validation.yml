@@ -12,6 +12,7 @@ on:
       - "index.html"
       - "breed-refresh.css"
       - "scripts/lyrics-source-probe.mjs"
+      - "scripts/letras-adapter.mjs"
       - "scripts/lyrics-import.mjs"
       - "scripts/lrclib-discover.mjs"
       - ".github/workflows/frontend-validation.yml"
@@ -47,6 +48,7 @@ jobs:
           node --check catalog.seed.js
           node --check config.js
           node --check scripts/lyrics-source-probe.mjs
+          node --check scripts/letras-adapter.mjs
           node --check scripts/lyrics-import.mjs
           node --check scripts/lrclib-discover.mjs
       - name: Check required interface elements
