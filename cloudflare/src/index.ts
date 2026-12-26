@@ -2638,6 +2638,190 @@ async function readLyricsForTrack(request: Request, env: Env, songId: string): P
   }, 200, headers);
 }
 
+function extractLetrasOriginal(html: string): string | null {
+  const tokenPattern = /<!--[\s\S]*?-->|<\/?([a-z][a-z0-9:-]*)\b[^>]*>/gi;
+  let match: RegExpExecArray | null;
+  let contentStart = -1;
+  let divDepth = 0;
+  let inner = '';
+
+  while ((match = tokenPattern.exec(html))) {
+    const token = match[0];
+    if (token.startsWith('<!--')) continue;
+    const tagName = (match[1] || '').toLowerCase();
+    const isClosing = /^<\//.test(token);
+
+    if (contentStart < 0) {
+      if (tagName !== 'div' || isClosing) continue;
+      const classMatch = token.match(/\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+      const classNames = (classMatch?.[1] || classMatch?.[2] || '').split(/\s+/);
+      if (!classNames.includes('lyric-original')) continue;
+      contentStart = tokenPattern.lastIndex;
+      divDepth = 1;
+      continue;
+    }
+
+    if (tagName !== 'div') continue;
+    if (isClosing) {
+      divDepth--;
+      if (divDepth === 0) {
+        inner = html.slice(contentStart, match.index);
+        break;
+      }
+    } else if (!/\/>$/.test(token)) {
+      divDepth++;
+    }
+  }
+
+  if (!inner) return null;
+
+  const decode = (value: string) => value
+    .replace(/&nbsp;|&#160;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&#(\d+);/g, (_all, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([\da-f]+);/gi, (_all, n) => String.fromCodePoint(parseInt(n, 16)));
+
+  return decode(inner
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<div\b(?=[^>]*\bclass=["'][^"']*\bviewFractions\b[^"']*["'])[^>]*>[\s\S]*?<\/div>/gi, '')
+    .replace(/<(script|style|noscript|svg|iframe)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
+    .replace(/<br\s*\/?\s*>/gi, '\n')
+    .replace(/<\/p\s*>/gi, '\n\n')
+    .replace(/<\/(div|li|h[1-6])\s*>/gi, '\n')
+    .replace(/<[^>]+>/g, ''))
+    .replace(/[\t\u00a0 ]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+async function readLetrasSourceToDraft(request: Request, env: Env): Promise<Response> {
+  if (!isAdmin(request, env)) return json({ error: 'Não autorizado.' }, 401);
+
+  let body: { song_id?: string; source_url?: string };
+  try { body = await request.json() as typeof body; }
+  catch { return json({ error: 'JSON inválido.' }, 400); }
+
+  const songId = String(body.song_id || '');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(songId)) {
+    return json({ error: 'song_id inválido.' }, 400);
+  }
+
+  let sourceUrl: URL;
+  try {
+    sourceUrl = new URL(String(body.source_url || ''));
+    if (sourceUrl.protocol !== 'https:' ||
+        !['letras.mus.br', 'www.letras.mus.br'].includes(sourceUrl.hostname.toLowerCase()) ||
+        sourceUrl.username || sourceUrl.password) {
+      throw new Error('invalid source');
+    }
+  } catch {
+    return json({ error: 'Informe uma URL HTTPS de uma página do Letras.mus.br.' }, 400);
+  }
+
+  const songResponse = await dbRequest(env,
+    'songs?select=id,status,rights_approved&id=eq.' + encodeURIComponent(songId) + '&limit=1'
+  );
+  if (!songResponse.ok) return json({ error: 'Falha ao validar a faixa no catálogo.' }, 502);
+  const songs = await songResponse.json() as Array<{ id: string; status: string; rights_approved: boolean }>;
+  if (!songs[0] || songs[0].status !== 'published' || songs[0].rights_approved !== true) {
+    return json({ error: 'A faixa precisa estar publicada e com direitos aprovados.' }, 409);
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(sourceUrl.toString(), {
+      method: 'GET',
+      redirect: 'manual',
+      headers: {
+        accept: 'text/html,application/xhtml+xml',
+        'user-agent': 'BREED MUSIC/2.0 (+https://github.com/renatobraum777/breed-music-2.0; authorized lyrics integration)'
+      },
+      signal: AbortSignal.timeout(12000)
+    });
+
+    if ([301, 302, 303, 307, 308].includes(response.status)) {
+      const location = response.headers.get('location');
+      if (!location) return json({ error: 'A fonte redirecionou sem informar destino.' }, 502);
+      const redirected = new URL(location, sourceUrl);
+      if (redirected.protocol !== 'https:' ||
+          !['letras.mus.br', 'www.letras.mus.br'].includes(redirected.hostname.toLowerCase())) {
+        return json({ error: 'Redirecionamento para domínio não autorizado foi bloqueado.' }, 502);
+      }
+      response = await fetch(redirected.toString(), {
+        method: 'GET',
+        redirect: 'manual',
+        headers: {
+          accept: 'text/html,application/xhtml+xml',
+          'user-agent': 'BREED MUSIC/2.0 (+https://github.com/renatobraum777/breed-music-2.0; authorized lyrics integration)'
+        },
+        signal: AbortSignal.timeout(12000)
+      });
+    }
+  } catch (error) {
+    console.error('Letras source fetch failed:', error);
+    return json({ error: 'Não foi possível acessar a página do Letras.mus.br.', status: 'source_fetch_failed' }, 502);
+  }
+
+  if (!response.ok) {
+    return json({
+      error: 'Letras.mus.br respondeu com erro HTTP.',
+      source_status: response.status,
+      status: 'source_http_error'
+    }, 502);
+  }
+  const contentType = response.headers.get('content-type') || '';
+  if (!/text\/html|application\/xhtml\+xml/i.test(contentType)) {
+    return json({ error: 'A resposta da fonte não é HTML.', status: 'source_content_type_invalid' }, 502);
+  }
+  const declaredLength = Number(response.headers.get('content-length') || 0);
+  if (declaredLength > 15 * 1024 * 1024) {
+    return json({ error: 'A página excede o limite de 15 MB.', status: 'source_too_large' }, 413);
+  }
+
+  const html = await response.text();
+  if (html.length > 15 * 1024 * 1024) {
+    return json({ error: 'A página excede o limite de 15 MB.', status: 'source_too_large' }, 413);
+  }
+  const lyrics = extractLetrasOriginal(html);
+  if (!lyrics || lyrics.length < 40) {
+    return json({
+      error: 'Não foi possível localizar um bloco .lyric-original na página.',
+      status: 'lyrics_container_not_found'
+    }, 422);
+  }
+
+  const importRequest = new Request(request.url, {
+    method: 'POST',
+    headers: request.headers,
+    body: JSON.stringify({
+      records: [{
+        song_id: songId,
+        lyrics_plain: lyrics,
+        source_name: 'Letras.mus.br',
+        source_url: sourceUrl.toString(),
+        source_record_id: sourceUrl.pathname.replace(/\/+$/, ''),
+        language: 'pt'
+      }]
+    })
+  });
+  const imported = await importLyricsBatch(importRequest, env);
+  const result = await imported.json().catch(() => ({}));
+  return json({
+    ...result as Record<string, unknown>,
+    source_read: {
+      provider: 'Letras.mus.br',
+      selector: '.lyric-original',
+      extracted_characters: lyrics.length,
+      review_status: 'draft'
+    }
+  }, imported.status);
+}
+
 async function listLyricsDrafts(request: Request, env: Env): Promise<Response> {
   if (!isAdmin(request, env)) return json({ error: 'Não autorizado.' }, 401);
   const response = await dbRequest(env,
@@ -2829,6 +3013,10 @@ async function route(
   const lyricsMatch = url.pathname.match(/^\/api\/lyrics\/([0-9a-f-]{36})$/i);
   if (lyricsMatch && request.method === 'GET') {
     return readLyricsForTrack(request, env, lyricsMatch[1]);
+  }
+
+  if (url.pathname === '/api/admin/lyrics/source-read' && request.method === 'POST') {
+    return readLetrasSourceToDraft(request, env);
   }
 
   if (url.pathname === '/api/admin/lyrics/drafts' && request.method === 'GET') {
