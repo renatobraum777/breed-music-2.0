@@ -980,7 +980,7 @@
         (Boolean(draft.lyrics_plain) || synced.length > 0);
       const hasAudio = Boolean(song && hasPlayableAudio(song));
       const timingButton = canSynchronize
-        ? `<button class="secondary-button" type="button" data-admin-action="open-lyrics-timing" data-song-id="${html(draft.song_id)}" ${hasAudio ? '' : 'disabled title="Esta faixa ainda não tem áudio reproduzível."'}${synced.length ? 'Ajustar sincronização' : 'Sincronizar linhas com o áudio'}</button>`
+        ? `<button class="secondary-button" type="button" data-admin-action="open-lyrics-timing" data-song-id="${html(draft.song_id)}" ${hasAudio ? '' : 'disabled title="Esta faixa ainda não tem áudio reproduzível."'}>${synced.length ? 'Ajustar sincronização' : 'Sincronizar linhas com o áudio'}</button>`
         : '';
       return `<article class="admin-lyrics-draft">
         <div class="admin-card-title"><strong>${html(title)}</strong><span class="pill muted">Rascunho</span></div>
