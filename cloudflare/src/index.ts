@@ -2638,6 +2638,19 @@ async function readLyricsForTrack(request: Request, env: Env, songId: string): P
   }, 200, headers);
 }
 
+async function listLyricsDrafts(request: Request, env: Env): Promise<Response> {
+  if (!isAdmin(request, env)) return json({ error: 'Não autorizado.' }, 401);
+  const response = await dbRequest(env,
+    'song_lyrics?select=song_id,fetch_status,lyrics_plain,synced_lines,source_name,source_url,attribution,language,offset_ms,schema_version,version_hash,updated_at&review_status=eq.draft&fetch_status=in.(found,instrumental)&order=updated_at.desc&limit=100'
+  );
+  if (!response.ok) {
+    console.error('Lyrics drafts read failed:', response.status, await response.text());
+    return json({ error: 'Não foi possível carregar os rascunhos de letras.' }, 502);
+  }
+  const rows = await response.json() as LyricsCacheRow[];
+  return json(rows);
+}
+
 async function importLyricsBatch(request: Request, env: Env): Promise<Response> {
   if (!isAdmin(request, env)) return json({ error: 'Não autorizado.' }, 401);
   let body: { records?: unknown };
@@ -2816,6 +2829,10 @@ async function route(
   const lyricsMatch = url.pathname.match(/^\/api\/lyrics\/([0-9a-f-]{36})$/i);
   if (lyricsMatch && request.method === 'GET') {
     return readLyricsForTrack(request, env, lyricsMatch[1]);
+  }
+
+  if (url.pathname === '/api/admin/lyrics/drafts' && request.method === 'GET') {
+    return listLyricsDrafts(request, env);
   }
 
   if (url.pathname === '/api/admin/lyrics/import' && request.method === 'POST') {
