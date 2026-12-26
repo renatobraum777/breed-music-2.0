@@ -1398,6 +1398,7 @@
       lyrics_plain: draft.lyrics_plain || null,
       source_name: draft.source_name || 'Edição manual BREED MUSIC',
       source_url: draft.source_url || null,
+      source_record_id: draft.source_record_id || null,
       attribution: draft.attribution || draft.source_name || 'Edição manual BREED MUSIC',
       language: draft.language || 'pt',
       offset_ms: Number.isInteger(Number(draft.offset_ms)) ? Number(draft.offset_ms) : 0,
@@ -1477,6 +1478,7 @@
             offset_ms: offsetMs,
             source_name: adminLyricsTiming.source_name,
             source_url: adminLyricsTiming.source_url,
+            source_record_id: adminLyricsTiming.source_record_id,
             attribution: adminLyricsTiming.attribution,
             language: adminLyricsTiming.language
           }]
