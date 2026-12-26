@@ -832,18 +832,19 @@
 
   function playlistsPage() {
     const builtIn = state.playlists.map(p =>
-      `<button class="playlist-card" data-action="open-playlist" data-id="${html(p.id)}">
-        <strong>${html(p.name)}</strong>
-        <span>Playlist pessoal</span>
-        <span class="playlist-card-count">${p.trackIds.length} faixa(s)</span>
-      </button>`
+      `<article class="playlist-card playlist-card-manage">
+        <button class="playlist-card-open" data-action="open-playlist" data-id="${html(p.id)}">
+          <span class="playlist-card-art">♫</span>
+          <strong>${html(p.name)}</strong>
+          <span>Playlist pessoal</span>
+          <span class="playlist-card-count">${p.trackIds.length} faixa(s)</span>
+        </button>
+        <button class="playlist-delete" type="button" data-action="delete-playlist" data-id="${html(p.id)}" aria-label="Excluir playlist ${html(p.name)}" title="Excluir playlist">Excluir</button>
+      </article>`
     ).join('');
 
     return `<div class="page-intro">
-      <div>
-        <h2>Playlists</h2>
-        <p>Crie coleções para organizar seu universo musical.</p>
-      </div>
+      <div><h2>Playlists</h2><p>Crie coleções para organizar seu universo musical.</p></div>
       <button class="button-primary" data-action="new-playlist">＋ Criar playlist</button>
     </div>
     <div class="playlist-grid">${builtIn || '<div class="empty-state">Nenhuma playlist criada ainda.</div>'}</div>`;
@@ -863,7 +864,10 @@
         <h2>${html(playlist.name)}</h2>
         <p>${tracks.length} faixa(s)</p>
       </div>
-      <button class="text-link" data-action="navigate" data-page="playlists">← Playlists</button>
+      <div class="playlist-detail-actions">
+        <button class="text-link" data-action="navigate" data-page="playlists">← Playlists</button>
+        <button class="playlist-delete" type="button" data-action="delete-playlist" data-id="${html(playlist.id)}">Excluir playlist</button>
+      </div>
     </div>
 
     ${tracks.length
@@ -1067,28 +1071,50 @@
     const active = sites.find(site => site.id === state.activeLiveSite) || sites[0];
     const tabs = sites.map(site => `
       <div class="live-tab ${site.id === active?.id ? 'is-active' : ''}">
-        <button class="live-tab-select" data-live-select="${html(site.id)}" title="Abrir ${html(site.name)}"><span class="live-tab-mark">${html(site.name.slice(0,1).toUpperCase())}</span><span>${html(site.name)}</span></button>
-        <button class="live-tab-remove" data-live-remove="${html(site.id)}" aria-label="Remover ${html(site.name)}" title="Remover">×</button>
+        <button class="live-tab-select" data-live-select="${html(site.id)}" title="Abrir ${html(site.name)}">
+          <span class="live-tab-mark">${html(site.name.slice(0,1).toUpperCase())}</span><span>${html(site.name)}</span>
+        </button>
+        <button class="live-tab-remove" data-live-remove="${html(site.id)}" aria-label="Remover ${html(site.name)}">×</button>
       </div>`).join('');
+    const art = [
+      ['character-gojo','SATORU GOJO','JUJUTSU KAISEN'],
+      ['character-zoro','RORONOA ZORO','ONE PIECE'],
+      ['character-goku','SON GOKU','DRAGON BALL'],
+      ['character-denji','DENJI','CHAINSAW MAN'],
+      ['character-aizen','SOSUKE AIZEN','BLEACH'],
+      ['character-zaraki','KENPACHI','BLEACH']
+    ].map(([cls,name,series]) => `<div class="live-character ${cls}"><span>${series}</span><strong>${name}</strong></div>`).join('');
     return `
-      <section class="live-page">
-        <div class="live-hero"><div class="live-hero-art" aria-hidden="true"><span class="live-art-word">ANIME<br>UNIVERSE</span></div><div class="live-hero-copy">
-          <span class="live-kicker">PERSONAL BROWSER · ANIME MODE</span><h2>Seu mundo. Suas abas.</h2>
-          <p>Reúna seus sites favoritos em um só lugar e continue com a trilha sonora do BREED tocando.</p><span class="live-hero-tag">黒 · PURPLE SIGNAL · LIVE</span>
-        </div></div>
-        <div class="live-browser">
-          <div class="live-browser-top"><div class="live-browser-heading"><span class="live-status-dot"></span><strong>LIVE BROWSER</strong><small>YOUR PERSONAL SPACE</small></div><button class="live-add-button" type="button" data-live-add><span>＋</span> Adicionar site</button></div>
-          <div class="live-tabs" role="tablist" aria-label="Sites salvos">${tabs}<button class="live-new-tab" type="button" data-live-add aria-label="Adicionar nova aba" title="Adicionar site">＋</button></div>
-          ${active ? `<div class="live-address-row"><span class="live-lock">⌑</span><span class="live-address">${html(active.url)}</span><a class="live-open-external" href="${html(active.url)}" target="_blank" rel="noopener noreferrer">Abrir fora ↗</a></div>
-            <div class="live-frame-wrap"><iframe class="live-frame" src="${html(active.url)}" title="${html(active.name)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-forms allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads"></iframe>
-            <div class="live-frame-note"><strong>O site não apareceu?</strong><span>Alguns serviços bloqueiam a abertura dentro de outros sites.</span><a href="${html(active.url)}" target="_blank" rel="noopener noreferrer">Abrir ${html(active.name)} em uma nova aba ↗</a></div></div>`
-            : `<div class="live-empty"><strong>Seu navegador está vazio.</strong><span>Adicione um site para começar sua coleção.</span><button class="live-add-button" data-live-add>＋ Adicionar primeiro site</button></div>`}
+      <section class="live-world">
+        <div class="live-world-rail"><img src="assets/brand/breed-logo.webp" alt="BREED MUSIC"><span>BREED MUSIC</span><i>LIVE</i></div>
+        <div class="live-world-main">
+          <header class="live-world-header">
+            <div><span class="live-world-kicker">ANIME MULTIVERSE · PERSONAL SPACE</span><h2>LIVE <em>UNIVERSE</em></h2><p>Seu portal para outros mundos.</p></div>
+            <div class="live-world-stamp">黒<br><b>紫</b></div>
+          </header>
+          <div class="live-character-strip">${art}</div>
+          <div class="live-browser">
+            <div class="live-browser-top">
+              <div class="live-browser-heading"><span class="live-status-dot"></span><strong>DIMENSION GATE</strong><small>YOUR DESTINATIONS</small></div>
+              <button class="live-add-button" type="button" data-live-add>＋ ADICIONAR SITE</button>
+            </div>
+            <div class="live-tabs" role="tablist" aria-label="Sites salvos">${tabs}<button class="live-new-tab" type="button" data-live-add aria-label="Adicionar nova aba">＋</button></div>
+            ${active ? `
+              <div class="live-address-row"><span class="live-lock">⌑</span><span class="live-address">${html(active.url)}</span><a class="live-open-external" href="${html(active.url)}" target="_blank" rel="noopener noreferrer">ABRIR FORA ↗</a></div>
+              <div class="live-frame-wrap"><iframe class="live-frame" src="${html(active.url)}" title="${html(active.name)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-forms allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads"></iframe>
+                <div class="live-frame-note"><strong>PORTAL BLOQUEADO?</strong><span>Alguns sites não permitem incorporação.</span><a href="${html(active.url)}" target="_blank" rel="noopener noreferrer">ABRIR EM NOVA ABA ↗</a></div>
+              </div>` : `
+              <div class="live-empty"><span class="live-empty-kanji">＋</span><strong>NENHUM PORTAL ADICIONADO</strong><p>Adicione seu primeiro site para abrir uma nova dimensão.</p><button class="live-add-button" data-live-add>＋ ADICIONAR PRIMEIRO SITE</button></div>`}
+          </div>
+          <footer class="live-world-footer"><span>BREED MUSIC · LIVE</span><span>KEEP YOUR SOUND ALIVE</span></footer>
         </div>
-        <div class="live-footnote"><span>✦</span> Suas abas ficam salvas neste navegador. O player do BREED MUSIC continua independente.</div>
-        <dialog class="live-add-dialog" id="live-add-dialog"><form id="live-add-form"><div class="live-dialog-top"><span class="live-kicker">NEW DESTINATION</span><button type="button" data-live-close aria-label="Fechar">×</button></div>
-          <h3>Adicionar um site</h3><p>Crie uma nova aba para seu universo.</p><label for="live-site-name">Nome do site</label><input id="live-site-name" maxlength="28" required placeholder="Ex.: Anime, YouTube, ChatGPT">
+        <dialog class="live-add-dialog" id="live-add-dialog"><form id="live-add-form">
+          <div class="live-dialog-top"><span class="live-kicker">NEW DIMENSION</span><button type="button" data-live-close aria-label="Fechar">×</button></div>
+          <h3>Adicionar um portal</h3><p>Escolha o nome e o endereço do site.</p>
+          <label for="live-site-name">Nome do site</label><input id="live-site-name" maxlength="28" required placeholder="Ex.: YouTube, ChatGPT, Anime">
           <label for="live-site-url">Endereço do site</label><input id="live-site-url" type="url" required placeholder="https://exemplo.com">
-          <div class="live-dialog-actions"><button type="button" class="live-cancel" data-live-close>Cancelar</button><button type="submit" class="live-add-button">Salvar aba</button></div></form></dialog>
+          <div class="live-dialog-actions"><button type="button" class="live-cancel" data-live-close>Cancelar</button><button type="submit" class="live-add-button">SALVAR PORTAL</button></div>
+        </form></dialog>
       </section>`;
   }
   function saveLiveSites() { writeStore(STORE.liveSites, state.liveSites); }
@@ -1486,6 +1512,11 @@
 
   function savePlaylist(event) {
     event.preventDefault();
+    const dialog = $('#playlist-dialog');
+    if (event.submitter?.value === 'cancel') {
+      dialog?.close();
+      return;
+    }
 
     const name = $('#playlist-name')?.value.trim();
     if (!name) return;
@@ -1503,6 +1534,21 @@
     state.page = 'playlists';
     render();
     toast('Playlist criada.');
+  }
+
+  function deletePlaylist(id) {
+    const playlist = state.playlists.find(item => item.id === String(id));
+    if (!playlist) return;
+    const confirmed = window.confirm(`Excluir a playlist "${playlist.name}"? As músicas não serão apagadas do catálogo.`);
+    if (!confirmed) return;
+    state.playlists = state.playlists.filter(item => item.id !== playlist.id);
+    writeStore(STORE.playlists, state.playlists);
+    if (state.page === 'playlist' && state.playlist === playlist.id) {
+      state.page = 'playlists';
+      state.playlist = null;
+    }
+    render();
+    toast('Playlist excluída.');
   }
 
   function playTrack(id, queue = state.catalog) {
@@ -1806,6 +1852,8 @@
       document.body.classList.remove('expanded-player-open');
     } else if (action === 'new-playlist') {
       openPlaylistDialog();
+    } else if (action === 'delete-playlist') {
+      deletePlaylist(event.target.closest('[data-action="delete-playlist"]')?.dataset.id);
     } else if (action === 'toggle-current-favorite' && state.current) {
       toggleFavorite(state.current.id);
     } else if (action === 'toggle-play') {
