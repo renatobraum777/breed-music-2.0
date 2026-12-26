@@ -3,7 +3,8 @@ import {
   parseLrcToLines,
   validateSyncedLines,
   extractLetrasOriginal,
-  normalizeLetrasArtistSlug
+  normalizeLetrasArtistSlug,
+  resolveLetrasRedirect
 } from './lyrics-core.mjs';
 
 interface Env {
@@ -2652,7 +2653,7 @@ async function readLetrasSourceToDraft(request: Request, env: Env): Promise<Resp
     return json({ error: 'O artista da URL não corresponde ao artista da faixa selecionada.' }, 409);
   }
 
-  let response: Response;
+  let response: Response | undefined;
   let finalSourceUrl = sourceUrl;
   let redirectCount = 0;
   const visitedSourceUrls = new Set<string>([sourceUrl.toString()]);
@@ -2693,29 +2694,25 @@ async function readLetrasSourceToDraft(request: Request, env: Env): Promise<Resp
         }, 502);
       }
 
-      const redirected = new URL(location, finalSourceUrl);
-      if (redirected.protocol !== 'https:' ||
-          !['letras.mus.br', 'www.letras.mus.br'].includes(redirected.hostname.toLowerCase()) ||
-          redirected.username || redirected.password) {
+      const redirect = resolveLetrasRedirect(
+        finalSourceUrl.toString(),
+        location,
+        visitedSourceUrls
+      );
+      if ('error' in redirect) {
+        const loop = redirect.error === 'redirect_loop';
         return json({
-          error: 'Redirecionamento para destino não autorizado foi bloqueado.',
+          error: loop
+            ? 'A fonte entrou em um ciclo de redirecionamentos.'
+            : 'Redirecionamento para destino não autorizado foi bloqueado.',
           source_status: response.status,
           redirect_count: redirectCount,
-          status: 'source_redirect_blocked'
+          status: loop ? 'source_redirect_loop' : 'source_redirect_blocked'
         }, 502);
       }
 
-      const nextUrl = redirected.toString();
-      if (visitedSourceUrls.has(nextUrl)) {
-        return json({
-          error: 'A fonte entrou em um ciclo de redirecionamentos.',
-          source_status: response.status,
-          redirect_count: redirectCount,
-          status: 'source_redirect_loop'
-        }, 502);
-      }
-      visitedSourceUrls.add(nextUrl);
-      finalSourceUrl = redirected;
+      visitedSourceUrls.add(redirect.url);
+      finalSourceUrl = new URL(redirect.url);
       redirectCount++;
     }
   } catch (error) {
@@ -2727,10 +2724,13 @@ async function readLetrasSourceToDraft(request: Request, env: Env): Promise<Resp
     }, 502);
   }
 
-  if (!response!.ok) {
+  if (!response) {
+    return json({ error: 'A fonte não retornou uma resposta HTTP.', status: 'source_no_response' }, 502);
+  }
+  if (!response.ok) {
     return json({
       error: 'Letras.mus.br respondeu com erro HTTP.',
-      source_status: response!.status,
+      source_status: response.status,
       redirect_count: redirectCount,
       final_source_host: finalSourceUrl.hostname,
       status: 'source_http_error'
