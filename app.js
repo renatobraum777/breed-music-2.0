@@ -1705,7 +1705,7 @@
       stopAdminLyricsTimingAudio();
       adminLyricsTiming = null;
     }
-    $('.nav-link').forEach(button => {
+    $$('.nav-link').forEach(button => {
       button.classList.toggle('is-active', button.dataset.page === state.page);
     });
 
