@@ -2742,6 +2742,44 @@ async function readLetrasSourceToDraft(request: Request, env: Env): Promise<Resp
   }, imported.status);
 }
 
+async function lyricsDiscoveryCatalog(request: Request, env: Env): Promise<Response> {
+  if (!isAdmin(request, env)) return json({ error: 'Não autorizado.' }, 401);
+
+  // Exporta somente metadados de faixas já publicadas e aprovadas.
+  // Nenhum texto de letra é consultado, baixado ou gravado nesta rota.
+  const response = await dbRequest(env,
+    'songs?select=id,title,duration_seconds,artist:artists(name)&status=eq.published&rights_approved=eq.true&order=title.asc&limit=1000'
+  );
+  if (!response.ok) {
+    console.error('Lyrics discovery catalog failed:', response.status, await response.text());
+    return json({ error: 'Não foi possível consultar o catálogo para descoberta de letras.' }, 502);
+  }
+
+  const rows = await response.json() as Array<{
+    id: string;
+    title: string;
+    duration_seconds: number | null;
+    artist?: { name: string } | null;
+  }>;
+  const records = rows
+    .filter(row => row && row.id && row.title && row.artist?.name)
+    .map(row => ({
+      song_id: row.id,
+      title: row.title,
+      artist: row.artist!.name,
+      duration_seconds: Number.isFinite(Number(row.duration_seconds)) && Number(row.duration_seconds) > 0
+        ? Number(row.duration_seconds)
+        : null
+    }));
+
+  return json({
+    source: 'BREED MUSIC Supabase catalog',
+    mode: 'metadata_only',
+    records_count: records.length,
+    records
+  }, 200, { 'cache-control': 'no-store' });
+}
+
 async function listLyricsDrafts(request: Request, env: Env): Promise<Response> {
   if (!isAdmin(request, env)) return json({ error: 'Não autorizado.' }, 401);
   const response = await dbRequest(env,
@@ -2937,6 +2975,10 @@ async function route(
 
   if (url.pathname === '/api/admin/lyrics/source-read' && request.method === 'POST') {
     return readLetrasSourceToDraft(request, env);
+  }
+
+  if (url.pathname === '/api/admin/lyrics/catalog' && request.method === 'GET') {
+    return lyricsDiscoveryCatalog(request, env);
   }
 
   if (url.pathname === '/api/admin/lyrics/drafts' && request.method === 'GET') {
