@@ -966,7 +966,7 @@
         return '[' + String(minutes).padStart(2, '0') + ':' +
           String(seconds).padStart(2, '0') + '.' + String(millis).padStart(3, '0') +
           '] ' + String(item.line || '');
-      }).join('\\n');
+      }).join('\n');
       const preview = draft.lyrics_plain || syncedPreview ||
         (draft.fetch_status === 'instrumental' ? 'Faixa marcada como instrumental.' : 'Sem conteúdo de prévia.');
       const offset = Number.isInteger(Number(draft.offset_ms)) ? Number(draft.offset_ms) : 0;
