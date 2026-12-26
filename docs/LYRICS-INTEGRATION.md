@@ -6,6 +6,7 @@
 - Ao iniciar uma faixa publicada, o frontend consulta `GET /api/lyrics/:songId`.
 - O Worker verifica primeiro a tabela `public.song_lyrics`; resultados já armazenados não geram nova consulta ao provedor.
 - Quando não existe cache válido, o Worker consulta o endpoint autorizado configurado em Cloudflare e salva a resposta.
+- Além da busca ao tocar, um cron já existente do Worker verifica a cada 10 minutos as músicas publicadas sem cache e processa até duas por execução, até preencher o catálogo atual.
 - O frontend prioriza LRC, destaca a linha atual e rola automaticamente. Letras sem timestamps aparecem como texto estático.
 - Resultados sem letra são armazenados por 24 horas. Falhas temporárias não são registradas como ausência definitiva.
 - Media Session fornece metadados, play/pause, anterior/próxima e busca de posição em navegadores e dispositivos compatíveis.
@@ -16,7 +17,16 @@ A migração `supabase/migrations/20261226_song_lyrics.sql` cria a tabela com RL
 
 ## Configuração manual do Cloudflare
 
-No Worker `breed-music-api`, configure:
+No Worker `breed-music-api`, configure os secrets pelo painel **Settings → Variables and Secrets** ou pelo terminal na pasta `cloudflare/`:
+
+```bash
+npx wrangler secret put LETRAS_API_URL
+npx wrangler secret put LETRAS_API_TOKEN
+```
+
+`LETRAS_API_TOKEN` só é necessário se o provedor exigir autenticação. `LETRAS_ATTRIBUTION` é opcional e pode ser uma variável comum com o crédito a exibir.
+
+Configure:
 
 - `LETRAS_API_URL`: endpoint HTTPS oficial fornecido/autorizado pela Letras. Não use a página inicial do site; é necessário um endpoint de integração.
 - `LETRAS_API_TOKEN`: token, se exigido pela integração.
