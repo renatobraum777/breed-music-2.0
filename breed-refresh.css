@@ -866,3 +866,25 @@ body.expanded-player-open { overflow: hidden; }
   .lyric-line { text-align: center; }
   .admin-lyrics-review { align-items: stretch; flex-direction: column; }
 }
+
+
+.lyrics-status[data-state="loading"] { color: #bd9cdb; }
+.lyrics-status[data-state="synced"] { color: #c5a0ec; }
+.lyrics-status[data-state="plain"] { color: #b8a7c7; }
+.lyrics-status[data-state="instrumental"] { color: #9e91aa; }
+.lyrics-status[data-state="unavailable"] { color: #aa9aaf; }
+.lyrics-status[data-state="error"] { color: #e6a0ad; }
+.lyrics-status[data-state="stale"] { color: #e4bd83; }
+.admin-lyrics-preview {
+  max-height: 260px;
+  overflow: auto;
+  margin: 2px 0 12px;
+  padding: 14px;
+  border: 1px solid rgba(190, 139, 229, .22);
+  border-radius: 10px;
+  background: rgba(5, 4, 9, .62);
+  color: #e8dff0;
+  font: 12px/1.65 ui-monospace, SFMono-Regular, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
