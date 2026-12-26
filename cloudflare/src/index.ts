@@ -2724,12 +2724,28 @@ async function readLetrasSourceToDraft(request: Request, env: Env): Promise<Resp
   }
 
   const songResponse = await dbRequest(env,
-    'songs?select=id,status,rights_approved&id=eq.' + encodeURIComponent(songId) + '&limit=1'
+    'songs?select=id,status,rights_approved,artist:artists(name)&id=eq.' + encodeURIComponent(songId) + '&limit=1'
   );
   if (!songResponse.ok) return json({ error: 'Falha ao validar a faixa no catálogo.' }, 502);
-  const songs = await songResponse.json() as Array<{ id: string; status: string; rights_approved: boolean }>;
-  if (!songs[0] || songs[0].status !== 'published' || songs[0].rights_approved !== true) {
+  const songs = await songResponse.json() as Array<{
+    id: string;
+    status: string;
+    rights_approved: boolean;
+    artist?: { name: string } | null;
+  }>;
+  const song = songs[0];
+  if (!song || song.status !== 'published' || song.rights_approved !== true) {
     return json({ error: 'A faixa precisa estar publicada e com direitos aprovados.' }, 409);
+  }
+  const normalizeSlug = (value: string) => value
+    .normalize('NFD')
+    .replace(/[\\u0300-\\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  const sourceArtistSlug = decodeURIComponent(sourceUrl.pathname.split('/').filter(Boolean)[0] || '');
+  if (!song.artist?.name || normalizeSlug(sourceArtistSlug) !== normalizeSlug(song.artist.name)) {
+    return json({ error: 'O artista da URL não corresponde ao artista da faixa selecionada.' }, 409);
   }
 
   let response: Response;
