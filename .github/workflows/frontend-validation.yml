@@ -11,6 +11,9 @@ on:
       - "config.js"
       - "index.html"
       - "breed-refresh.css"
+      - "scripts/lyrics-source-probe.mjs"
+      - "scripts/lyrics-import.mjs"
+      - "scripts/lrclib-discover.mjs"
       - ".github/workflows/frontend-validation.yml"
   pull_request:
     branches:
@@ -22,6 +25,9 @@ on:
       - "config.js"
       - "index.html"
       - "breed-refresh.css"
+      - "scripts/lyrics-source-probe.mjs"
+      - "scripts/lyrics-import.mjs"
+      - "scripts/lrclib-discover.mjs"
 
 permissions:
   contents: read
@@ -40,6 +46,9 @@ jobs:
           node --check artists.seed.js
           node --check catalog.seed.js
           node --check config.js
+          node --check scripts/lyrics-source-probe.mjs
+          node --check scripts/lyrics-import.mjs
+          node --check scripts/lrclib-discover.mjs
       - name: Check required interface elements
         run: |
           grep -q 'id="expanded-player"' index.html
