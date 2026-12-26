@@ -1,55 +1,121 @@
-# Integração automática de letras — BREED MUSIC 2.0
+# Letras no BREED MUSIC 2.0 — arquitetura v1
 
-## Implementação incluída nesta branch
+## Princípios
 
-- A tela expandida do player inclui uma área de letras, sem formulário de edição, colagem ou sincronização manual.
-- Ao iniciar uma faixa publicada, o frontend consulta `GET /api/lyrics/:songId`.
-- O Worker verifica primeiro a tabela `public.song_lyrics`; resultados já armazenados não geram nova consulta ao provedor.
-- Quando não existe cache válido, o Worker consulta o endpoint autorizado configurado em Cloudflare e salva a resposta.
-- Além da busca ao tocar, um cron já existente do Worker verifica a cada 10 minutos as músicas publicadas sem cache e processa até duas por execução, até preencher o catálogo atual.
-- O frontend prioriza LRC, destaca a linha atual e rola automaticamente. Letras sem timestamps aparecem como texto estático.
-- Resultados sem letra são armazenados por 24 horas. Falhas temporárias não são registradas como ausência definitiva.
-- Media Session fornece metadados, play/pause, anterior/próxima e busca de posição em navegadores e dispositivos compatíveis.
+1. O player nunca consulta Letras.mus.br.
+2. O Supabase é a fonte única de verdade das letras.
+3. A sincronização é armazenada somente em `synced_lines` (JSONB). LRC é formato de entrada/saída, não uma segunda fonte persistida.
+4. Toda ingestão começa em `review_status = 'draft'`. A entrega pública exige `verified`.
+5. Falhas de rede, rate limit ou indisponibilidade não são interpretadas como ausência de letra nem como rejeição editorial.
+6. O coletor é um processo separado do Worker de entrega e pode ser executado em lotes pequenos.
 
-## Migração Supabase
+## Camadas
 
-A migração `supabase/migrations/20261226_song_lyrics.sql` cria a tabela com RLS. Leitura pública fica restrita a letras encontradas/instrumentais vinculadas a músicas publicadas e aprovadas. Escrita é reservada ao papel `service_role` do Worker.
+### 1. Coleta e importação
 
-## Configuração manual do Cloudflare
+O repositório inclui dois utilitários Node sem dependências externas:
 
-No Worker `breed-music-api`, configure os secrets pelo painel **Settings → Variables and Secrets** ou pelo terminal na pasta `cloudflare/`:
+- `scripts/lyrics-source-probe.mjs`: faz uma única requisição diagnóstica a uma URL HTTPS de `letras.mus.br`, com User-Agent identificado. Informa status HTTP, URL final, tipo de conteúdo, scripts e candidatos de endpoints/estrutura. Não percorre o site, não coleta letras e não grava dados.
+- `scripts/lyrics-import.mjs`: importa um JSON normalizado em lotes de até 25 registros, com intervalo de 1,5 s entre lotes. Por padrão executa dry-run; exige `--apply` para enviar.
 
-```bash
-npx wrangler secret put LETRAS_API_URL
-npx wrangler secret put LETRAS_API_TOKEN
+A existência de API pública/estável ou de HTML estável ainda precisa ser confirmada por uma execução do diagnóstico a partir de uma rede que consiga acessar o domínio. O ambiente de execução desta sessão não conseguiu resolver o domínio externo; portanto, nenhum endpoint foi presumido ou inventado. Até validar o contrato técnico, a ingestão recebe dados normalizados por arquivo, inclusive letras inseridas/revisadas manualmente.
+
+Exemplo de arquivo de importação:
+
+```json
+{
+  "records": [
+    {
+      "song_id": "UUID-DA-FAIXA-NO-SUPABASE",
+      "lyrics_plain": "Texto da letra...",
+      "synced_lines": [
+        { "t": 12500, "line": "Primeira linha" },
+        { "t": 18400, "line": "Segunda linha" }
+      ],
+      "match_confidence": 0.91,
+      "source_name": "Letras.mus.br",
+      "source_url": "https://www.letras.mus.br/artista/nome-da-musica/",
+      "source_record_id": "identificador-da-fonte",
+      "language": "pt"
+    }
+  ]
+}
 ```
 
-`LETRAS_API_TOKEN` só é necessário se o provedor exigir autenticação. `LETRAS_ATTRIBUTION` é opcional e pode ser uma variável comum com o crédito a exibir.
+Também é aceito `lyrics_lrc` no lugar de `synced_lines`; o Worker converte LRC para o formato JSONB canônico. Nunca envie `review_status` para forçar aprovação. O importador cria registros novos como draft e preserva registros já verificados/rejeitados.
 
-Configure:
+### 2. Supabase
 
-- `LETRAS_API_URL`: endpoint HTTPS oficial fornecido/autorizado pela Letras. Não use a página inicial do site; é necessário um endpoint de integração.
-- `LETRAS_API_TOKEN`: token, se exigido pela integração.
-- `LETRAS_ATTRIBUTION`: opcional; padrão `Letras.mus.br`.
+A tabela `public.song_lyrics` tem uma linha por `song_id`. `catalog_key` é gerada de forma determinística a partir do UUID interno da faixa (`breed:<song_id>`), evitando uma segunda chave editável que possa divergir.
 
-O contrato implementado faz GET com `track_name`, `artist_name` e `duration` (quando conhecida). A resposta precisa ser JSON com `plainLyrics` e/ou `syncedLyrics` no formato LRC. Também são aceitos aliases `lyrics`, `text`, `lrc`, `plain_lyrics` e `synced_lyrics`. Campos de identificação opcionais: `trackName`, `artistName`, `url`/`sourceUrl`, `instrumental` e `language`.
+Campos principais:
 
-**O endereço exato do endpoint e o formato oficial da resposta não estão disponíveis no repositório nem no histórico técnico recuperável.** Não foi inventado um endpoint público. Até configurar um endpoint real compatível, a API retorna `provider_not_configured` e o áudio continua tocando normalmente.
+- `lyrics_plain`: texto sem sincronização.
+- `synced_lines`: JSONB com objetos `{ "t": milissegundos, "line": texto }`.
+- `fetch_status`: `pending`, `found`, `not_found`, `instrumental`, `temporary_error` ou `permanent_error`.
+- `review_status`: `draft`, `verified` ou `rejected`.
+- `match_confidence`: estimativa entre 0 e 1, nunca suficiente isoladamente para publicar.
+- `source_name`, `source_url`, `source_record_id`, `attribution`, `language`.
+- `fetched_at`, `retry_after`, `last_error`.
 
-Configure tokens apenas como secrets do Worker. Nunca coloque token no frontend, no GitHub ou em variáveis públicas.
+A política RLS pública permite somente SELECT de registros verificados, encontrados/instrumentais, vinculados a músicas publicadas e com direitos aprovados. Escrita é reservada a `service_role`.
 
-## Limites
+### 3. Entrega no player
 
-- Nenhuma letra é gerada artificialmente.
-- A sincronização depende de a fonte autorizada fornecer timestamps LRC.
-- Sem timestamps, o site mostra texto estático.
-- Sem resultado, informa indisponibilidade e tenta novamente após 24 horas.
-- YouTube não é usado como fonte de letras nem como player.
-- Media Session depende do suporte do navegador/sistema operacional; não garante reprodução em segundo plano em todos os navegadores móveis.
+`GET /api/lyrics/:songId` faz somente leitura no Supabase e retorna apenas registros verificados. Não faz chamada externa, não inicia coleta e não atualiza o cache. Respostas negativas são curtas para evitar cache prolongado de uma faixa que ainda está em revisão.
 
-## Testes pendentes para ativação completa
+O frontend guarda letras verificadas no cache local por 24 horas. Ao receber JSONB, converte milissegundos para segundos para destacar a linha atual. Se não houver `synced_lines`, mostra `lyrics_plain` como texto estático.
 
-1. Confirmar o endpoint e o contrato de resposta com a Letras.
-2. Configurar os secrets acima no Cloudflare.
-3. Publicar o Worker a partir desta branch ou do merge aprovado.
-4. Testar uma faixa com LRC, uma faixa com texto simples, uma faixa sem letra e uma falha de provedor.
+## Comandos
+
+Diagnóstico de uma página (sem crawling):
+
+```bash
+node scripts/lyrics-source-probe.mjs "https://www.letras.mus.br/"
+```
+
+Simular a importação:
+
+```bash
+node scripts/lyrics-import.mjs ./lyrics-pilot.json
+```
+
+Enviar o lote após revisar o dry-run:
+
+```bash
+BREED_API_URL="https://SEU-WORKER" BREED_INGEST_TOKEN="SEU_TOKEN" node scripts/lyrics-import.mjs ./lyrics-pilot.json --apply
+```
+
+O token deve ser fornecido por variável de ambiente local/secret manager, nunca commitado. O Worker usa o secret já existente `INGEST_TOKEN`; não é necessário criar um token novo.
+
+Marcar uma faixa como verificada após checagem do lote-piloto:
+
+```bash
+curl -X POST "$BREED_API_URL/api/admin/lyrics/review" \
+  -H "Authorization: Bearer $BREED_INGEST_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"song_id":"UUID-DA-FAIXA","review_status":"verified"}'
+```
+
+Para rejeitar ou voltar a rascunho, use `rejected` ou `draft`. O endpoint valida se existe conteúdo antes de aceitar `verified`.
+
+## Lote-piloto
+
+Começar com 20–30 faixas variadas, incluindo títulos semelhantes, personagens, versões, remixes e mashups. Conferir manualmente cada correspondência. Usar os resultados para calibrar critérios de confiança; ausência de ISRC ou duração não deve forçar uma aprovação automática. Nenhuma faixa entra em entrega pública antes da revisão.
+
+## Falhas e retentativas
+
+- Erros de rede/timeout/HTTP 429/5xx são falhas operacionais; não devem gerar `not_found`.
+- `not_found` só pode ser gravado após uma resposta válida da fonte que indique ausência.
+- `last_error` descreve a falha sem apagar uma coleta válida anterior.
+- `retry_after` controla a próxima tentativa do coletor.
+- O endpoint público de letras não tem permissão nem código para consultar o provedor.
+
+## O que falta validar antes da coleta automática
+
+1. Executar o probe em uma página de artista e uma página de música representativa.
+2. Confirmar se existe endpoint/feed documentado ou estrutura HTML estável e permitida para o coletor.
+3. Implementar um adaptador específico para a fonte observada, com timeout, backoff, rate limit e correspondência por artista/título/versão.
+4. Rodar o lote-piloto, revisar os resultados e só então automatizar a aprovação dos casos inequívocos.
+
+Nenhum endpoint da Letras foi inventado. A arquitetura já está preparada para receber um adaptador real sem acoplar o player à fonte externa.
