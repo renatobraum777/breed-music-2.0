@@ -10,9 +10,7 @@ import { basename, resolve } from 'node:path';
 const args = process.argv.slice(2);
 const localFlag = args.indexOf('--html');
 const localPath = localFlag >= 0 ? args[localFlag + 1] : null;
-const target = localFlag >= 0
-  ? null
-  : args.find(arg => !arg.startsWith('--'));
+const target = localFlag >= 0 ? null : args.find(arg => !arg.startsWith('--'));
 
 if (localFlag >= 0 && !localPath) {
   console.error('Informe o caminho do HTML depois de --html.');
@@ -47,7 +45,7 @@ if (localPath) {
   let url;
   try {
     url = new URL(target);
-    if (url.protocol !== 'https:' || !/(^|\\.)letras\\.mus\\.br$/i.test(url.hostname)) {
+    if (url.protocol !== 'https:' || !/(^|\.)letras\.mus\.br$/i.test(url.hostname)) {
       throw new Error('Use uma URL HTTPS pertencente a letras.mus.br.');
     }
   } catch (error) {
@@ -74,11 +72,11 @@ if (localPath) {
 const scripts = [...html.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)]
   .map(match => match[1]);
 const endpoints = [...new Set(
-  [...html.matchAll(/(?:https?:\\/\\/[^"'\\s<>]+|["']\\/(?:api|graphql|search|ajax|letra)[^"'\\s<>]*)/gi)]
+  [...html.matchAll(/(?:https?:\/\/[^"'\s<>]+|["']\/(?:api|graphql|search|ajax|letra)[^"'\s<>]*)/gi)]
     .map(match => match[0].replace(/^["']|["']$/g, ''))
 )].slice(0, 80);
 const markers = [...new Set(
-  [...html.matchAll(/(?:__NEXT_DATA__|__NUXT__|application\\/ld\\+json|graphql|api\\/|lyrics|letra)/gi)]
+  [...html.matchAll(/(?:__NEXT_DATA__|__NUXT__|application\/ld\+json|graphql|api\/|lyrics|letra)/gi)]
     .map(match => match[0])
 )];
 console.log(JSON.stringify({
@@ -89,7 +87,7 @@ console.log(JSON.stringify({
   http_status: httpStatus,
   content_type: contentType,
   bytes: Buffer.byteLength(html),
-  title: html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1]?.replace(/\\s+/g, ' ').trim() || null,
+  title: html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.replace(/\s+/g, ' ').trim() || null,
   script_sources: scripts.slice(0, 80),
   endpoint_candidates: endpoints,
   structural_markers: markers,
