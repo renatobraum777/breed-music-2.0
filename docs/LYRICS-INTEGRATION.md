@@ -63,6 +63,8 @@ A rota não é um proxy aberto: exige autenticação administrativa e restringe 
 
 A Gestão usa esta rota automaticamente quando o campo de URL do Letras.mus.br é preenchido. Nesse modo, o campo de texto manual deixa de ser obrigatório. Sem URL, a Gestão mantém a importação manual de LRC ou texto estático. A fila de rascunhos exibe um link para a página de origem, para facilitar a conferência humana antes de liberar a letra.
 
+Como as páginas de letras fornecem texto sem timestamps, a Gestão também oferece um sincronizador manual para rascunhos vinculados a uma faixa com áudio reproduzível: o administrador reproduz o áudio, marca cada linha no instante em que ela começa, corrige marcações individuais quando necessário e salva `synced_lines` como rascunho. A rotina valida que todas as linhas tenham tempos, que sigam a ordem do texto e que não ultrapassem a duração do áudio. O ajuste fino `offset_ms` é mantido. Isso gera timestamps medidos no áudio real, sem inventar tempos ou depender de outro provedor. Faixas sem áudio continuam podendo exibir texto estático, mas não mostram a ferramenta de sincronização.
+
 ### 3. Descoberta de candidatos no LRCLIB
 
 scripts/lrclib-discover.mjs usa exclusivamente GET /api/v2/search do LRCLIB para comparar metadados (título, artista, álbum e duração quando disponível).
@@ -95,7 +97,7 @@ A autorização de conteúdo já resolvida para Letras.mus.br não se estende au
 
 scripts/lyrics-import.mjs importa JSON normalizado em lotes de até 25 registros, com intervalo de 1,5 s. O modo padrão é dry-run. Só envia dados com --apply.
 
-A área Gestão oferece dois caminhos: leitura automática de uma URL autorizada de Letras.mus.br ou importação manual de LRC/texto estático. O formulário manual registra a fonte/crédito informado, usando “Edição manual BREED MUSIC” como padrão, sem atribuir indevidamente texto manual a Letras.mus.br. Depois de salvar, os rascunhos ficam numa fila consultada no Worker por rota administrativa autenticada; a prévia e o link da fonte continuam acessíveis mesmo após atualizar a página. O carregamento das três áreas administrativas é independente: uma falha na fila de letras não impede a exibição dos artistas e das músicas pendentes. O formulário:
+A área Gestão oferece dois caminhos de ingestão: leitura automática de uma URL autorizada de Letras.mus.br ou importação manual de LRC/texto estático. Um terceiro passo opcional sincroniza texto estático usando o áudio da própria faixa e marcações manuais por linha. O formulário manual registra a fonte/crédito informado, usando “Edição manual BREED MUSIC” como padrão, sem atribuir indevidamente texto manual a Letras.mus.br. Depois de salvar, os rascunhos ficam numa fila consultada no Worker por rota administrativa autenticada; a prévia e o link da fonte continuam acessíveis mesmo após atualizar a página. O carregamento das três áreas administrativas é independente: uma falha na fila de letras não impede a exibição dos artistas e das músicas pendentes. O formulário:
 
 - associa o texto a uma faixa publicada;
 - aceita um ajuste de sincronização em milissegundos;
