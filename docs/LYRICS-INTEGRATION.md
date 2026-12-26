@@ -107,7 +107,7 @@ A política RLS permite SELECT público somente para registros verificados, enco
 
 GET /api/lyrics/:songId é somente leitura e confirma novamente que a faixa está publicada e aprovada antes de consultar letras, pois o Worker usa service_role e ignora RLS.
 
-Para letras verificadas, a rota devolve ETag baseado em version_hash e exige revalidação. O navegador envia If-None-Match; conteúdo igual responde 304 e conteúdo alterado retorna nova versão e novo ETag. A chave local passou para v2, o TTL local é de até 24 horas, mas o player revalida ao carregar a faixa, então o TTL não é usado como prova de atualidade. Respostas sem letra não ficam em cache local.
+Para letras verificadas, a rota devolve ETag baseado em version_hash e exige revalidação. O navegador envia If-None-Match; conteúdo igual responde 304 e conteúdo alterado retorna nova versão e novo ETag. A chave local passou para v2, o TTL local é de até uma hora, mas o player revalida ao carregar a faixa, então o TTL não é usado como prova de atualidade. Respostas 403/404/410 apagam imediatamente a cópia local; erros de rede mantêm a última cópia somente até ela expirar. Respostas sem letra não ficam em cache local.
 
 O player exibe estados distintos: carregando, sincronizada, texto estático, instrumental, indisponível, erro e cópia local desatualizada. Estados internos de rascunho/rejeição não são expostos na rota pública.
 
