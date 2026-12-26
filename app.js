@@ -585,28 +585,22 @@
       <section class="section-block anime-gallery-section" aria-label="Galeria de personagens geek">
         ${sectionHeading('Artes do multiverso', 'Uma galeria visual de personagens do universo geek.')}
         <div class="anime-gallery-grid">
-          <article class="anime-gallery-card">
-            <img src="assets/anime/gojo.webp" alt="Gojo Satoru" loading="lazy">
+          <article class="anime-gallery-card character-gojo" aria-label="Gojo Satoru, Jujutsu Kaisen">
             <div class="anime-gallery-caption"><span>JUJUTSU KAISEN</span><strong>Gojo Satoru</strong></div>
           </article>
-          <article class="anime-gallery-card">
-            <img src="assets/anime/zoro.webp" alt="Roronoa Zoro" loading="lazy">
+          <article class="anime-gallery-card character-zoro" aria-label="Roronoa Zoro, One Piece">
             <div class="anime-gallery-caption"><span>ONE PIECE</span><strong>Roronoa Zoro</strong></div>
           </article>
-          <article class="anime-gallery-card">
-            <img src="assets/anime/goku.webp" alt="Son Goku" loading="lazy">
+          <article class="anime-gallery-card character-goku" aria-label="Son Goku, Dragon Ball">
             <div class="anime-gallery-caption"><span>DRAGON BALL</span><strong>Son Goku</strong></div>
           </article>
-          <article class="anime-gallery-card">
-            <img src="assets/anime/denji.webp" alt="Denji" loading="lazy">
+          <article class="anime-gallery-card character-denji" aria-label="Denji, Chainsaw Man">
             <div class="anime-gallery-caption"><span>CHAINSAW MAN</span><strong>Denji</strong></div>
           </article>
-          <article class="anime-gallery-card">
-            <img src="assets/anime/aizen.webp" alt="Sosuke Aizen" loading="lazy">
+          <article class="anime-gallery-card character-aizen" aria-label="Sosuke Aizen, Bleach">
             <div class="anime-gallery-caption"><span>BLEACH</span><strong>Sosuke Aizen</strong></div>
           </article>
-          <article class="anime-gallery-card">
-            <img src="assets/anime/zaraki.webp" alt="Zaraki Kenpachi" loading="lazy">
+          <article class="anime-gallery-card character-zaraki" aria-label="Zaraki Kenpachi, Bleach">
             <div class="anime-gallery-caption"><span>BLEACH</span><strong>Zaraki Kenpachi</strong></div>
           </article>
         </div>
