@@ -2208,6 +2208,10 @@
   }
 
   function go(page) {
+    if (page !== 'admin' && window.location.hash.toLowerCase() === '#gestao') {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+
     state.page = page;
     state.artist = null;
     state.playlist = null;
@@ -2216,6 +2220,12 @@
 
     appView.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function openAdminFromHash() {
+    if (window.location.hash.toLowerCase() === '#gestao' && state.page !== 'admin') {
+      go('admin');
+    }
   }
 
   function toggleFavorite(id) {
@@ -3002,6 +3012,8 @@
   // Render inicial antes da chamada de rede: a interface não fica em branco
   // enquanto o Worker consulta o catálogo no Supabase.
   render();
+  window.addEventListener('hashchange', openAdminFromHash);
+  openAdminFromHash();
   loadRemoteCatalog();
   loadRemoteArtistProfiles();
 })();
