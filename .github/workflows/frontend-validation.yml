@@ -14,6 +14,9 @@ on:
       - "scripts/lyrics-source-probe.mjs"
       - "scripts/letras-adapter.mjs"
       - "scripts/letras-adapter.test.mjs"
+      - "scripts/letras-batch-collector.mjs"
+      - "scripts/letras-batch-collector.test.mjs"
+      - "docs/LETRAS-BATCH-COLLECTOR.md"
       - "cloudflare/src/lyrics-core.mjs"
       - "cloudflare/src/lyrics-core.test.mjs"
       - "cloudflare/src/worker-lyrics.integration.test.mjs"
@@ -33,6 +36,9 @@ on:
       - "scripts/lyrics-source-probe.mjs"
       - "scripts/letras-adapter.mjs"
       - "scripts/letras-adapter.test.mjs"
+      - "scripts/letras-batch-collector.mjs"
+      - "scripts/letras-batch-collector.test.mjs"
+      - "docs/LETRAS-BATCH-COLLECTOR.md"
       - "cloudflare/src/lyrics-core.mjs"
       - "cloudflare/src/lyrics-core.test.mjs"
       - "cloudflare/src/worker-lyrics.integration.test.mjs"
@@ -60,8 +66,11 @@ jobs:
           node --check scripts/lyrics-source-probe.mjs
           node --check scripts/letras-adapter.mjs
           node --check scripts/letras-adapter.test.mjs
-          node --check scripts/lyrics-import.mjs
+          node --check scripts/letras-batch-collector.mjs
+          node --check scripts/letras-batch-collector.test.mjs
           node --test scripts/letras-adapter.test.mjs
+          node --test scripts/letras-batch-collector.test.mjs
+          node --check scripts/lyrics-import.mjs
           node --check scripts/lrclib-discover.mjs
           node --check cloudflare/src/lyrics-core.mjs
           node --test cloudflare/src/lyrics-core.test.mjs
