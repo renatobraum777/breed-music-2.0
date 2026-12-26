@@ -1120,6 +1120,9 @@
           <small class="admin-muted">Aplica-se somente a linhas com timestamps LRC. Texto extraído de uma página é estático até receber timestamps.</small>
           <label class="field-label" for="admin-lyrics-source-url">Página da letra em Letras.mus.br (opcional)</label>
           <input id="admin-lyrics-source-url" class="text-field" type="url" placeholder="https://www.letras.mus.br/...">
+          <small class="admin-muted">Quando a URL estiver preenchida, o Worker fará a leitura automática e ignorará o campo manual abaixo.</small>
+          <label class="field-label" for="admin-lyrics-source-name">Fonte / crédito da importação manual</label>
+          <input id="admin-lyrics-source-name" class="text-field" type="text" maxlength="120" value="Edição manual BREED MUSIC" placeholder="Ex.: Letras.mus.br">
           <label class="field-label" for="admin-lyrics-content">Conteúdo da letra</label>
           <textarea id="admin-lyrics-content" class="text-field admin-lyrics-textarea" rows="10" placeholder="Use este campo somente quando não informar uma URL. Ex.: [00:12.50] Primeira linha"></textarea>
           <button class="button-primary" type="submit" ${lyricTrackOptions ? '' : 'disabled'}>Importar como rascunho</button>
@@ -1226,6 +1229,7 @@
     const format = $('#admin-lyrics-format')?.value || 'lrc';
     const content = $('#admin-lyrics-content')?.value.trim() || '';
     const sourceUrl = $('#admin-lyrics-source-url')?.value.trim() || '';
+    const manualSourceName = $('#admin-lyrics-source-name')?.value.trim() || 'Edição manual BREED MUSIC';
     const offsetMs = Number($('#admin-lyrics-offset')?.value || 0);
     const song = state.catalog.find(item => String(item.id) === songId);
 
@@ -1285,8 +1289,8 @@
         body: JSON.stringify({
           records: [{
             song_id: songId,
-            source_name: 'Letras.mus.br',
-            attribution: 'Letras.mus.br',
+            source_name: manualSourceName,
+            attribution: manualSourceName,
             offset_ms: offsetMs,
             language: 'pt',
             ...(format === 'lrc' ? { lyrics_lrc: content } : { lyrics_plain: content })
