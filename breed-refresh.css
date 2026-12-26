@@ -924,3 +924,106 @@ body.expanded-player-open { overflow: hidden; }
 }
 .admin-source-link:hover { color: #f0d9ff; }
 .admin-source-link:focus-visible { outline: 2px solid #c084fc; outline-offset: 3px; border-radius: 3px; }
+
+
+/* Manual LRC timing editor in catalog management. */
+.admin-lyrics-draft-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.admin-lyrics-timing {
+  margin-top: 18px;
+  padding: 18px;
+  border: 1px solid rgba(168, 85, 247, .32);
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(38, 25, 52, .78), rgba(13, 10, 19, .94));
+}
+.admin-lyrics-timing-audio {
+  display: block;
+  width: 100%;
+  margin: 14px 0;
+}
+.admin-lyrics-timing-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin: 14px 0;
+}
+.admin-lyrics-timing-offset {
+  display: grid;
+  gap: 5px;
+  color: #bcaacb;
+  font-size: 11px;
+}
+.admin-lyrics-timing-offset input {
+  width: 150px;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid rgba(190, 139, 229, .28);
+  border-radius: 9px;
+  background: rgba(5, 4, 9, .72);
+  color: #f4eaff;
+}
+.admin-lyrics-timing-list {
+  display: grid;
+  gap: 6px;
+  max-height: 390px;
+  overflow: auto;
+  margin: 14px 0;
+  padding: 0 5px 0 25px;
+}
+.admin-lyrics-timing-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid rgba(168, 85, 247, .12);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .025);
+}
+.admin-lyrics-timing-row.is-marked {
+  border-color: rgba(74, 222, 128, .22);
+  background: rgba(74, 222, 128, .045);
+}
+.admin-lyrics-timing-text {
+  min-width: 0;
+  color: #f1e9f8;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.admin-lyrics-timing-time {
+  color: #c4a2e6;
+  font: 11px ui-monospace, SFMono-Regular, Consolas, monospace;
+  white-space: nowrap;
+}
+.admin-lyrics-timing-row .secondary-button {
+  min-height: 32px;
+  padding: 6px 9px;
+  font-size: 10px;
+}
+.admin-lyrics-timing-footer {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.admin-lyrics-timing button:disabled {
+  cursor: not-allowed;
+  opacity: .45;
+}
+@media (max-width: 720px) {
+  .admin-lyrics-timing { padding: 12px; }
+  .admin-lyrics-timing-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .admin-lyrics-timing-row .secondary-button {
+    grid-column: 1 / -1;
+    width: fit-content;
+  }
+  .admin-lyrics-timing-offset,
+  .admin-lyrics-timing-offset input { width: 100%; }
+}
