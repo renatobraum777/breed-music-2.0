@@ -53,6 +53,7 @@ function decodeEntities(text) {
 function plainText(fragment) {
   return decodeEntities(fragment
     .replace(/<!--[\\s\\S]*?-->/g, '')
+    .replace(/<div\\b(?=[^>]*\\bclass=["'][^"']*\\bviewFractions\\b[^"']*["'])[^>]*>[\\s\\S]*?<\\/div>/gi, '')
     .replace(/<(script|style|noscript|svg|iframe)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi, '')
     .replace(/<br\\s*\\/?\\s*>/gi, '\\n')
     .replace(/<\\/(p|div|li|h[1-6])\\s*>/gi, '\\n')
@@ -131,6 +132,8 @@ function extractJsonLd(source) {
 
 const candidates = elements(html);
 const selectors = [
+  // Seletor confirmado no HTML real da página piloto enviada pelo usuário.
+  ['.lyric-original', node => (node.attrs.class || '').split(/\\s+/).includes('lyric-original')],
   ['data-lyrics-container', node => node.attrs['data-lyrics-container'] === 'true'],
   ['itemprop=lyrics', node => node.attrs.itemprop?.toLowerCase() === 'lyrics'],
   ['.cnt-letra', node => (node.attrs.class || '').split(/\\s+/).includes('cnt-letra')],
@@ -182,7 +185,7 @@ const record = {
   }],
   adapter: {
     name: 'letras-mus-br-html',
-    version: 1,
+    version: 2,
     selected_by: selectedBy,
     extracted_characters: extracted.length,
     review_status: 'draft',
