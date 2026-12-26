@@ -14,7 +14,7 @@ const inputPath = args.find(arg => !arg.startsWith('--'));
 const outputIndex = args.indexOf('--output');
 const outputPath = outputIndex >= 0 ? args[outputIndex + 1] : null;
 const delayArg = args.find(arg => arg.startsWith('--delay-ms='));
-const delayMs = delayArg ? Number(delayArg.split('=')[1]) : 300;
+const delayMs = delayArg ? Number(delayArg.split('=')[1]) : 750;
 const limitArg = args.find(arg => arg.startsWith('--limit='));
 const limit = limitArg ? Number(limitArg.split('=')[1]) : 100;
 
@@ -22,8 +22,8 @@ if (!inputPath) {
   console.error('Uso: node scripts/lrclib-discover.mjs ./catalog-pilot.json [--output=./candidates.json] [--delay-ms=300] [--limit=100]');
   process.exit(2);
 }
-if (!Number.isInteger(delayMs) || delayMs < 200 || delayMs > 500) {
-  throw new Error('--delay-ms deve ser um inteiro entre 200 e 500.');
+if (!Number.isInteger(delayMs) || delayMs < 700 || delayMs > 1200) {
+  throw new Error('--delay-ms deve ser um inteiro entre 700 e 1200.');
 }
 if (!Number.isInteger(limit) || limit < 1 || limit > 500) {
   throw new Error('--limit deve estar entre 1 e 500.');
