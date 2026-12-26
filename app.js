@@ -558,28 +558,13 @@
       s => s.view_count !== null && s.view_count !== undefined
     );
 
-    const recent = state.catalog
-      .filter(s => hasPlayableAudio(s) && s.is_new_release)
-      .sort((a, b) =>
-        (b.release_date || '').localeCompare(a.release_date || '')
-      )
-      .slice(0, 4);
-
     return `
-      <section class="hero" aria-label="Apresentação BREED MUSIC">
-        <div class="hero-copy">
-          <span class="hero-kicker">♛ ANIMES, GAMES E CULTURA GEEK</span>
-          <h2>SEU UNIVERSO.<br><span>SUA TRILHA SONORA.</span></h2>
-          <p>Rap geek, personagens, batalhas e histórias que atravessam animes e games. Um espaço feito para descobrir artistas e acompanhar cada lançamento.</p>
-          <div class="hero-actions">
-            <button class="button-primary" data-action="navigate" data-page="catalog">▶ Explorar catálogo</button>
-            <button class="button-quiet" data-action="navigate" data-page="artists">♙ Conhecer artistas</button>
-          </div>
-        </div>
-        <div class="mascot-stage">
-          <div class="mascot-glow"></div>
-          <img class="mascot breed-anime-mascot" src="assets/luffy-gear-5.webp" alt="Luffy Gear 5 em arte 3D" fetchpriority="high">
-        </div>
+      <section class="home-banner" aria-label="Banner principal BREED MUSIC">
+        <img
+          class="home-banner-image"
+          src="assets/brand/home-banner.webp"
+          alt="BREED MUSIC, seu universo geek"
+          fetchpriority="high">
       </section>
 
       <div class="home-stats">
@@ -592,29 +577,38 @@
           <div><strong>${artists.length}</strong><span>artistas identificados</span></div>
         </div>
         <div class="stat-card">
-          <span class="stat-icon">✦</span>
-          <div><strong>2020–hoje</strong><span>janela de lançamentos</span></div>
+          <span class="stat-icon">▤</span>
+          <div><strong>${state.playlists.length}</strong><span>playlists criadas</span></div>
         </div>
       </div>
 
-      <section class="section-block">
-        ${sectionHeading('Navegar por universos', 'Escolha um caminho para explorar.')}
-        <div class="category-grid">
-          <button class="category-card" data-action="category" data-query="">
-            <span class="category-glyph">🎤</span><strong>Rap Geek Nerd</strong><span>O catálogo principal</span>
-          </button>
-          <button class="category-card" data-action="category" data-query="one piece">
-            <span class="category-glyph">☠</span><strong>One Piece</strong><span>Piratas e grandes jornadas</span>
-          </button>
-          <button class="category-card" data-action="category" data-query="naruto">
-            <span class="category-glyph">✦</span><strong>Naruto</strong><span>Ninjas e legados</span>
-          </button>
-          <button class="category-card" data-action="category" data-query="dragon ball">
-            <span class="category-glyph">◉</span><strong>Dragon Ball</strong><span>Guerreiros e transformações</span>
-          </button>
-          <button class="category-card" data-action="category" data-query="games">
-            <span class="category-glyph">🎮</span><strong>Games & RPG</strong><span>Universos interativos</span>
-          </button>
+      <section class="section-block anime-gallery-section" aria-label="Galeria de personagens geek">
+        ${sectionHeading('Artes do multiverso', 'Uma galeria visual de personagens do universo geek.')}
+        <div class="anime-gallery-grid">
+          <article class="anime-gallery-card">
+            <img src="assets/anime/gojo.webp" alt="Gojo Satoru" loading="lazy">
+            <div class="anime-gallery-caption"><span>JUJUTSU KAISEN</span><strong>Gojo Satoru</strong></div>
+          </article>
+          <article class="anime-gallery-card">
+            <img src="assets/anime/zoro.webp" alt="Roronoa Zoro" loading="lazy">
+            <div class="anime-gallery-caption"><span>ONE PIECE</span><strong>Roronoa Zoro</strong></div>
+          </article>
+          <article class="anime-gallery-card">
+            <img src="assets/anime/goku.webp" alt="Son Goku" loading="lazy">
+            <div class="anime-gallery-caption"><span>DRAGON BALL</span><strong>Son Goku</strong></div>
+          </article>
+          <article class="anime-gallery-card">
+            <img src="assets/anime/denji.webp" alt="Denji" loading="lazy">
+            <div class="anime-gallery-caption"><span>CHAINSAW MAN</span><strong>Denji</strong></div>
+          </article>
+          <article class="anime-gallery-card">
+            <img src="assets/anime/aizen.webp" alt="Sosuke Aizen" loading="lazy">
+            <div class="anime-gallery-caption"><span>BLEACH</span><strong>Sosuke Aizen</strong></div>
+          </article>
+          <article class="anime-gallery-card">
+            <img src="assets/anime/zaraki.webp" alt="Zaraki Kenpachi" loading="lazy">
+            <div class="anime-gallery-caption"><span>BLEACH</span><strong>Zaraki Kenpachi</strong></div>
+          </article>
         </div>
       </section>
 
@@ -638,16 +632,6 @@
       <section class="section-block">
         ${sectionHeading('Artistas da comunidade', 'Acesse a biblioteca individual de cada artista.', 'Ver todos', 'artists')}
         <div class="artist-grid">${artists.slice(0, 8).map(artistCard).join('')}</div>
-      </section>
-
-      <section class="section-block">
-        ${sectionHeading('Lançamentos recentes', 'Novidades disponíveis para reprodução.', 'Ver todos', 'releases')}
-        ${recent.length
-          ? `<div class="release-list">${recent.map(releaseRow).join('')}</div>`
-          : `<div class="empty-state">
-              <strong>Aguardando os primeiros lançamentos publicados</strong>
-              As novidades aparecerão aqui quando os metadados forem confirmados e os arquivos de áudio autorizados estiverem publicados.
-            </div>`}
       </section>
 
       <div class="notice">
@@ -712,7 +696,6 @@
 
         <select id="year-filter" class="filter-control" aria-label="Filtrar por período">
           <option value="all">Todos os anos</option>
-          <option value="2020-now" ${state.yearFilter === '2020-now' ? 'selected' : ''}>2020–hoje (datas confirmadas)</option>
           <option value="unknown" ${state.yearFilter === 'unknown' ? 'selected' : ''}>Ano a confirmar</option>
         </select>
 
@@ -744,15 +727,6 @@
 
     if (state.artistFilter !== 'all') {
       out = out.filter(s => s.artist === state.artistFilter);
-    }
-
-    if (state.yearFilter === '2020-now') {
-      out = out.filter(s => {
-        const y = s.release_date
-          ? new Date(`${s.release_date}T00:00:00Z`).getUTCFullYear()
-          : 0;
-        return y >= 2020 && y <= CURRENT_YEAR;
-      });
     }
 
     if (state.yearFilter === 'unknown') {
@@ -818,29 +792,6 @@
           Os metadados das faixas serão conferidos antes da publicação. Os arquivos de áudio autorizados serão disponibilizados nesta página.
         </div>`}`;
   }
-
-  function releasesPage() {
-    const tracks = state.catalog
-      .filter(s => hasPlayableAudio(s) && s.is_new_release)
-      .sort((a, b) =>
-        (b.release_date || '').localeCompare(a.release_date || '')
-      );
-
-    return `<div class="page-intro">
-      <div>
-        <h2>Lançamentos recentes</h2>
-        <p>Novas músicas dos artistas cadastrados, sem exigência de visualizações mínimas.</p>
-      </div>
-    </div>
-
-    ${tracks.length
-      ? `<div class="release-list">${tracks.map(releaseRow).join('')}</div>`
-      : `<div class="empty-state">
-          <strong>Nenhum lançamento recente publicado ainda</strong>
-          Os lançamentos novos aparecerão aqui depois da sincronização, revisão e publicação dos arquivos de áudio autorizados.
-        </div>`}`;
-  }
-
   function favoritesPage() {
     const tracks = state.catalog.filter(s => state.favorites.includes(s.id));
 
@@ -1319,7 +1270,6 @@
       home: 'Seu universo. Sua trilha sonora.',
       catalog: 'Encontre sua próxima faixa.',
       artists: 'Conheça quem faz o som.',
-      releases: 'Novidades da comunidade.',
       playlists: 'Suas músicas, suas coleções.',
       favorites: 'As faixas que você curte.',
       history: 'Continue de onde parou.',
@@ -1340,7 +1290,6 @@
     if (state.page === 'home') appView.innerHTML = homePage();
     else if (state.page === 'catalog') appView.innerHTML = catalogPage();
     else if (state.page === 'artists') appView.innerHTML = artistsPage();
-    else if (state.page === 'releases') appView.innerHTML = releasesPage();
     else if (state.page === 'artist') appView.innerHTML = artistPage(state.artist);
     else if (state.page === 'favorites') appView.innerHTML = favoritesPage();
     else if (state.page === 'history') appView.innerHTML = historyPage();
