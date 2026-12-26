@@ -1504,7 +1504,7 @@
     plainLyrics: '', offsetMs: 0, autoScrollPaused: false
   };
   const LYRICS_LOCAL_CACHE_PREFIX = 'breed:lyrics:v2:';
-  const LYRICS_LOCAL_CACHE_TTL = 24 * 60 * 60 * 1000;
+  const LYRICS_LOCAL_CACHE_TTL = 60 * 60 * 1000;
 
   function readLyricsLocalCache(songId) {
     try {
@@ -1695,6 +1695,11 @@
       if (controller.signal.aborted || lyricsState.songId !== song.id) return;
       if (response.status === 304 && cached) {
         renderLyricsPayload(cached.payload, song.id);
+        return;
+      }
+      if ([403, 404, 410].includes(response.status)) {
+        clearLyricsLocalCache(song.id);
+        showLyricsMessage('Esta faixa não está disponível para exibir letras.', 'not_available');
         return;
       }
       const payload = await response.json().catch(() => null);
