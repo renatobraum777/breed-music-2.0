@@ -64,7 +64,7 @@ A política RLS pública permite somente SELECT de registros verificados, encont
 
 `GET /api/lyrics/:songId` faz somente leitura no Supabase e retorna apenas registros verificados. Não faz chamada externa, não inicia coleta e não atualiza o cache. Respostas negativas são curtas para evitar cache prolongado de uma faixa que ainda está em revisão.
 
-O frontend guarda letras verificadas no cache local por 24 horas. Ao receber JSONB, converte milissegundos para segundos para destacar a linha atual. Se não houver `synced_lines`, mostra `lyrics_plain` como texto estático.
+O frontend guarda letras verificadas no cache local por 1 hora, limitando a janela de dados após eventual despublicação/revisão. Ao receber JSONB, converte milissegundos para segundos para destacar a linha atual. Se não houver `synced_lines`, mostra `lyrics_plain` como texto estático.
 
 ## Comandos
 
