@@ -25,7 +25,7 @@
   <div class="app-shell">
     <aside class="sidebar" aria-label="Navegação principal">
       <a class="brand" href="#inicio" data-page="home" aria-label="BREED MUSIC, início">
-        <span class="brand-mark"><svg class="brand-anime-face" viewBox="0 0 64 64" role="img" aria-label="Símbolo BREED MUSIC"><defs><linearGradient id="bm" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f5d0fe"/><stop offset=".48" stop-color="#a855f7"/><stop offset="1" stop-color="#4c1d95"/></linearGradient></defs><path d="M32 3 57 17v30L32 61 7 47V17Z" fill="#130b20" stroke="#d8a7ff" stroke-width="2"/><path d="M17 42V22l9 12 9-12v20M42 22v20" fill="none" stroke="url(#bm)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M47 18v28" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".75"/></svg></span>
+        <span class="brand-mark"><img class="brand-logo-image" src="assets/brand/breed-logo.webp" alt="" fetchpriority="high"></span>
         <span class="brand-copy"><strong>BREED <em>MUSIC</em></strong><small>YOUR SOUND · YOUR WORLD</small></span>
       </a>
       <div class="sidebar-label">Menu principal</div>
@@ -33,7 +33,6 @@
         <button class="nav-link is-active" data-page="home"><span class="nav-icon">⌂</span>Início</button>
         <button class="nav-link" data-page="catalog"><span class="nav-icon">⌕</span>Buscar músicas</button>
         <button class="nav-link" data-page="artists"><span class="nav-icon">♙</span>Artistas</button>
-        <button class="nav-link" data-page="releases"><span class="nav-icon">✦</span>Lançamentos</button>
         <button class="nav-link" data-page="playlists"><span class="nav-icon">▤</span>Playlists</button>
         <button class="nav-link" data-page="favorites"><span class="nav-icon">♡</span>Favoritas</button>
         <button class="nav-link" data-page="history"><span class="nav-icon">◷</span>Histórico</button>
@@ -42,18 +41,20 @@
       <div class="sidebar-label sidebar-label-row"><span>Suas coleções</span><button class="icon-button" data-action="new-playlist" aria-label="Criar playlist">＋</button></div>
       <div id="sidebar-playlists" class="sidebar-playlists"></div>
       <div class="sidebar-bottom">
-        <div class="sidebar-promo">
-          <span class="crown-glyph">♛</span>
+        <div class="sidebar-promo sidebar-art-promo">
+        <div class="sidebar-promo-image character-urahara" role="img" aria-label="Kisuke Urahara"></div>
+        <div class="sidebar-promo-content">
           <strong>BREED MUSIC</strong>
-          <p>O som do nosso universo. Rap Geek em um só lugar.</p>
+          <p>Rap Geek, anime e música em um só lugar.</p>
         </div>
+      </div>
         <div class="sidebar-foot"><span class="status-dot"></span><span id="connection-label">Prévia local</span></div>
       </div>
     </aside>
 
     <main id="main-content" class="main-content">
       <header class="topbar">
-        <div class="mobile-brand"><span class="mobile-anime-mark"><svg class="brand-anime-face" viewBox="0 0 64 64" role="img" aria-label="Símbolo BREED MUSIC"><defs><linearGradient id="bm" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f5d0fe"/><stop offset=".48" stop-color="#a855f7"/><stop offset="1" stop-color="#4c1d95"/></linearGradient></defs><path d="M32 3 57 17v30L32 61 7 47V17Z" fill="#130b20" stroke="#d8a7ff" stroke-width="2"/><path d="M17 42V22l9 12 9-12v20M42 22v20" fill="none" stroke="url(#bm)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M47 18v28" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".75"/></svg></span> BREED <em>MUSIC</em></div>
+        <div class="mobile-brand"><span class="mobile-anime-mark"><img class="brand-logo-image" src="assets/brand/breed-logo.webp" alt=""></span> BREED <em>MUSIC</em></div>
         <div class="topbar-context"><span class="eyebrow">SEU UNIVERSO MUSICAL</span><h1 id="page-heading">Rap Geek em um só lugar.</h1></div>
         <label class="global-search"><span aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="Pesquisar músicas, artistas..." autocomplete="off" aria-label="Pesquisar músicas e artistas"></label>
         <div class="topbar-actions"><span class="mode-chip" id="mode-chip">PREVIEW</span><button class="avatar" title="Biblioteca local" aria-label="Biblioteca local">R</button></div>

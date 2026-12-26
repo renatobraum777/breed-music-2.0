@@ -1,0 +1,14 @@
+/.git/
+/.github/
+/cloudflare/
+/cloudflare - Copia/
+/supabase/
+/automation/
+/node_modules/
+/.wrangler/
+/.gitignore
+/.assetsignore
+/wrangler.toml
+/*.md
+/*.mp4
+/*.zip

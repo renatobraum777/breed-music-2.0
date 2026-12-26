@@ -455,3 +455,187 @@ body.expanded-player-open { overflow: hidden; }
   .expanded-player-actions, .expanded-controls { justify-content: center; }
   .expanded-volume { justify-content: center; }
 }
+
+
+/* BREED MUSIC · homepage visual refresh */
+.brand-mark {
+  width: 50px;
+  height: 50px;
+  flex: 0 0 50px;
+  padding: 2px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.brand-mark .brand-logo-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  filter: none;
+}
+.mobile-anime-mark {
+  display: inline-grid;
+  width: 34px;
+  height: 34px;
+  margin-right: 7px;
+  vertical-align: middle;
+  overflow: hidden;
+  border-radius: 9px;
+  place-items: center;
+}
+.mobile-anime-mark .brand-logo-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.sidebar-art-promo {
+  position: relative;
+  min-height: 142px;
+  overflow: hidden;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  padding: 14px;
+  border-color: rgba(164, 119, 205, .42);
+  background: #120d1b;
+}
+.sidebar-art-promo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(8,6,12,.08), rgba(8,6,12,.92));
+}
+.sidebar-promo-image {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  background-image: url("assets/anime/anime-gallery.webp");
+  background-size: 400% 200%;
+  background-position: 66.6667% 100%;
+  background-repeat: no-repeat;
+  opacity: .72;
+  transition: transform .45s ease;
+}
+.sidebar-art-promo:hover .sidebar-promo-image { transform: scale(1.045); }
+.sidebar-promo-content { position: relative; }
+.sidebar-art-promo strong {
+  display: block;
+  font-size: 12px;
+  letter-spacing: 1px;
+  text-shadow: 0 2px 10px #000;
+}
+.sidebar-art-promo p {
+  max-width: 190px;
+  margin: 5px 0 0;
+  color: #f0e8f5;
+  font-size: 10px;
+  line-height: 1.4;
+  text-shadow: 0 2px 9px #000;
+}
+.home-banner {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1740 / 544;
+  overflow: hidden;
+  isolation: isolate;
+  margin: 0 0 18px;
+  border: 1px solid rgba(190, 145, 220, .3);
+  border-radius: 22px;
+  background: #120c1d;
+  box-shadow: 0 20px 54px rgba(0,0,0,.38);
+}
+.home-banner-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transform-origin: center;
+  animation: breed-banner-drift 22s ease-in-out infinite;
+}
+@keyframes breed-banner-drift {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.022); }
+}
+.anime-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 11px;
+}
+.anime-gallery-card {
+  position: relative;
+  min-width: 0;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid rgba(164, 119, 205, .28);
+  border-radius: 15px;
+  background: #171020;
+  box-shadow: 0 9px 25px rgba(0,0,0,.2);
+}
+.anime-gallery-card::after {
+  content: "";
+  position: absolute;
+  inset: 28% 0 0;
+  z-index: 1;
+  background: linear-gradient(180deg, transparent 0%, rgba(7,5,11,.18) 28%, rgba(7,5,11,.92) 100%);
+  pointer-events: none;
+}
+.anime-gallery-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-image: url("assets/anime/anime-gallery.webp");
+  background-size: 400% 200%;
+  background-repeat: no-repeat;
+  transition: transform .55s ease;
+}
+.anime-gallery-card.character-gojo::before { background-position: 0% 0%; }
+.anime-gallery-card.character-zoro::before { background-position: 33.3333% 0%; }
+.anime-gallery-card.character-goku::before { background-position: 66.6667% 0%; }
+.anime-gallery-card.character-denji::before { background-position: 100% 0%; }
+.anime-gallery-card.character-aizen::before { background-position: 0% 100%; }
+.anime-gallery-card.character-zaraki::before { background-position: 33.3333% 100%; }
+.anime-gallery-card:hover::before { transform: scale(1.055); }
+.anime-gallery-caption {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 2;
+  display: grid;
+  gap: 3px;
+  padding: 12px 11px;
+}
+.anime-gallery-caption span {
+  color: #dfc5f6;
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: 1px;
+}
+.anime-gallery-caption strong {
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.2;
+  text-shadow: 0 2px 10px #000;
+}
+@media (max-width: 1120px) {
+  .anime-gallery-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+  .brand-mark { width: 43px; height: 43px; flex-basis: 43px; }
+  .home-banner { border-radius: 15px; margin-bottom: 14px; }
+  .anime-gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .anime-gallery-caption { padding: 10px; }
+  .anime-gallery-caption strong { font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-banner-image,
+  .anime-gallery-card::before,
+  .sidebar-promo-image { animation: none; transition: none; }
+}

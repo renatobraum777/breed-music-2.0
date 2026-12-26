@@ -1,0 +1,7 @@
+name = "breed-music-2-0"
+compatibility_date = "2026-12-25"
+
+[assets]
+directory = "."
+
+[previews]
