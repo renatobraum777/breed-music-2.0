@@ -26,7 +26,23 @@ Comandos:
 
 A ferramenta lista scripts referenciados, marcadores estruturais e possíveis URLs/endpoints encontrados no HTML. Esses itens são pistas para inspeção, não uma API presumidamente estável. O probe não percorre páginas, não baixa letras e não escreve no banco.
 
-### 2. Descoberta de candidatos no LRCLIB
+### 2. Adaptador HTML do Letras.mus.br
+
+scripts/letras-adapter.mjs transforma um HTML salvo da página autorizada em um lote JSON compatível com scripts/lyrics-import.mjs. Ele é offline: não faz chamadas HTTP, não executa JavaScript da página e não escreve no banco. Procura blocos inequívocos em atributos/estruturas de letra conhecidos (data-lyrics-container, itemprop=lyrics, cnt-letra e classes/IDs de letra) e, como alternativa, JSON-LD com a propriedade lyrics. Se houver ambiguidade ou nenhum bloco compatível, falha sem produzir registro.
+
+Exemplo:
+
+    node scripts/letras-adapter.mjs \\
+      --html ./new-gen-blue-lock.html \\
+      --song-id UUID-DA-FAIXA \\
+      --url "https://www.letras.mus.br/m4rkim/new-gen-blue-lock/" \\
+      --artist "M4RKIM" \\
+      --title "New Gen (Blue Lock)" \\
+      --output ./new-gen-draft.json
+
+O resultado inclui apenas lyrics_plain, source_name, source_url, source_record_id e metadados de diagnóstico. A importação continua separada, em dry-run por padrão; quando aplicada, o Worker cria draft. O adaptador não inventa timestamps nem converte texto estático em letra sincronizada. A lista de seletores ainda precisa ser validada contra o HTML atual da página piloto antes de ser considerada pronta para ingestão em lote.
+
+### 3. Descoberta de candidatos no LRCLIB
 
 scripts/lrclib-discover.mjs usa exclusivamente GET /api/v2/search do LRCLIB para comparar metadados (título, artista, álbum e duração quando disponível).
 
@@ -54,7 +70,7 @@ A busca é sequencial, identifica o cliente no User-Agent, aplica intervalo conf
 
 A autorização de conteúdo já resolvida para Letras.mus.br não se estende automaticamente ao LRCLIB. Por isso, o Worker rejeita importações identificadas como LRCLIB enquanto LRCLIB_CONTENT_RIGHTS_CONFIRMED não estiver explicitamente configurado como true no ambiente do Worker. Esse controle permanece desligado; a descoberta de metadados continua disponível sem baixar texto de letras.
 
-### 3. Importação e revisão
+### 4. Importação e revisão
 
 scripts/lyrics-import.mjs importa JSON normalizado em lotes de até 25 registros, com intervalo de 1,5 s. O modo padrão é dry-run. Só envia dados com --apply.
 
@@ -85,7 +101,7 @@ Exemplo de lote normalizado:
 
 Também são aceitos lyrics_plain ou synced_lines. Nunca envie review_status para forçar aprovação. Registros já verificados ou rejeitados são protegidos contra sobrescrita pelo importador; para substituir conteúdo, retorne explicitamente a revisão para rascunho.
 
-### 4. Modelo Supabase
+### 5. Modelo Supabase
 
 public.song_lyrics mantém uma linha por song_id. catalog_key é gerada a partir do UUID interno da faixa.
 
@@ -103,7 +119,7 @@ Campos relevantes:
 
 A política RLS permite SELECT público somente para registros verificados, encontrados/instrumentais, ligados a uma música publicada com rights_approved = true. Escrita é reservada ao Worker com service_role.
 
-### 5. Player, cache e sincronização
+### 6. Player, cache e sincronização
 
 GET /api/lyrics/:songId é somente leitura e confirma novamente que a faixa está publicada e aprovada antes de consultar letras, pois o Worker usa service_role e ignora RLS.
 
