@@ -245,3 +245,32 @@ test('source-read rejects missing admin authorization and mismatched artist with
   assert.equal(state.sourceReads, 0);
   assert.equal(state.dbWrites, 0);
 });
+
+test('LRCLIB batch import does not require an extra environment flag and saves an authorized catalog track as draft', async t => {
+  const { state, fetchMock } = harness();
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = fetchMock;
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const response = await worker.fetch(
+    adminRequest('/api/admin/lyrics/import', {
+      records: [{
+        song_id: SONG_ID,
+        lyrics_plain: 'Letra fictícia autorizada para teste, sem conteúdo protegido.',
+        source_name: 'LRCLIB',
+        source_url: 'https://lrclib.net/api/get/123',
+        source_record_id: '123',
+        match_confidence: 0.99
+      }]
+    }),
+    env()
+  );
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.imported, 1);
+  assert.equal(payload.errors.length, 0);
+  assert.equal(state.dbWrites, 1);
+  assert.equal(state.lyric.review_status, 'draft');
+  assert.equal(state.lyric.source_name, 'LRCLIB');
+  assert.equal(state.lyric.source_url, 'https://lrclib.net/api/get/123');
+});
