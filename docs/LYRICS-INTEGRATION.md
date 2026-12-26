@@ -48,7 +48,7 @@ Execução:
 
     node scripts/lrclib-discover.mjs ./catalog-pilot.json --output=./lrclib-candidates.json
 
-A busca é sequencial, identifica o cliente no User-Agent, aplica intervalo configurável entre 200 e 500 ms e respeita Retry-After em respostas 429/503, com jitter. A comparação normaliza caixa, acentos e pontuação, mas preserva marcadores de versão relevantes (Live, Remix, Acoustic, Instrumental, Sped Up, Slowed, Reverb, Remaster etc.). Quando as duas durações existem, uma diferença superior a dois segundos elimina o candidato.
+A busca é sequencial, identifica o cliente no User-Agent, aplica intervalo configurável entre 700 e 1200 ms (padrão 750 ms) para permanecer abaixo do limite conservador do cliente identificado e respeita Retry-After em respostas 429/503, com jitter. A comparação normaliza caixa, acentos e pontuação, mas preserva marcadores de versão relevantes (Live, Remix, Acoustic, Instrumental, Sped Up, Slowed, Reverb, Remaster etc.). Quando as duas durações existem, uma diferença superior a dois segundos elimina o candidato.
 
 **Importante:** a API v2 beta retorna somente metadados e indicadores de disponibilidade. O script não chama /api/get/{id}, não baixa letras e não cria registros no Supabase. Toda sugestão é um candidato para conferência humana, nunca uma aprovação automática. A documentação e o contrato do endpoint beta podem mudar: https://lrclib.net/docs
 
