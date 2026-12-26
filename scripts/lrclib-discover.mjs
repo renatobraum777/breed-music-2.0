@@ -11,8 +11,12 @@ import { basename } from 'node:path';
 
 const args = process.argv.slice(2);
 const inputPath = args.find(arg => !arg.startsWith('--'));
-const outputIndex = args.indexOf('--output');
-const outputPath = outputIndex >= 0 ? args[outputIndex + 1] : null;
+const outputArgIndex = args.findIndex(arg => arg === '--output' || arg.startsWith('--output='));
+const outputPath = outputArgIndex < 0
+  ? null
+  : args[outputArgIndex] === '--output'
+    ? args[outputArgIndex + 1] || null
+    : args[outputArgIndex].slice('--output='.length) || null;
 const delayArg = args.find(arg => arg.startsWith('--delay-ms='));
 const delayMs = delayArg ? Number(delayArg.split('=')[1]) : 750;
 const limitArg = args.find(arg => arg.startsWith('--limit='));
