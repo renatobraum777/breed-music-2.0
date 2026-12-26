@@ -23,11 +23,19 @@ if (!Array.isArray(records) || records.length === 0) {
 if (records.length > 500) throw new Error('Limite de segurança: no máximo 500 registros por execução.');
 const batches = [];
 for (let i = 0; i < records.length; i += 25) batches.push(records.slice(i, i + 25));
+const songIds = records
+  .filter(row => row && typeof row === 'object')
+  .map(row => row.song_id)
+  .filter(Boolean);
+const duplicateSongIds = songIds.filter((id, index) => songIds.indexOf(id) !== index);
+if (duplicateSongIds.length) {
+  throw new Error('Há song_id duplicado no arquivo: ' + [...new Set(duplicateSongIds)].join(', '));
+}
 console.log(JSON.stringify({
   mode: apply ? 'APPLY' : 'DRY_RUN',
   records: records.length,
   batches: batches.length,
-  song_ids: records.map(row => row.song_id).filter(Boolean)
+  song_ids: songIds
 }, null, 2));
 if (!apply) {
   console.log('Simulação concluída. Nenhuma requisição foi enviada. Adicione --apply para importar.');
