@@ -38,7 +38,7 @@ jobs:
       - name: Collect Letras pages into drafts
         env:
           BREED_API_URL: https://breed-music-api.renatobraum128.workers.dev
-        shell: pwsh
+        shell: powershell
         run: |
           $limit = "${{ inputs.limit || '500' }}"
           node scripts/letras-batch-collector.mjs --limit $limit --delay-ms 1400 --output lyrics-batch.json
@@ -48,7 +48,7 @@ jobs:
         env:
           BREED_API_URL: https://breed-music-api.renatobraum128.workers.dev
           BREED_INGEST_TOKEN: ${{ secrets.BREED_INGEST_TOKEN }}
-        shell: pwsh
+        shell: powershell
         run: |
           if (-not (Test-Path "lyrics-batch.json")) { throw "Collector did not create lyrics-batch.json" }
           $batch = Get-Content -Raw "lyrics-batch.json" | ConvertFrom-Json
