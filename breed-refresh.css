@@ -639,3 +639,30 @@ body.expanded-player-open { overflow: hidden; }
   .anime-gallery-card::before,
   .sidebar-promo-image { animation: none; transition: none; }
 }
+
+
+/* BREED MUSIC · enquadramento nativo da galeria anime
+   Cada quadro da arte-fonte ocupa 150 × 200 px (proporção 3:4).
+   Mantemos essa proporção e limitamos o tamanho para não ampliar os pixels. */
+.anime-gallery-grid {
+  grid-template-columns: repeat(6, minmax(0, 150px));
+  justify-content: space-between;
+  align-items: start;
+}
+.anime-gallery-card {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  background-size: 100% 100%;
+}
+@media (max-width: 1120px) {
+  .anime-gallery-grid {
+    grid-template-columns: repeat(3, minmax(0, 150px));
+    justify-content: space-between;
+  }
+}
+@media (max-width: 620px) {
+  .anime-gallery-grid {
+    grid-template-columns: repeat(2, minmax(0, 150px));
+    justify-content: space-between;
+  }
+}
