@@ -1415,13 +1415,11 @@
 
     const sourceName = String(payload.source_name || payload.attribution || 'Letras.mus.br');
     const sourceUrl = safeExternalUrl(payload.source_url);
-    if (source && sourceUrl) {
-      source.href = sourceUrl;
+    if (source) {
       source.textContent = 'Fonte: ' + sourceName;
       source.hidden = false;
-    } else if (source) {
-      source.hidden = true;
-      source.removeAttribute('href');
+      if (sourceUrl) source.href = sourceUrl;
+      else source.removeAttribute('href');
     }
 
     linesNode.replaceChildren();
@@ -1581,20 +1579,20 @@
       previoustrack: () => navigateTrack(-1),
       nexttrack: () => navigateTrack(1),
       seekto: details => {
-        if (Number.isFinite(details.seekTime) && Number.isFinite(audio.duration)) {
+        if (Number.isFinite(details?.seekTime) && Number.isFinite(audio.duration)) {
           audio.currentTime = Math.min(audio.duration, Math.max(0, details.seekTime));
           updateActiveLyric(true);
         }
       },
       seekbackward: details => {
         if (Number.isFinite(audio.duration)) {
-          audio.currentTime = Math.max(0, audio.currentTime - (details.seekOffset || 10));
+          audio.currentTime = Math.max(0, audio.currentTime - (details?.seekOffset || 10));
           updateActiveLyric(true);
         }
       },
       seekforward: details => {
         if (Number.isFinite(audio.duration)) {
-          audio.currentTime = Math.min(audio.duration, audio.currentTime + (details.seekOffset || 10));
+          audio.currentTime = Math.min(audio.duration, audio.currentTime + (details?.seekOffset || 10));
           updateActiveLyric(true);
         }
       }
