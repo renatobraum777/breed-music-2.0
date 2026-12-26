@@ -1370,6 +1370,240 @@
     ).join('');
   }
 
+
+  const LYRICS_INITIAL_MESSAGE = 'Toque uma faixa publicada para buscar a letra automaticamente.';
+  let lyricsAbortController = null;
+  let lyricsState = { songId: null, status: 'idle', lines: [], activeIndex: -1, plainLyrics: '' };
+
+  function parseLrc(value) {
+    const output = [];
+    const pattern = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g;
+    String(value || '').split(/\r?\n/).forEach(line => {
+      const matches = [...line.matchAll(pattern)];
+      if (!matches.length) return;
+      const text = line.replace(pattern, '').trim();
+      matches.forEach(match => {
+        const fraction = Number('0.' + String(match[3] || '0').padEnd(3, '0'));
+        output.push({ time: Number(match[1]) * 60 + Number(match[2]) + fraction, text });
+      });
+    });
+    return output.sort((a, b) => a.time - b.time);
+  }
+
+  function showLyricsMessage(message, status) {
+    lyricsState.status = status || 'idle';
+    lyricsState.lines = [];
+    lyricsState.plainLyrics = '';
+    lyricsState.activeIndex = -1;
+    const statusNode = $('#lyrics-status');
+    const linesNode = $('#lyrics-lines');
+    if (statusNode) statusNode.textContent = message;
+    if (linesNode) linesNode.replaceChildren();
+    const source = $('#lyrics-source');
+    if (source) {
+      source.hidden = true;
+      source.removeAttribute('href');
+    }
+  }
+
+  function renderLyricsPayload(payload, songId) {
+    if (lyricsState.songId !== songId) return;
+    const statusNode = $('#lyrics-status');
+    const linesNode = $('#lyrics-lines');
+    const source = $('#lyrics-source');
+    if (!statusNode || !linesNode) return;
+
+    const sourceName = String(payload.source_name || payload.attribution || 'Letras.mus.br');
+    const sourceUrl = safeExternalUrl(payload.source_url);
+    if (source && sourceUrl) {
+      source.href = sourceUrl;
+      source.textContent = 'Fonte: ' + sourceName;
+      source.hidden = false;
+    } else if (source) {
+      source.hidden = true;
+      source.removeAttribute('href');
+    }
+
+    linesNode.replaceChildren();
+    if (payload.status === 'instrumental') {
+      statusNode.textContent = 'Esta faixa foi identificada como instrumental.';
+      lyricsState.status = 'instrumental';
+      return;
+    }
+    if (payload.status === 'not_found') {
+      statusNode.textContent = 'Nenhuma letra disponível nesta fonte. Uma nova busca será tentada mais tarde.';
+      lyricsState.status = 'not_found';
+      return;
+    }
+
+    const synced = parseLrc(payload.synced_lyrics);
+    const plain = String(payload.plain_lyrics || '').trim();
+    if (!synced.length && !plain) {
+      statusNode.textContent = 'A letra ainda não está disponível.';
+      lyricsState.status = 'not_found';
+      return;
+    }
+
+    lyricsState.status = 'found';
+    lyricsState.lines = synced;
+    lyricsState.plainLyrics = plain;
+    lyricsState.activeIndex = -1;
+    statusNode.textContent = synced.length
+      ? 'LETRA SINCRONIZADA · ACOMPANHANDO A MÚSICA'
+      : 'LETRA · SEM SINCRONIZAÇÃO';
+
+    const textLines = synced.length ? synced.map(line => line.text) : plain.split(/\r?\n/);
+    textLines.forEach((text, index) => {
+      const node = document.createElement('p');
+      node.className = synced.length ? 'lyric-line' : 'lyric-line lyric-line-static';
+      node.dataset.lyricIndex = String(index);
+      node.textContent = text || '\u00a0';
+      linesNode.appendChild(node);
+    });
+    if (synced.length) updateActiveLyric(true);
+  }
+
+  async function loadTrackLyrics(song) {
+    if (lyricsAbortController) lyricsAbortController.abort();
+    lyricsAbortController = null;
+    lyricsState = { songId: song ? song.id : null, status: 'loading', lines: [], activeIndex: -1, plainLyrics: '' };
+
+    if (!song) {
+      showLyricsMessage(LYRICS_INITIAL_MESSAGE);
+      return;
+    }
+
+    const statusNode = $('#lyrics-status');
+    const linesNode = $('#lyrics-lines');
+    if (statusNode) statusNode.textContent = 'Procurando letra na fonte autorizada...';
+    if (linesNode) linesNode.replaceChildren();
+
+    const base = getApiBase();
+    if (!base) {
+      showLyricsMessage('A API do BREED MUSIC não está configurada neste ambiente.', 'error');
+      return;
+    }
+
+    const controller = new AbortController();
+    lyricsAbortController = controller;
+    try {
+      const response = await fetch(base + '/api/lyrics/' + encodeURIComponent(song.id), {
+        headers: { accept: 'application/json' },
+        signal: controller.signal
+      });
+      const payload = await response.json().catch(() => null);
+      if (controller.signal.aborted || lyricsState.songId !== song.id) return;
+      if (!response.ok) {
+        const message = payload && payload.error ? payload.error : 'API ' + response.status;
+        const status = payload && payload.status ? payload.status : '';
+        if (status === 'provider_not_configured') {
+          showLyricsMessage('A busca automática precisa da configuração da fonte autorizada no Cloudflare.', status);
+          return;
+        }
+        throw new Error(message);
+      }
+      renderLyricsPayload(payload || {}, song.id);
+    } catch (error) {
+      if (error && error.name === 'AbortError') return;
+      console.warn('Falha ao buscar letras do BREED MUSIC:', error);
+      showLyricsMessage('Não foi possível carregar a letra agora. A reprodução continua normalmente.', 'error');
+    }
+  }
+
+  function updateActiveLyric(forceScroll) {
+    if (lyricsState.status !== 'found' || !lyricsState.lines.length) return;
+    const time = Number(audio.currentTime) || 0;
+    let active = -1;
+    for (let i = 0; i < lyricsState.lines.length; i++) {
+      if (lyricsState.lines[i].time <= time + 0.04) active = i;
+      else break;
+    }
+    if (active === lyricsState.activeIndex && !forceScroll) return;
+    lyricsState.activeIndex = active;
+    const box = $('#lyrics-lines');
+    if (!box) return;
+    box.querySelectorAll('.lyric-line').forEach((node, index) => {
+      const current = index === active;
+      node.classList.toggle('is-active', current);
+      if (current) node.setAttribute('aria-current', 'true');
+      else node.removeAttribute('aria-current');
+    });
+    if (active >= 0) {
+      const currentLine = box.querySelector('[data-lyric-index="' + active + '"]');
+      if (currentLine && !$('#expanded-player')?.hidden) {
+        const top = currentLine.offsetTop - box.offsetTop - box.clientHeight * 0.38;
+        box.scrollTo({ top: Math.max(0, top), behavior: forceScroll ? 'auto' : 'smooth' });
+      }
+    }
+  }
+
+  function updateMediaSessionMetadata() {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    try {
+      const current = state.current;
+      if (!current || typeof MediaMetadata === 'undefined') {
+        navigator.mediaSession.metadata = null;
+        return;
+      }
+      const coverUrl = safeExternalUrl(getCoverImage(current));
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: current.title,
+        artist: current.artist,
+        album: 'BREED MUSIC',
+        artwork: coverUrl ? [{ src: coverUrl, sizes: '512x512' }] : []
+      });
+      navigator.mediaSession.playbackState = audio.paused ? 'paused' : 'playing';
+    } catch (error) {
+      console.warn('Media Session metadata indisponível:', error);
+    }
+  }
+
+  function updateMediaSessionPosition() {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    if (typeof navigator.mediaSession.setPositionState !== 'function') return;
+    if (!Number.isFinite(audio.duration) || audio.duration <= 0 || !Number.isFinite(audio.currentTime)) return;
+    try {
+      navigator.mediaSession.setPositionState({
+        duration: audio.duration,
+        playbackRate: audio.playbackRate || 1,
+        position: Math.min(audio.duration, Math.max(0, audio.currentTime))
+      });
+      navigator.mediaSession.playbackState = audio.paused ? 'paused' : 'playing';
+    } catch (_) {}
+  }
+
+  function setupMediaSession() {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    if (typeof navigator.mediaSession.setActionHandler !== 'function') return;
+    const handlers = {
+      play: () => audio.play().catch(() => toast('Não foi possível retomar a reprodução.')),
+      pause: () => audio.pause(),
+      previoustrack: () => navigateTrack(-1),
+      nexttrack: () => navigateTrack(1),
+      seekto: details => {
+        if (Number.isFinite(details.seekTime) && Number.isFinite(audio.duration)) {
+          audio.currentTime = Math.min(audio.duration, Math.max(0, details.seekTime));
+          updateActiveLyric(true);
+        }
+      },
+      seekbackward: details => {
+        if (Number.isFinite(audio.duration)) {
+          audio.currentTime = Math.max(0, audio.currentTime - (details.seekOffset || 10));
+          updateActiveLyric(true);
+        }
+      },
+      seekforward: details => {
+        if (Number.isFinite(audio.duration)) {
+          audio.currentTime = Math.min(audio.duration, audio.currentTime + (details.seekOffset || 10));
+          updateActiveLyric(true);
+        }
+      }
+    };
+    Object.entries(handlers).forEach(([action, handler]) => {
+      try { navigator.mediaSession.setActionHandler(action, handler); } catch (_) {}
+    });
+  }
+
   function updatePlayer() {
     const current = state.current;
 
@@ -1443,6 +1677,7 @@
 
     const expandedVolume = $('#expanded-volume');
     if (expandedVolume) expandedVolume.value = String(audio.volume);
+    updateMediaSessionMetadata();
   }
 
   function go(page) {
@@ -1568,6 +1803,7 @@
       .map(item => item.id);
 
     state.current = song;
+    loadTrackLyrics(song);
     state.queue = validQueue.includes(song.id)
       ? [...new Set(validQueue)]
       : [song.id];
@@ -1941,6 +2177,8 @@
     if (duration) duration.textContent = formatTime(audio.duration);
     if (expandedCurrentTime) expandedCurrentTime.textContent = formatTime(audio.currentTime);
     if (expandedDuration) expandedDuration.textContent = formatTime(audio.duration);
+    updateActiveLyric(false);
+    updateMediaSessionPosition();
   });
 
   audio.addEventListener('loadedmetadata', () => {
@@ -1948,10 +2186,11 @@
     const expandedDuration = $('#expanded-duration');
     if (duration) duration.textContent = formatTime(audio.duration);
     if (expandedDuration) expandedDuration.textContent = formatTime(audio.duration);
+    updateMediaSessionPosition();
   });
 
-  audio.addEventListener('play', updatePlayer);
-  audio.addEventListener('pause', updatePlayer);
+  audio.addEventListener('play', () => { updatePlayer(); updateMediaSessionPosition(); });
+  audio.addEventListener('pause', () => { updatePlayer(); updateMediaSessionPosition(); });
 
   audio.addEventListener('error', () => {
     updatePlayer();
@@ -1971,6 +2210,8 @@
       updatePlayer();
     }
   });
+
+  setupMediaSession();
 
   function formatTime(value) {
     if (!Number.isFinite(value)) return '0:00';
