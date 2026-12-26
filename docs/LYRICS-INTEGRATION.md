@@ -95,7 +95,7 @@ A autorização de conteúdo já resolvida para Letras.mus.br não se estende au
 
 scripts/lyrics-import.mjs importa JSON normalizado em lotes de até 25 registros, com intervalo de 1,5 s. O modo padrão é dry-run. Só envia dados com --apply.
 
-A área Gestão oferece dois caminhos: leitura automática de uma URL autorizada de Letras.mus.br ou importação manual de LRC/texto estático. Depois de salvar, os rascunhos ficam numa fila consultada no Worker por rota administrativa autenticada; a prévia e o link da fonte continuam acessíveis mesmo após atualizar a página. O carregamento das três áreas administrativas é independente: uma falha na fila de letras não impede a exibição dos artistas e das músicas pendentes. O formulário:
+A área Gestão oferece dois caminhos: leitura automática de uma URL autorizada de Letras.mus.br ou importação manual de LRC/texto estático. O formulário manual registra a fonte/crédito informado, usando “Edição manual BREED MUSIC” como padrão, sem atribuir indevidamente texto manual a Letras.mus.br. Depois de salvar, os rascunhos ficam numa fila consultada no Worker por rota administrativa autenticada; a prévia e o link da fonte continuam acessíveis mesmo após atualizar a página. O carregamento das três áreas administrativas é independente: uma falha na fila de letras não impede a exibição dos artistas e das músicas pendentes. O formulário:
 
 - associa o texto a uma faixa publicada;
 - aceita um ajuste de sincronização em milissegundos;
@@ -121,6 +121,17 @@ Exemplo de lote normalizado:
     }
 
 Também são aceitos lyrics_plain ou synced_lines. Nunca envie review_status para forçar aprovação. Registros já verificados ou rejeitados são protegidos contra sobrescrita pelo importador; para substituir conteúdo, retorne explicitamente a revisão para rascunho.
+
+### Arquivos de migração e histórico Supabase
+
+Os nomes dos arquivos de migração usam os mesmos identificadores de versão já registrados no projeto:
+
+- `20261226151721_create_song_lyrics_cache.sql`
+- `20261226155805_song_lyrics_v1_normalized_schema.sql`
+- `20261226160056_song_lyrics_v1_index_cleanup.sql`
+- `20261226161408_song_lyrics_v2_versioning.sql`
+
+Essas versões já foram aplicadas no projeto Supabase principal e confirmadas no histórico `supabase_migrations.schema_migrations`. Os arquivos ficam no repositório para reproduzir a evolução do schema em ambientes novos; não devem ser reaplicados manualmente no projeto já provisionado.
 
 ### 5. Modelo Supabase
 
