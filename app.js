@@ -161,6 +161,8 @@
     adminLyricsDrafts: []
   };
 
+  let adminLyricsTiming = null;
+
   const audio = new Audio();
   audio.preload = 'metadata';
   audio.volume = 0.8;
@@ -974,14 +976,74 @@
       const sourceLink = sourceUrl
         ? `<a class="admin-source-link" href="${html(sourceUrl)}" target="_blank" rel="noopener noreferrer">Abrir página de origem</a>`
         : '';
+      const canSynchronize = draft.fetch_status === 'found' &&
+        (Boolean(draft.lyrics_plain) || synced.length > 0);
+      const hasAudio = Boolean(song && hasPlayableAudio(song));
+      const timingButton = canSynchronize
+        ? `<button class="secondary-button" type="button" data-admin-action="open-lyrics-timing" data-song-id="${html(draft.song_id)}" ${hasAudio ? '' : 'disabled title="Esta faixa ainda não tem áudio reproduzível."'}>Sincronizar linhas com o áudio</button>`
+        : '';
       return `<article class="admin-lyrics-draft">
         <div class="admin-card-title"><strong>${html(title)}</strong><span class="pill muted">Rascunho</span></div>
         <p class="admin-muted">Fonte: ${html(draft.source_name || 'não informada')} · Ajuste: ${offset > 0 ? '+' : ''}${offset} ms · ${html(draft.updated_at || '')}</p>
         ${sourceLink}
         <pre class="admin-lyrics-preview">${html(preview)}</pre>
-        <button class="secondary-button" type="button" data-admin-action="verify-lyrics" data-song-id="${html(draft.song_id)}">Confirmar revisão e liberar letra</button>
+        <div class="admin-lyrics-draft-actions">
+          ${timingButton}
+          <button class="secondary-button" type="button" data-admin-action="verify-lyrics" data-song-id="${html(draft.song_id)}">Confirmar revisão e liberar letra</button>
+        </div>
       </article>`;
     }).join('');
+
+    const timingSong = adminLyricsTiming
+      ? state.catalog.find(item => String(item.id) === String(adminLyricsTiming.song_id))
+      : null;
+    const timingAudioUrl = safeExternalUrl(timingSong?.audio_url);
+    const formatLyricTimestamp = value => {
+      const time = Math.max(0, Math.round(Number(value) || 0));
+      const minutes = Math.floor(time / 60000);
+      const seconds = Math.floor((time % 60000) / 1000);
+      const millis = time % 1000;
+      return String(minutes).padStart(2, '0') + ':' +
+        String(seconds).padStart(2, '0') + '.' +
+        String(millis).padStart(3, '0');
+    };
+    const timingLinesHtml = adminLyricsTiming
+      ? adminLyricsTiming.lines.map((line, index) => `
+        <li class="admin-lyrics-timing-row ${line.t == null ? '' : 'is-marked'}" data-admin-lyric-row="${index}">
+          <span class="admin-lyrics-timing-text">${html(line.line)}</span>
+          <span class="admin-lyrics-timing-time" data-admin-time-label="${index}">${line.t == null ? 'Pendente' : formatLyricTimestamp(line.t)}</span>
+          <button class="secondary-button" type="button" data-admin-action="mark-lyrics-line" data-line-index="${index}">${line.t == null ? 'Marcar neste ponto' : 'Marcar novamente'}</button>
+        </li>`).join('')
+      : '';
+    const nextTimingIndex = adminLyricsTiming
+      ? adminLyricsTiming.lines.findIndex(line => line.t == null)
+      : -1;
+    const timingPanel = adminLyricsTiming
+      ? `<section class="admin-lyrics-timing">
+          <div class="admin-card-title">
+            <strong>Sincronizar: ${html(timingSong ? timingSong.title + ' · ' + timingSong.artist : 'Faixa')}</strong>
+            <span class="pill muted">${adminLyricsTiming.lines.filter(line => line.t != null).length}/${adminLyricsTiming.lines.length} linhas marcadas</span>
+          </div>
+          <p class="admin-muted">Reproduza o áudio e marque cada linha no instante em que ela começa. Use “Marcar próxima linha” para seguir a letra em ordem; também é possível corrigir uma linha individual.</p>
+          ${timingAudioUrl
+            ? `<audio id="admin-lyrics-timing-audio" class="admin-lyrics-timing-audio" controls preload="metadata" src="${html(timingAudioUrl)}"></audio>`
+            : '<p class="admin-muted">Esta faixa não possui um áudio reproduzível.</p>'}
+          <div class="admin-lyrics-timing-controls">
+            <button class="button-primary" type="button" data-admin-action="mark-next-lyrics-line" id="admin-lyrics-mark-next" ${nextTimingIndex < 0 || !timingAudioUrl ? 'disabled' : ''}>
+              ${nextTimingIndex < 0 ? 'Todas as linhas marcadas' : 'Marcar próxima linha (' + (nextTimingIndex + 1) + '/' + adminLyricsTiming.lines.length + ')'}
+            </button>
+            <label class="admin-lyrics-timing-offset">
+              <span>Ajuste fino (ms)</span>
+              <input id="admin-lyrics-timing-offset" type="number" min="-30000" max="30000" step="1" value="${Number(adminLyricsTiming.offset_ms) || 0}">
+            </label>
+          </div>
+          <ol class="admin-lyrics-timing-list">${timingLinesHtml}</ol>
+          <div class="admin-lyrics-timing-footer">
+            <button class="secondary-button" type="button" data-admin-action="cancel-lyrics-timing">Cancelar</button>
+            <button class="button-primary" type="button" data-admin-action="save-lyrics-timing" ${nextTimingIndex >= 0 ? 'disabled' : ''}>Salvar sincronização como rascunho</button>
+          </div>
+        </section>`
+      : '';
 
     const candidateCards = state.adminCandidates.map(song => {
       const artist = song.artist?.name || 'Artista';
@@ -1131,6 +1193,7 @@
           <h4>Rascunhos aguardando revisão (${state.adminLyricsDrafts.length})</h4>
           ${lyricsDraftCards || '<p class="admin-muted">Nenhum rascunho aguardando revisão.</p>'}
         </div>
+        ${timingPanel}
       </div>
 
       <p class="admin-footnote">
@@ -1304,8 +1367,136 @@
     }
   }
 
+  function stopAdminLyricsTimingAudio() {
+    const timingAudio = $('#admin-lyrics-timing-audio');
+    if (timingAudio) {
+      timingAudio.pause();
+      timingAudio.removeAttribute('src');
+      timingAudio.load();
+    }
+  }
+
+  function openAdminLyricsTiming(songId) {
+    const draft = state.adminLyricsDrafts.find(item => String(item.song_id) === String(songId));
+    const song = state.catalog.find(item => String(item.id) === String(songId));
+    if (!draft || !song || !hasPlayableAudio(song)) {
+      toast('Esta faixa ainda não tem áudio reproduzível para sincronizar.');
+      return;
+    }
+    const synced = Array.isArray(draft.synced_lines) ? draft.synced_lines : [];
+    const lines = synced.length
+      ? synced.map(item => ({ t: Number.isSafeInteger(Number(item.t)) ? Number(item.t) : null, line: String(item.line || '') }))
+      : String(draft.lyrics_plain || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => ({ t: null, line }));
+    if (!lines.length || lines.some(line => !line.line)) {
+      toast('Este rascunho não contém linhas de texto para sincronizar.');
+      return;
+    }
+    stopAdminLyricsTimingAudio();
+    adminLyricsTiming = {
+      song_id: String(songId),
+      lyrics_plain: draft.lyrics_plain || null,
+      source_name: draft.source_name || 'Edição manual BREED MUSIC',
+      source_url: draft.source_url || null,
+      attribution: draft.attribution || draft.source_name || 'Edição manual BREED MUSIC',
+      language: draft.language || 'pt',
+      offset_ms: Number.isInteger(Number(draft.offset_ms)) ? Number(draft.offset_ms) : 0,
+      lines
+    };
+    render();
+  }
+
+  function markAdminLyricsLine(index) {
+    if (!adminLyricsTiming || !Number.isInteger(index) ||
+        index < 0 || index >= adminLyricsTiming.lines.length) return;
+    const timingAudio = $('#admin-lyrics-timing-audio');
+    if (!timingAudio || timingAudio.readyState < 1 || !Number.isFinite(timingAudio.currentTime)) {
+      toast('Aguarde o áudio carregar antes de marcar uma linha.');
+      return;
+    }
+    const line = adminLyricsTiming.lines[index];
+    line.t = Math.max(0, Math.round(timingAudio.currentTime * 1000));
+    const timeLabel = appView.querySelector('[data-admin-time-label="' + index + '"]');
+    if (timeLabel) {
+      const minutes = Math.floor(line.t / 60000);
+      const seconds = Math.floor((line.t % 60000) / 1000);
+      const millis = line.t % 1000;
+      timeLabel.textContent = String(minutes).padStart(2, '0') + ':' +
+        String(seconds).padStart(2, '0') + '.' + String(millis).padStart(3, '0');
+    }
+    const row = appView.querySelector('[data-admin-lyric-row="' + index + '"]');
+    if (row) {
+      row.classList.add('is-marked');
+      const button = row.querySelector('[data-admin-action="mark-lyrics-line"]');
+      if (button) button.textContent = 'Marcar novamente';
+    }
+    const nextIndex = adminLyricsTiming.lines.findIndex(item => item.t == null);
+    const nextButton = $('#admin-lyrics-mark-next');
+    if (nextButton) {
+      nextButton.disabled = nextIndex < 0;
+      nextButton.textContent = nextIndex < 0
+        ? 'Todas as linhas marcadas'
+        : 'Marcar próxima linha (' + (nextIndex + 1) + '/' + adminLyricsTiming.lines.length + ')';
+    }
+    const saveButton = appView.querySelector('[data-admin-action="save-lyrics-timing"]');
+    if (saveButton) saveButton.disabled = nextIndex >= 0;
+  }
+
+  async function saveAdminLyricsTiming() {
+    if (!adminLyricsTiming) return;
+    const offsetMs = Number($('#admin-lyrics-timing-offset')?.value || 0);
+    if (!Number.isInteger(offsetMs) || offsetMs < -30000 || offsetMs > 30000) {
+      toast('O ajuste fino precisa ser um inteiro entre -30000 e 30000 ms.');
+      return;
+    }
+    const lines = adminLyricsTiming.lines;
+    if (!lines.length || lines.some(line => !Number.isSafeInteger(line.t) || line.t < 0)) {
+      toast('Marque todas as linhas antes de salvar a sincronização.');
+      return;
+    }
+    for (let index = 1; index < lines.length; index++) {
+      if (lines[index].t < lines[index - 1].t) {
+        toast('Os tempos precisam seguir a ordem das linhas. Corrija as marcações fora de ordem.');
+        return;
+      }
+    }
+    const timingAudio = $('#admin-lyrics-timing-audio');
+    if (timingAudio && Number.isFinite(timingAudio.duration) &&
+        lines.some(line => line.t > Math.ceil(timingAudio.duration * 1000))) {
+      toast('Uma das marcações ultrapassa a duração do áudio.');
+      return;
+    }
+    try {
+      const result = await adminRequest('/api/admin/lyrics/import', {
+        method: 'POST',
+        body: JSON.stringify({
+          records: [{
+            song_id: adminLyricsTiming.song_id,
+            lyrics_plain: adminLyricsTiming.lyrics_plain,
+            synced_lines: lines.map(line => ({ t: line.t, line: line.line })),
+            offset_ms: offsetMs,
+            source_name: adminLyricsTiming.source_name,
+            source_url: adminLyricsTiming.source_url,
+            attribution: adminLyricsTiming.attribution,
+            language: adminLyricsTiming.language
+          }]
+        })
+      });
+      if (Number(result.imported) !== 1) {
+        throw new Error(Number(result.skipped_protected) > 0
+          ? 'Este rascunho já foi verificado ou rejeitado e não pode ser sobrescrito.'
+          : 'A sincronização não foi salva. Confira a faixa e tente novamente.');
+      }
+      stopAdminLyricsTimingAudio();
+      adminLyricsTiming = null;
+      toast('Sincronização salva como rascunho. Confira as linhas antes de liberar.');
+      await loadAdminData();
+    } catch (error) {
+      toast(error.message || 'Não foi possível salvar a sincronização.');
+    }
+  }
+
   async function verifyAdminLyrics(songId) {
-    if (!songId || !window.confirm('Você conferiu a correspondência, o texto e a sincronização desta letra? Ela ficará visível no player após a confirmação.')) return;
+    if (!songId || !window.confirm('Você conferiu a faixa e o texto? Linhas com timestamps acompanham o áudio; texto sem timestamps será exibido como letra estática. A letra ficará visível no player após a confirmação.')) return;
     try {
       await adminRequest('/api/admin/lyrics/review', {
         method: 'POST',
@@ -1507,7 +1698,11 @@
   }
 
   function render() {
-    $$('.nav-link').forEach(button => {
+    if (state.page !== 'admin' && adminLyricsTiming) {
+      stopAdminLyricsTimingAudio();
+      adminLyricsTiming = null;
+    }
+    $('.nav-link').forEach(button => {
       button.classList.toggle('is-active', button.dataset.page === state.page);
     });
 
@@ -2210,6 +2405,21 @@
         await publishAudio(adminBtn.dataset.songId);
       } else if (adminAction === 'verify-lyrics') {
         await verifyAdminLyrics(adminBtn.dataset.songId);
+      } else if (adminAction === 'open-lyrics-timing') {
+        openAdminLyricsTiming(adminBtn.dataset.songId);
+      } else if (adminAction === 'mark-next-lyrics-line') {
+        if (adminLyricsTiming) {
+          const nextIndex = adminLyricsTiming.lines.findIndex(line => line.t == null);
+          if (nextIndex >= 0) markAdminLyricsLine(nextIndex);
+        }
+      } else if (adminAction === 'mark-lyrics-line') {
+        markAdminLyricsLine(Number(adminBtn.dataset.lineIndex));
+      } else if (adminAction === 'save-lyrics-timing') {
+        await saveAdminLyricsTiming();
+      } else if (adminAction === 'cancel-lyrics-timing') {
+        stopAdminLyricsTimingAudio();
+        adminLyricsTiming = null;
+        render();
       } else if (adminAction === 'refresh') {
         await loadAdminData();
       } else if (adminAction === 'sync') {
@@ -2227,6 +2437,8 @@
           toast(error.message);
         }
       } else if (adminAction === 'disconnect') {
+        stopAdminLyricsTimingAudio();
+        adminLyricsTiming = null;
         state.adminToken = '';
         state.adminArtists = [];
         state.adminCandidates = [];
