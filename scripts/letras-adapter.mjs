@@ -73,11 +73,12 @@ function attrs(tag) {
 
 // Tokenizador mínimo com balanceamento de tags: não interpreta nem executa scripts.
 function elements(source) {
-  const tokens = source.match(/<!--[\\s\\S]*?-->|<\\/?[a-z][^>]*>|[^<]+/gi) || [];
+  const tokens = [...source.matchAll(/<!--[\\s\\S]*?-->|<\\/?[a-z][^>]*>|[^<]+/gi)];
   const stack = [];
   const found = [];
   const voidTags = new Set(['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr']);
-  for (const token of tokens) {
+  for (const match of tokens) {
+    const token = match[0];
     if (token.startsWith('<!--')) continue;
     if (/^<\\//.test(token)) {
       const name = token.match(/^<\\/([a-z0-9:-]+)/i)?.[1]?.toLowerCase();
@@ -86,6 +87,7 @@ function elements(source) {
       while (index >= 0 && stack[index].name !== name) index--;
       if (index < 0) continue;
       const node = stack[index];
+      node.closeStart = match.index;
       node.inner = source.slice(node.contentStart, node.closeStart);
       node.text = plainText(node.inner);
       found.push(node);
@@ -98,14 +100,12 @@ function elements(source) {
     const node = {
       name,
       attrs: attrs(token),
-      contentStart: 0,
+      contentStart: match.index + token.length,
       closeStart: 0,
       inner: '',
       text: ''
     };
     if (voidTags.has(name) || /\\/>$/.test(token)) continue;
-    node.contentStart = source.indexOf(token) + token.length;
-    // Tokens can repeat; use the running cursor below instead of indexOf in future.
     stack.push(node);
   }
   return found;
