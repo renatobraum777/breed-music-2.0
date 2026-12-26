@@ -2711,8 +2711,32 @@ async function readLetrasSourceToDraft(request: Request, env: Env): Promise<Resp
         }, 502);
       }
 
+      const redirectedUrl = new URL(redirect.url);
+      let redirectedArtistSlug = '';
+      try {
+        redirectedArtistSlug = decodeURIComponent(
+          redirectedUrl.pathname.split('/').filter(Boolean)[0] || ''
+        );
+      } catch {
+        return json({
+          error: 'O redirecionamento contém um caminho inválido.',
+          source_status: response.status,
+          redirect_count: redirectCount,
+          status: 'source_redirect_invalid_path'
+        }, 502);
+      }
+      if (normalizeLetrasArtistSlug(redirectedArtistSlug) !==
+          normalizeLetrasArtistSlug(sourceArtistSlug)) {
+        return json({
+          error: 'O redirecionamento mudou o artista da página e foi bloqueado.',
+          source_status: response.status,
+          redirect_count: redirectCount,
+          status: 'source_redirect_artist_mismatch'
+        }, 502);
+      }
+
       visitedSourceUrls.add(redirect.url);
-      finalSourceUrl = new URL(redirect.url);
+      finalSourceUrl = redirectedUrl;
       redirectCount++;
     }
   } catch (error) {
