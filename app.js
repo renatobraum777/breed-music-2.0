@@ -1527,8 +1527,13 @@
     lyricsState.activeIndex = -1;
     const statusNode = $('#lyrics-status');
     const linesNode = $('#lyrics-lines');
-    if (statusNode) statusNode.textContent = message;
+    if (statusNode) {
+      statusNode.textContent = message;
+      statusNode.dataset.state = lyricsState.status;
+    }
     if (linesNode) linesNode.replaceChildren();
+    const resumeButton = $('#lyrics-resume-scroll');
+    if (resumeButton) resumeButton.hidden = true;
     const source = $('#lyrics-source');
     if (source) {
       source.hidden = true;
@@ -1543,6 +1548,7 @@
     const source = $('#lyrics-source');
     if (!statusNode || !linesNode) return;
 
+    statusNode.dataset.state = 'loading';
     const sourceName = String(payload.source_name || payload.attribution || 'Letras.mus.br');
     const sourceUrl = safeExternalUrl(payload.source_url);
     if (source) {
@@ -1556,11 +1562,13 @@
     if (payload.fetch_status === 'instrumental') {
       statusNode.textContent = 'Esta faixa foi identificada como instrumental.';
       lyricsState.status = 'instrumental';
+      statusNode.dataset.state = 'instrumental';
       return;
     }
     if (payload.status === 'not_available' || payload.fetch_status !== 'found') {
       statusNode.textContent = 'A letra desta faixa ainda não foi revisada ou disponibilizada.';
       lyricsState.status = 'not_available';
+      statusNode.dataset.state = 'unavailable';
       return;
     }
 
@@ -1570,6 +1578,7 @@
     if (!synced.length && !plain) {
       statusNode.textContent = 'A letra ainda não está disponível.';
       lyricsState.status = 'not_available';
+      statusNode.dataset.state = 'unavailable';
       return;
     }
 
@@ -1580,6 +1589,7 @@
     statusNode.textContent = synced.length
       ? 'LETRA SINCRONIZADA · ACOMPANHANDO A MÚSICA'
       : 'LETRA · SEM SINCRONIZAÇÃO';
+    statusNode.dataset.state = synced.length ? 'synced' : 'plain';
 
     const textLines = synced.length ? synced.map(line => line.text) : plain.split(/\r?\n/);
     textLines.forEach((text, index) => {
@@ -1624,12 +1634,24 @@
 
     const statusNode = $('#lyrics-status');
     const linesNode = $('#lyrics-lines');
-    if (statusNode) statusNode.textContent = 'Carregando letra salva no catálogo...';
-    if (linesNode) linesNode.replaceChildren();
+    if (statusNode) {
+      statusNode.textContent = cached
+        ? 'Letra salva localmente · verificando atualizações...'
+        : 'Carregando letra salva no catálogo...';
+      statusNode.dataset.state = 'loading';
+    }
+    if (!cached && linesNode) linesNode.replaceChildren();
 
     const base = getApiBase();
     if (!base) {
-      showLyricsMessage('A API do BREED MUSIC não está configurada neste ambiente.', 'error');
+      if (cached) {
+        if (statusNode) {
+          statusNode.textContent = 'Sem conexão com a API. Exibindo a última versão salva neste navegador.';
+          statusNode.dataset.state = 'stale';
+        }
+      } else {
+        showLyricsMessage('A API do BREED MUSIC não está configurada neste ambiente.', 'error');
+      }
       return;
     }
 
@@ -1663,7 +1685,10 @@
       console.warn('Falha ao carregar letras do BREED MUSIC:', error);
       if (cached && lyricsState.status === 'found') {
         const statusNode = $('#lyrics-status');
-        if (statusNode) statusNode.textContent = 'Sem conexão para atualizar. Exibindo a última versão salva neste navegador.';
+        if (statusNode) {
+          statusNode.textContent = 'Sem conexão para atualizar. Exibindo a última versão salva neste navegador.';
+          statusNode.dataset.state = 'stale';
+        }
       } else {
         showLyricsMessage('Não foi possível carregar a letra agora. A reprodução continua normalmente.', 'error');
       }
@@ -1693,11 +1718,11 @@
     stopLyricsAnimation();
     if (audio.paused || lyricsState.status !== 'found') return;
     const tick = () => {
-      if (audio.paused || lyricsState.status !== 'found') {
+      if (audio.paused || lyricsState.status !== 'found' || $('#expanded-player')?.hidden) {
         lyricsAnimationFrame = 0;
         return;
       }
-      if (!$('#expanded-player')?.hidden) updateActiveLyric(false);
+      updateActiveLyric(false);
       lyricsAnimationFrame = requestAnimationFrame(tick);
     };
     lyricsAnimationFrame = requestAnimationFrame(tick);
@@ -1706,10 +1731,18 @@
   function updateActiveLyric(forceScroll) {
     if (lyricsState.status !== 'found' || !lyricsState.lines.length) return;
     const time = Number(audio.currentTime) || 0;
+    const targetTime = time + 0.04;
+    let low = 0;
+    let high = lyricsState.lines.length - 1;
     let active = -1;
-    for (let i = 0; i < lyricsState.lines.length; i++) {
-      if (lyricsState.lines[i].time <= time + 0.04) active = i;
-      else break;
+    while (low <= high) {
+      const middle = (low + high) >> 1;
+      if (lyricsState.lines[middle].time <= targetTime) {
+        active = middle;
+        low = middle + 1;
+      } else {
+        high = middle - 1;
+      }
     }
     if (active === lyricsState.activeIndex && !forceScroll) return;
     lyricsState.activeIndex = active;
