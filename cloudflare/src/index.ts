@@ -1,3 +1,10 @@
+import {
+  cleanLyrics,
+  parseLrcToLines,
+  validateSyncedLines,
+  extractLetrasOriginal,
+  normalizeLetrasArtistSlug
+} from './lyrics-core.mjs';
 
 interface Env {
   SUPABASE_URL: string;
@@ -2513,48 +2520,6 @@ type LyricsCacheRow = {
   updated_at: string;
 };
 
-function cleanLyrics(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const result = value.replace(/\r\n?/g, '\n').trim().slice(0, 100000);
-  return result || null;
-}
-
-function parseLrcToLines(value: unknown): Array<{ t: number; line: string }> | null {
-  const text = cleanLyrics(value);
-  if (!text) return null;
-  const output: Array<{ t: number; line: string }> = [];
-  const tag = /\[(\d{1,2}):(\d{2})(?:[.](\d{1,3}))?\]/g;
-  for (const raw of text.split('\n')) {
-    const matches = [...raw.matchAll(tag)];
-    if (!matches.length) continue;
-    const line = raw.replace(tag, '').trim();
-    for (const match of matches) {
-      const minutes = Number(match[1]);
-      const seconds = Number(match[2]);
-      const fraction = Number(('' + (match[3] || '0')).padEnd(3, '0'));
-      if (seconds > 59) continue;
-      output.push({ t: (minutes * 60 + seconds) * 1000 + fraction, line });
-    }
-  }
-  output.sort((a, b) => a.t - b.t);
-  return output.length ? output : null;
-}
-
-function validateSyncedLines(value: unknown): Array<{ t: number; line: string }> | null {
-  if (!Array.isArray(value) || value.length > 10000) return null;
-  const lines: Array<{ t: number; line: string }> = [];
-  for (const item of value) {
-    if (!item || typeof item !== 'object') return null;
-    const candidate = item as Record<string, unknown>;
-    const t = Number(candidate.t);
-    const line = cleanLyrics(candidate.line);
-    if (!Number.isSafeInteger(t) || t < 0 || !line || line.length > 2000) return null;
-    lines.push({ t, line });
-  }
-  lines.sort((a, b) => a.t - b.t);
-  return lines.length ? lines : null;
-}
-
 function lyricsSafeUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   try {
@@ -2638,67 +2603,6 @@ async function readLyricsForTrack(request: Request, env: Env, songId: string): P
   }, 200, headers);
 }
 
-function extractLetrasOriginal(html: string): string | null {
-  const tokenPattern = /<!--[\s\S]*?-->|<\/?([a-z][a-z0-9:-]*)\b[^>]*>/gi;
-  let match: RegExpExecArray | null;
-  let contentStart = -1;
-  let divDepth = 0;
-  let inner = '';
-
-  while ((match = tokenPattern.exec(html))) {
-    const token = match[0];
-    if (token.startsWith('<!--')) continue;
-    const tagName = (match[1] || '').toLowerCase();
-    const isClosing = /^<\//.test(token);
-
-    if (contentStart < 0) {
-      if (tagName !== 'div' || isClosing) continue;
-      const classMatch = token.match(/\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
-      const classNames = (classMatch?.[1] || classMatch?.[2] || '').split(/\s+/);
-      if (!classNames.includes('lyric-original')) continue;
-      contentStart = tokenPattern.lastIndex;
-      divDepth = 1;
-      continue;
-    }
-
-    if (tagName !== 'div') continue;
-    if (isClosing) {
-      divDepth--;
-      if (divDepth === 0) {
-        inner = html.slice(contentStart, match.index);
-        break;
-      }
-    } else if (!/\/>$/.test(token)) {
-      divDepth++;
-    }
-  }
-
-  if (!inner) return null;
-
-  const decode = (value: string) => value
-    .replace(/&nbsp;|&#160;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&#(\d+);/g, (_all, n) => String.fromCodePoint(Number(n)))
-    .replace(/&#x([\da-f]+);/gi, (_all, n) => String.fromCodePoint(parseInt(n, 16)));
-
-  return decode(inner
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<div\b(?=[^>]*\bclass=["'][^"']*\bviewFractions\b[^"']*["'])[^>]*>[\s\S]*?<\/div>/gi, '')
-    .replace(/<(script|style|noscript|svg|iframe)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
-    .replace(/<br\s*\/?\s*>/gi, '\n')
-    .replace(/<\/p\s*>/gi, '\n\n')
-    .replace(/<\/(div|li|h[1-6])\s*>/gi, '\n')
-    .replace(/<[^>]+>/g, ''))
-    .replace(/[\t\u00a0 ]+/g, ' ')
-    .replace(/ *\n */g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-}
-
 async function readLetrasSourceToDraft(request: Request, env: Env): Promise<Response> {
   if (!isAdmin(request, env)) return json({ error: 'Não autorizado.' }, 401);
 
@@ -2737,14 +2641,14 @@ async function readLetrasSourceToDraft(request: Request, env: Env): Promise<Resp
   if (!song || song.status !== 'published' || song.rights_approved !== true) {
     return json({ error: 'A faixa precisa estar publicada e com direitos aprovados.' }, 409);
   }
-  const normalizeSlug = (value: string) => value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
-  const sourceArtistSlug = decodeURIComponent(sourceUrl.pathname.split('/').filter(Boolean)[0] || '');
-  if (!song.artist?.name || normalizeSlug(sourceArtistSlug) !== normalizeSlug(song.artist.name)) {
+  let sourceArtistSlug = '';
+  try {
+    sourceArtistSlug = decodeURIComponent(sourceUrl.pathname.split('/').filter(Boolean)[0] || '');
+  } catch {
+    return json({ error: 'O endereço da página contém um caminho inválido.' }, 400);
+  }
+  if (!song.artist?.name ||
+      normalizeLetrasArtistSlug(sourceArtistSlug) !== normalizeLetrasArtistSlug(song.artist.name)) {
     return json({ error: 'O artista da URL não corresponde ao artista da faixa selecionada.' }, 409);
   }
 
