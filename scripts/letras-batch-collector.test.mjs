@@ -64,7 +64,10 @@ test('consulta catálogo e gera somente rascunhos com correspondência exata', a
         status: 200, headers: { 'content-type': 'application/json' }
       });
     }
-    return new Response(fixture, { status: 200, headers: { 'content-type': 'text/html' } });
+    if (String(url).includes('/m4rkim/new-gen-blue-lock/')) {
+      return new Response(fixture, { status: 200, headers: { 'content-type': 'text/html' } });
+    }
+    return new Response('not found', { status: 404, headers: { 'content-type': 'text/plain' } });
   };
   const result = await collectCatalog({ apiBase: 'https://breed.example', limit: 10, delayMs: 0, fetchImpl: fakeFetch });
   assert.equal(result.records.length, 1);
