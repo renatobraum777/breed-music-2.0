@@ -26,7 +26,7 @@ concurrency:
 
 jobs:
   collect-and-import:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Windows, X64, breed-music]
     timeout-minutes: 45
     steps:
       - name: Checkout
@@ -38,30 +38,31 @@ jobs:
       - name: Collect Letras pages into drafts
         env:
           BREED_API_URL: https://breed-music-api.renatobraum128.workers.dev
+        shell: pwsh
         run: |
-          LIMIT="${{ github.event.inputs.limit || '500' }}"
-          node scripts/letras-batch-collector.mjs --limit "$LIMIT" --delay-ms 1400 --output lyrics-batch.json
+          $limit = "${{ inputs.limit || '500' }}"
+          node scripts/letras-batch-collector.mjs --limit $limit --delay-ms 1400 --output lyrics-batch.json
+          if ($LASTEXITCODE -ne 0) { throw "Lyrics collection failed with exit code $LASTEXITCODE" }
       - name: Import collected drafts when the admin token is configured
         if: ${{ success() }}
         env:
           BREED_API_URL: https://breed-music-api.renatobraum128.workers.dev
           BREED_INGEST_TOKEN: ${{ secrets.BREED_INGEST_TOKEN }}
+        shell: pwsh
         run: |
-          if [ ! -s lyrics-batch.json ]; then
-            echo "No batch file was generated."
-            exit 1
-          fi
-          DRAFT_COUNT="$(node -e "const x=require('./lyrics-batch.json'); console.log((x.records||[]).length)")"
-          echo "Drafts ready: $DRAFT_COUNT"
-          if [ "$DRAFT_COUNT" -eq 0 ]; then
-            echo "No matching Letras pages were collected. Skipping import."
+          if (-not (Test-Path "lyrics-batch.json")) { throw "Collector did not create lyrics-batch.json" }
+          $batch = Get-Content -Raw "lyrics-batch.json" | ConvertFrom-Json
+          $count = @($batch.records).Count
+          Write-Host "Drafts ready: $count"
+          if ($count -eq 0) {
+            Write-Host "No matching Letras pages were collected. Nothing will be imported."
             exit 0
-          fi
-          if [ -z "$BREED_INGEST_TOKEN" ]; then
-            echo "BREED_INGEST_TOKEN is not configured. Keeping the batch as an artifact; nothing was written to Supabase."
-            exit 0
-          fi
+          }
+          if ([string]::IsNullOrWhiteSpace($env:BREED_INGEST_TOKEN)) {
+            throw "BREED_INGEST_TOKEN GitHub Actions secret is not configured."
+          }
           node scripts/lyrics-import.mjs ./lyrics-batch.json --apply
+          if ($LASTEXITCODE -ne 0) { throw "Lyrics import failed with exit code $LASTEXITCODE" }
       - name: Upload collection report and draft batch
         if: ${{ always() && hashFiles('lyrics-batch.json') != '' }}
         uses: actions/upload-artifact@v4
