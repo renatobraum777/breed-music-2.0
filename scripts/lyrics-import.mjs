@@ -13,7 +13,7 @@ if (!file) {
   console.error('Uso: node scripts/lyrics-import.mjs <arquivo.json> [--apply]');
   process.exit(2);
 }
-const apiBase = (process.env.BREED_API_URL || '').replace(/\\/$/, '');
+const apiBase = (process.env.BREED_API_URL || '').replace(/\/$/, '');
 const token = process.env.BREED_INGEST_TOKEN || '';
 const parsed = JSON.parse(await readFile(file, 'utf8'));
 const records = Array.isArray(parsed) ? parsed : parsed.records;
