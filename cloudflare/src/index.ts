@@ -67,7 +67,7 @@ function corsHeaders(env: Env): HeadersInit {
   return {
     'access-control-allow-origin': env.PUBLIC_ORIGIN || '*',
     'access-control-allow-methods': 'GET,POST,OPTIONS,HEAD',
-    'access-control-allow-headers': 'content-type,authorization,range',
+    'access-control-allow-headers': 'content-type,authorization,range,if-none-match',
     'access-control-expose-headers':
       'content-range,accept-ranges,content-length,content-type,etag',
     'vary': 'origin'
