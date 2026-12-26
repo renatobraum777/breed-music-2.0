@@ -61,6 +61,8 @@ Exemplo de corpo JSON:
 
 A rota não é um proxy aberto: exige autenticação administrativa e restringe host, faixa e artista. Se o Letras bloquear a requisição do Worker, a rota retorna diagnóstico de falha sem criar um registro.
 
+A Gestão usa esta rota automaticamente quando o campo de URL do Letras.mus.br é preenchido. Nesse modo, o campo de texto manual deixa de ser obrigatório. Sem URL, a Gestão mantém a importação manual de LRC ou texto estático. A fila de rascunhos exibe um link para a página de origem, para facilitar a conferência humana antes de liberar a letra.
+
 ### 3. Descoberta de candidatos no LRCLIB
 
 scripts/lrclib-discover.mjs usa exclusivamente GET /api/v2/search do LRCLIB para comparar metadados (título, artista, álbum e duração quando disponível).
@@ -93,7 +95,7 @@ A autorização de conteúdo já resolvida para Letras.mus.br não se estende au
 
 scripts/lyrics-import.mjs importa JSON normalizado em lotes de até 25 registros, com intervalo de 1,5 s. O modo padrão é dry-run. Só envia dados com --apply.
 
-A área Gestão também tem um formulário para colar LRC ou texto estático. Depois de salvar, os rascunhos ficam numa fila consultada no Worker por rota administrativa autenticada; a prévia continua acessível mesmo após atualizar a página. O formulário:
+A área Gestão oferece dois caminhos: leitura automática de uma URL autorizada de Letras.mus.br ou importação manual de LRC/texto estático. Depois de salvar, os rascunhos ficam numa fila consultada no Worker por rota administrativa autenticada; a prévia e o link da fonte continuam acessíveis mesmo após atualizar a página. O carregamento das três áreas administrativas é independente: uma falha na fila de letras não impede a exibição dos artistas e das músicas pendentes. O formulário:
 
 - associa o texto a uma faixa publicada;
 - aceita um ajuste de sincronização em milissegundos;
@@ -168,6 +170,7 @@ Para sincronização:
 2. Preparar 20–30 faixas variadas em LRC/texto e revisar metadados, versões e ajustes de sincronização.
 3. Usar LRCLIB somente para localizar candidatos por metadados, conferindo título, artista, versão e duração.
 4. Testar no player clique para seek, pausa de rolagem, retorno à linha atual, cache/ETag e estados de erro.
+5. Executar os testes unitários compartilhados do adaptador e de `cloudflare/src/lyrics-core.mjs`; depois validar a rota do Worker com o ambiente de teste antes de implantar.
 5. Automatizar somente o adaptador da fonte cujo contrato técnico e permissões estejam definidos, mantendo revisão editorial antes da publicação.
 
 Nenhuma faixa ou letra é publicada automaticamente por uma correspondência aproximada.
