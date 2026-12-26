@@ -2565,6 +2565,19 @@ async function readLyricsForTrack(env: Env, songId: string): Promise<Response> {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(songId)) {
     return json({ error: 'Identificador de música inválido.', status: 'invalid_song_id' }, 400);
   }
+  // O Worker usa service_role (bypassa RLS); por isso a elegibilidade da faixa
+  // precisa ser validada explicitamente antes de ler qualquer letra.
+  const songResponse = await dbRequest(env,
+    'songs?select=id,status,rights_approved&id=eq.' + encodeURIComponent(songId) + '&limit=1'
+  );
+  if (!songResponse.ok) {
+    console.error('Lyrics track eligibility lookup failed:', songResponse.status, await songResponse.text());
+    return json({ error: 'Não foi possível validar a faixa.', status: 'lyrics_database_error' }, 502);
+  }
+  const songs = await songResponse.json() as Array<{ id: string; status: string; rights_approved: boolean }>;
+  if (!songs[0] || songs[0].status !== 'published' || songs[0].rights_approved !== true) {
+    return json({ error: 'Faixa indisponível para entrega de letras.', status: 'song_unavailable' }, 404);
+  }
   const response = await dbRequest(env,
     'song_lyrics?select=song_id,catalog_key,fetch_status,review_status,lyrics_plain,synced_lines,source_name,source_url,attribution,language,fetched_at&song_id=eq.' +
     encodeURIComponent(songId) + '&review_status=eq.verified&fetch_status=in.(found,instrumental)&limit=1'
