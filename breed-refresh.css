@@ -888,3 +888,24 @@ body.expanded-player-open { overflow: hidden; }
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+
+.admin-lyrics-drafts {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+}
+.admin-lyrics-drafts h4 {
+  margin: 0;
+  color: #dbc6ec;
+  font-size: 12px;
+  letter-spacing: .06em;
+}
+.admin-lyrics-draft {
+  padding: 14px;
+  border: 1px solid rgba(190, 139, 229, .2);
+  border-radius: 12px;
+  background: rgba(13, 9, 18, .74);
+}
+.admin-lyrics-draft .admin-card-title { margin-bottom: 8px; }
+.admin-lyrics-draft .admin-lyrics-preview { margin-bottom: 12px; }
