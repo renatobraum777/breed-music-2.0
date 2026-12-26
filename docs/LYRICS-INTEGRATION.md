@@ -1,121 +1,138 @@
-# Letras no BREED MUSIC 2.0 — arquitetura v1
+# Letras no BREED MUSIC 2.0 — arquitetura v2
 
-## Princípios
+## Objetivos e limites
 
-1. O player nunca consulta Letras.mus.br.
-2. O Supabase é a fonte única de verdade das letras.
-3. A sincronização é armazenada somente em `synced_lines` (JSONB). LRC é formato de entrada/saída, não uma segunda fonte persistida.
-4. Toda ingestão começa em `review_status = 'draft'`. A entrega pública exige `verified`.
-5. Falhas de rede, rate limit ou indisponibilidade não são interpretadas como ausência de letra nem como rejeição editorial.
-6. O coletor é um processo separado do Worker de entrega e pode ser executado em lotes pequenos.
+1. O player consulta somente o cache revisado do Supabase. Nunca busca letras em provedores durante a reprodução.
+2. O Supabase é a fonte única de verdade das letras que o BREED MUSIC publica.
+3. A representação sincronizada canônica é synced_lines: JSONB com { "t": milissegundos, "line": texto }. LRC é aceito na entrada e convertido para esse formato.
+4. Todo conteúdo importado começa em review_status = 'draft'. A entrega pública exige revisão verified.
+5. Falhas temporárias, ausência de correspondência e rejeição editorial são estados diferentes.
+6. Coletores e ferramentas de descoberta ficam fora do player e executam em lotes pequenos.
+7. O conteúdo de uma fonte não herda automaticamente direitos concedidos para outra fonte.
 
-## Camadas
+## Componentes
 
-### 1. Coleta e importação
+### 1. Diagnóstico de Letras.mus.br
 
-O repositório inclui dois utilitários Node sem dependências externas:
+scripts/lyrics-source-probe.mjs faz um diagnóstico estrutural de uma única página:
 
-- `scripts/lyrics-source-probe.mjs`: faz uma única requisição diagnóstica a uma URL HTTPS de `letras.mus.br`, com User-Agent identificado. Informa status HTTP, URL final, tipo de conteúdo, scripts e candidatos de endpoints/estrutura. Não percorre o site, não coleta letras e não grava dados.
-- `scripts/lyrics-import.mjs`: importa um JSON normalizado em lotes de até 25 registros, com intervalo de 1,5 s entre lotes. Por padrão executa dry-run; exige `--apply` para enviar.
+- URL: faz uma única requisição HTTPS para letras.mus.br com User-Agent identificado.
+- Arquivo local: analisa HTML salvo, sem requisições de rede e sem executar scripts.
 
-A existência de API pública/estável ou de HTML estável ainda precisa ser confirmada por uma execução do diagnóstico a partir de uma rede que consiga acessar o domínio. O ambiente de execução desta sessão não conseguiu resolver o domínio externo; portanto, nenhum endpoint foi presumido ou inventado. Até validar o contrato técnico, a ingestão recebe dados normalizados por arquivo, inclusive letras inseridas/revisadas manualmente.
+Comandos:
 
-Exemplo de arquivo de importação:
+    node scripts/lyrics-source-probe.mjs "https://www.letras.mus.br/ARTISTA/MUSICA/"
+    node scripts/lyrics-source-probe.mjs --html ./pagina-salva.html
 
-```json
-{
-  "records": [
+A ferramenta lista scripts referenciados, marcadores estruturais e possíveis URLs/endpoints encontrados no HTML. Esses itens são pistas para inspeção, não uma API presumidamente estável. O probe não percorre páginas, não baixa letras e não escreve no banco.
+
+### 2. Descoberta de candidatos no LRCLIB
+
+scripts/lrclib-discover.mjs usa exclusivamente GET /api/v2/search do LRCLIB para comparar metadados (título, artista, álbum e duração quando disponível).
+
+Exemplo de entrada:
+
     {
-      "song_id": "UUID-DA-FAIXA-NO-SUPABASE",
-      "lyrics_plain": "Texto da letra...",
-      "synced_lines": [
-        { "t": 12500, "line": "Primeira linha" },
-        { "t": 18400, "line": "Segunda linha" }
-      ],
-      "match_confidence": 0.91,
-      "source_name": "Letras.mus.br",
-      "source_url": "https://www.letras.mus.br/artista/nome-da-musica/",
-      "source_record_id": "identificador-da-fonte",
-      "language": "pt"
+      "records": [
+        {
+          "song_id": "UUID-DA-FAIXA",
+          "title": "Nome da música",
+          "artist": "Nome do artista",
+          "duration_seconds": 214,
+          "album": "Álbum (opcional)"
+        }
+      ]
     }
-  ]
-}
-```
 
-Também é aceito `lyrics_lrc` no lugar de `synced_lines`; o Worker converte LRC para o formato JSONB canônico. Nunca envie `review_status` para forçar aprovação. O importador cria registros novos como draft e preserva registros já verificados/rejeitados.
+Execução:
 
-### 2. Supabase
+    node scripts/lrclib-discover.mjs ./catalog-pilot.json --output=./lrclib-candidates.json
 
-A tabela `public.song_lyrics` tem uma linha por `song_id`. `catalog_key` é gerada de forma determinística a partir do UUID interno da faixa (`breed:<song_id>`), evitando uma segunda chave editável que possa divergir.
+A busca é sequencial, identifica o cliente no User-Agent, aplica intervalo configurável entre 200 e 500 ms e respeita Retry-After em respostas 429/503, com jitter. A comparação normaliza caixa, acentos e pontuação, mas preserva marcadores de versão relevantes (Live, Remix, Acoustic, Instrumental, Sped Up, Slowed, Reverb, Remaster etc.). Quando as duas durações existem, uma diferença superior a dois segundos elimina o candidato.
 
-Campos principais:
+**Importante:** a API v2 beta retorna somente metadados e indicadores de disponibilidade. O script não chama /api/get/{id}, não baixa letras e não cria registros no Supabase. Toda sugestão é um candidato para conferência humana, nunca uma aprovação automática. A documentação e o contrato do endpoint beta podem mudar: https://lrclib.net/docs
 
-- `lyrics_plain`: texto sem sincronização.
-- `synced_lines`: JSONB com objetos `{ "t": milissegundos, "line": texto }`.
-- `fetch_status`: `pending`, `found`, `not_found`, `instrumental`, `temporary_error` ou `permanent_error`.
-- `review_status`: `draft`, `verified` ou `rejected`.
-- `match_confidence`: estimativa entre 0 e 1, nunca suficiente isoladamente para publicar.
-- `source_name`, `source_url`, `source_record_id`, `attribution`, `language`.
-- `fetched_at`, `retry_after`, `last_error`.
+A autorização de conteúdo já resolvida para Letras.mus.br não se estende automaticamente ao LRCLIB. Por isso, o Worker rejeita importações identificadas como LRCLIB enquanto LRCLIB_CONTENT_RIGHTS_CONFIRMED não estiver explicitamente configurado como true no ambiente do Worker. Esse controle permanece desligado; a descoberta de metadados continua disponível sem baixar texto de letras.
 
-A política RLS pública permite somente SELECT de registros verificados, encontrados/instrumentais, vinculados a músicas publicadas e com direitos aprovados. Escrita é reservada a `service_role`.
+### 3. Importação e revisão
 
-### 3. Entrega no player
+scripts/lyrics-import.mjs importa JSON normalizado em lotes de até 25 registros, com intervalo de 1,5 s. O modo padrão é dry-run. Só envia dados com --apply.
 
-`GET /api/lyrics/:songId` faz somente leitura no Supabase e retorna apenas registros verificados. Não faz chamada externa, não inicia coleta e não atualiza o cache. Respostas negativas são curtas para evitar cache prolongado de uma faixa que ainda está em revisão.
+A área Gestão também tem um formulário para colar LRC ou texto estático. O formulário:
 
-O frontend guarda letras verificadas no cache local por 1 hora, limitando a janela de dados após eventual despublicação/revisão. Ao receber JSONB, converte milissegundos para segundos para destacar a linha atual. Se não houver `synced_lines`, mostra `lyrics_plain` como texto estático.
+- associa o texto a uma faixa publicada;
+- aceita um ajuste de sincronização em milissegundos;
+- guarda o material como rascunho;
+- apresenta uma prévia para conferência;
+- só libera a letra depois de uma confirmação explícita de revisão.
 
-## Comandos
+O token administrativo continua somente na memória da página; não é gravado em localStorage ou embutido no JavaScript público.
 
-Diagnóstico de uma página (sem crawling):
+Exemplo de lote normalizado:
 
-```bash
-node scripts/lyrics-source-probe.mjs "https://www.letras.mus.br/"
-```
+    {
+      "records": [
+        {
+          "song_id": "UUID-DA-FAIXA",
+          "lyrics_lrc": "[00:12.50] Primeira linha\n[00:18.40] Segunda linha",
+          "offset_ms": 120,
+          "source_name": "Letras.mus.br",
+          "source_url": "https://www.letras.mus.br/artista/nome-da-musica/",
+          "language": "pt"
+        }
+      ]
+    }
 
-Simular a importação:
+Também são aceitos lyrics_plain ou synced_lines. Nunca envie review_status para forçar aprovação. Registros já verificados ou rejeitados são protegidos contra sobrescrita pelo importador; para substituir conteúdo, retorne explicitamente a revisão para rascunho.
 
-```bash
-node scripts/lyrics-import.mjs ./lyrics-pilot.json
-```
+### 4. Modelo Supabase
 
-Enviar o lote após revisar o dry-run:
+public.song_lyrics mantém uma linha por song_id. catalog_key é gerada a partir do UUID interno da faixa.
 
-```bash
-BREED_API_URL="https://SEU-WORKER" BREED_INGEST_TOKEN="SEU_TOKEN" node scripts/lyrics-import.mjs ./lyrics-pilot.json --apply
-```
+Campos relevantes:
 
-O token deve ser fornecido por variável de ambiente local/secret manager, nunca commitado. O Worker usa o secret já existente `INGEST_TOKEN`; não é necessário criar um token novo.
+- lyrics_plain: letra sem sincronização.
+- synced_lines: array JSONB de { t: milissegundos, line: texto }.
+- offset_ms: ajuste global entre -30000 e +30000 ms. Positivo desloca a exibição para mais tarde; negativo adianta.
+- schema_version: versão do formato canônico dos dados.
+- version_hash: SHA-256 do conteúdo canônico, versão de schema e offset.
+- fetch_status: pending, found, not_found, instrumental, temporary_error ou permanent_error.
+- review_status: draft, verified ou rejected.
+- match_confidence: pontuação de correspondência entre 0 e 1, que nunca basta isoladamente para publicar.
+- source_name, source_url, source_record_id, attribution, language, fetched_at, retry_after, last_error.
 
-Marcar uma faixa como verificada após checagem do lote-piloto:
+A política RLS permite SELECT público somente para registros verificados, encontrados/instrumentais, ligados a uma música publicada com rights_approved = true. Escrita é reservada ao Worker com service_role.
 
-```bash
-curl -X POST "$BREED_API_URL/api/admin/lyrics/review" \
-  -H "Authorization: Bearer $BREED_INGEST_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"song_id":"UUID-DA-FAIXA","review_status":"verified"}'
-```
+### 5. Player, cache e sincronização
 
-Para rejeitar ou voltar a rascunho, use `rejected` ou `draft`. O endpoint valida se existe conteúdo antes de aceitar `verified`.
+GET /api/lyrics/:songId é somente leitura e confirma novamente que a faixa está publicada e aprovada antes de consultar letras, pois o Worker usa service_role e ignora RLS.
 
-## Lote-piloto
+Para letras verificadas, a rota devolve ETag baseado em version_hash e exige revalidação. O navegador envia If-None-Match; conteúdo igual responde 304 e conteúdo alterado retorna nova versão e novo ETag. A chave local passou para v2, o TTL local é de até 24 horas, mas o player revalida ao carregar a faixa, então o TTL não é usado como prova de atualidade. Respostas sem letra não ficam em cache local.
 
-Começar com 20–30 faixas variadas, incluindo títulos semelhantes, personagens, versões, remixes e mashups. Conferir manualmente cada correspondência. Usar os resultados para calibrar critérios de confiança; ausência de ISRC ou duração não deve forçar uma aprovação automática. Nenhuma faixa entra em entrega pública antes da revisão.
+O player exibe estados distintos: carregando, sincronizada, texto estático, instrumental, indisponível, erro e cópia local desatualizada. Estados internos de rascunho/rejeição não são expostos na rota pública.
+
+Para sincronização:
+
+- A linha fica ativa quando audio.currentTime * 1000 >= t + offset_ms.
+- Clicar numa linha sincronizada posiciona o áudio naquele ponto.
+- A rolagem automática pausa quando a pessoa interage com a área da letra e oferece “Voltar para a linha atual”.
+- requestAnimationFrame roda somente enquanto o áudio está tocando e o player expandido está aberto; a linha ativa é localizada por busca binária, evitando percorrer a letra inteira a cada quadro.
+- timeupdate continua atualizando os controles de progresso e a Media Session.
 
 ## Falhas e retentativas
 
-- Erros de rede/timeout/HTTP 429/5xx são falhas operacionais; não devem gerar `not_found`.
-- `not_found` só pode ser gravado após uma resposta válida da fonte que indique ausência.
-- `last_error` descreve a falha sem apagar uma coleta válida anterior.
-- `retry_after` controla a próxima tentativa do coletor.
-- O endpoint público de letras não tem permissão nem código para consultar o provedor.
+- Erros de rede, timeout, HTTP 429 e 5xx são falhas operacionais; não devem virar not_found.
+- not_found só pode ser gravado após uma resposta válida da fonte que indique ausência.
+- last_error descreve a falha sem apagar uma coleta válida anterior.
+- retry_after controla a próxima tentativa de coleta.
+- A rota pública do player não consulta provedores externos e não dispara coleta.
 
-## O que falta validar antes da coleta automática
+## Piloto e sequência recomendada
 
-1. Executar o probe em uma página de artista e uma página de música representativa.
-2. Confirmar se existe endpoint/feed documentado ou estrutura HTML estável e permitida para o coletor.
-3. Implementar um adaptador específico para a fonte observada, com timeout, backoff, rate limit e correspondência por artista/título/versão.
-4. Rodar o lote-piloto, revisar os resultados e só então automatizar a aprovação dos casos inequívocos.
+1. Validar o acesso técnico autorizado de Letras.mus.br com uma página representativa e o probe local/remoto.
+2. Preparar 20–30 faixas variadas em LRC/texto e revisar metadados, versões e ajustes de sincronização.
+3. Usar LRCLIB somente para localizar candidatos por metadados, conferindo título, artista, versão e duração.
+4. Testar no player clique para seek, pausa de rolagem, retorno à linha atual, cache/ETag e estados de erro.
+5. Automatizar somente o adaptador da fonte cujo contrato técnico e permissões estejam definidos, mantendo revisão editorial antes da publicação.
 
-Nenhum endpoint da Letras foi inventado. A arquitetura já está preparada para receber um adaptador real sem acoplar o player à fonte externa.
+Nenhuma faixa ou letra é publicada automaticamente por uma correspondência aproximada.
