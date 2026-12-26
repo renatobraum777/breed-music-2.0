@@ -970,9 +970,14 @@
       const preview = draft.lyrics_plain || syncedPreview ||
         (draft.fetch_status === 'instrumental' ? 'Faixa marcada como instrumental.' : 'Sem conteúdo de prévia.');
       const offset = Number.isInteger(Number(draft.offset_ms)) ? Number(draft.offset_ms) : 0;
+      const sourceUrl = safeExternalUrl(draft.source_url);
+      const sourceLink = sourceUrl
+        ? `<a class="admin-source-link" href="${html(sourceUrl)}" target="_blank" rel="noopener noreferrer">Abrir página de origem</a>`
+        : '';
       return `<article class="admin-lyrics-draft">
         <div class="admin-card-title"><strong>${html(title)}</strong><span class="pill muted">Rascunho</span></div>
         <p class="admin-muted">Fonte: ${html(draft.source_name || 'não informada')} · Ajuste: ${offset > 0 ? '+' : ''}${offset} ms · ${html(draft.updated_at || '')}</p>
+        ${sourceLink}
         <pre class="admin-lyrics-preview">${html(preview)}</pre>
         <button class="secondary-button" type="button" data-admin-action="verify-lyrics" data-song-id="${html(draft.song_id)}">Confirmar revisão e liberar letra</button>
       </article>`;
@@ -1096,7 +1101,7 @@
         <div class="section-heading">
           <div>
             <h3>Adicionar ou corrigir letra</h3>
-            <p>Cole uma letra estática ou um arquivo LRC. O conteúdo entra como rascunho e só aparece no player depois da revisão.</p>
+            <p>Informe uma página do Letras.mus.br para o Worker extrair a letra automaticamente. Sem URL, você pode colar texto estático ou LRC. Todo conteúdo entra como rascunho e exige revisão.</p>
           </div>
         </div>
         <form id="admin-lyrics-form" class="admin-lyrics-form">
@@ -1110,14 +1115,14 @@
             <option value="lrc">LRC · linhas sincronizadas</option>
             <option value="plain">Texto estático</option>
           </select>
-          <label class="field-label" for="admin-lyrics-offset">Ajuste de sincronização (ms)</label>
+          <label class="field-label" for="admin-lyrics-offset">Ajuste de sincronização do LRC (ms)</label>
           <input id="admin-lyrics-offset" class="text-field" type="number" min="-30000" max="30000" step="1" value="0">
-          <small class="admin-muted">Valor positivo desloca a letra para mais tarde; negativo adianta a exibição.</small>
+          <small class="admin-muted">Aplica-se somente a linhas com timestamps LRC. Texto extraído de uma página é estático até receber timestamps.</small>
           <label class="field-label" for="admin-lyrics-source-url">Página da letra em Letras.mus.br (opcional)</label>
           <input id="admin-lyrics-source-url" class="text-field" type="url" placeholder="https://www.letras.mus.br/...">
           <label class="field-label" for="admin-lyrics-content">Conteúdo da letra</label>
-          <textarea id="admin-lyrics-content" class="text-field admin-lyrics-textarea" rows="10" required placeholder="[00:12.50] Primeira linha&#10;[00:18.40] Segunda linha"></textarea>
-          <button class="button-primary" type="submit" ${lyricTrackOptions ? '' : 'disabled'}>Salvar como rascunho</button>
+          <textarea id="admin-lyrics-content" class="text-field admin-lyrics-textarea" rows="10" placeholder="Use este campo somente quando não informar uma URL. Ex.: [00:12.50] Primeira linha"></textarea>
+          <button class="button-primary" type="submit" ${lyricTrackOptions ? '' : 'disabled'}>Importar como rascunho</button>
         </form>
         <div class="admin-lyrics-drafts">
           <h4>Rascunhos aguardando revisão (${state.adminLyricsDrafts.length})</h4>
@@ -1223,19 +1228,58 @@
     const sourceUrl = $('#admin-lyrics-source-url')?.value.trim() || '';
     const offsetMs = Number($('#admin-lyrics-offset')?.value || 0);
     const song = state.catalog.find(item => String(item.id) === songId);
-    if (!song || !content) {
-      toast('Selecione uma faixa publicada e cole o conteúdo da letra.');
+
+    if (!song) {
+      toast('Selecione uma faixa publicada do catálogo.');
       return;
     }
-    if (!Number.isInteger(offsetMs) || offsetMs < -30000 || offsetMs > 30000) {
-      toast('O ajuste precisa ser um número inteiro entre -30000 e 30000 ms.');
-      return;
-    }
-    if (format === 'lrc' && !/\[\d{1,2}:\d{2}(?:[.]\d{1,3})?\]/.test(content)) {
-      toast('Esse conteúdo não parece estar em formato LRC com marcações de tempo.');
-      return;
-    }
+
     try {
+      if (sourceUrl) {
+        let parsedSource;
+        try {
+          parsedSource = new URL(sourceUrl);
+        } catch {
+          toast('Informe uma URL válida do Letras.mus.br.');
+          return;
+        }
+        if (parsedSource.protocol !== 'https:' ||
+            !['letras.mus.br', 'www.letras.mus.br'].includes(parsedSource.hostname.toLowerCase())) {
+          toast('A leitura automática aceita somente páginas HTTPS de letras.mus.br.');
+          return;
+        }
+
+        const result = await adminRequest('/api/admin/lyrics/source-read', {
+          method: 'POST',
+          body: JSON.stringify({ song_id: songId, source_url: parsedSource.toString() })
+        });
+        if (Number(result.imported) !== 1) {
+          if (Number(result.skipped_protected) > 0) {
+            throw new Error('Já existe uma letra verificada ou rejeitada para esta faixa. Ela foi preservada, sem sobrescrita.');
+          }
+          const detail = Array.isArray(result.errors) && result.errors.length
+            ? result.errors.map(item => item.error).filter(Boolean).join(' ')
+            : 'A página foi lida, mas nenhum rascunho novo foi criado.';
+          throw new Error(detail);
+        }
+        toast('Página lida. A letra foi salva como rascunho; confira o texto e a faixa antes de liberar.');
+        await loadAdminData();
+        return;
+      }
+
+      if (!content) {
+        toast('Informe a página do Letras.mus.br ou cole o conteúdo da letra.');
+        return;
+      }
+      if (!Number.isInteger(offsetMs) || offsetMs < -30000 || offsetMs > 30000) {
+        toast('O ajuste precisa ser um número inteiro entre -30000 e 30000 ms.');
+        return;
+      }
+      if (format === 'lrc' && !/\[\d{1,2}:\d{2}(?:[.]\d{1,3})?\]/.test(content)) {
+        toast('Esse conteúdo não parece estar em formato LRC com marcações de tempo.');
+        return;
+      }
+
       await adminRequest('/api/admin/lyrics/import', {
         method: 'POST',
         body: JSON.stringify({
@@ -1243,7 +1287,6 @@
             song_id: songId,
             source_name: 'Letras.mus.br',
             attribution: 'Letras.mus.br',
-            source_url: sourceUrl || null,
             offset_ms: offsetMs,
             language: 'pt',
             ...(format === 'lrc' ? { lyrics_lrc: content } : { lyrics_plain: content })
@@ -1303,23 +1346,42 @@
     state.adminLoading = true;
 
     try {
-      const [artists, candidates, lyricsDrafts] = await Promise.all([
+      const results = await Promise.allSettled([
         adminRequest('/api/admin/artists'),
         adminRequest('/api/admin/candidates'),
         adminRequest('/api/admin/lyrics/drafts')
       ]);
+      const [artistsResult, candidatesResult, lyricsResult] = results;
+      const failures = results
+        .map((result, index) => result.status === 'rejected'
+          ? { area: ['artistas', 'músicas pendentes', 'rascunhos de letras'][index], error: result.reason }
+          : null)
+        .filter(Boolean);
 
-      state.adminArtists = Array.isArray(artists) ? artists : [];
-      state.adminCandidates = Array.isArray(candidates) ? candidates : [];
-      state.adminLyricsDrafts = Array.isArray(lyricsDrafts) ? lyricsDrafts : [];
-    } catch (error) {
-      if (error.status === 401 || /não autorizado/i.test(error.message)) {
+      if (artistsResult.status === 'fulfilled') {
+        state.adminArtists = Array.isArray(artistsResult.value) ? artistsResult.value : [];
+      }
+      if (candidatesResult.status === 'fulfilled') {
+        state.adminCandidates = Array.isArray(candidatesResult.value) ? candidatesResult.value : [];
+      }
+      if (lyricsResult.status === 'fulfilled') {
+        state.adminLyricsDrafts = Array.isArray(lyricsResult.value) ? lyricsResult.value : [];
+      }
+
+      const unauthorized = failures.some(item =>
+        item.error?.status === 401 || /não autorizado/i.test(item.error?.message || '')
+      );
+      if (unauthorized) {
         state.adminToken = '';
         state.adminArtists = [];
         state.adminCandidates = [];
         state.adminLyricsDrafts = [];
+        toast('Sessão administrativa expirada. Conecte-se novamente.');
+      } else if (failures.length) {
+        toast('Gestão carregada parcialmente. Falha em: ' +
+          failures.map(item => item.area).join(', ') + '. Os outros dados continuam disponíveis.');
       }
-
+    } catch (error) {
       toast(error.message || 'Não foi possível carregar a gestão.');
     } finally {
       state.adminLoading = false;
