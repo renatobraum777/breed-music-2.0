@@ -909,3 +909,18 @@ body.expanded-player-open { overflow: hidden; }
 }
 .admin-lyrics-draft .admin-card-title { margin-bottom: 8px; }
 .admin-lyrics-draft .admin-lyrics-preview { margin-bottom: 12px; }
+
+
+/* Link de conferência da página de origem das letras na fila administrativa. */
+.admin-source-link {
+  display: inline-flex;
+  width: fit-content;
+  margin: 0 0 10px;
+  color: #d6a5ff;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.admin-source-link:hover { color: #f0d9ff; }
+.admin-source-link:focus-visible { outline: 2px solid #c084fc; outline-offset: 3px; border-radius: 3px; }
