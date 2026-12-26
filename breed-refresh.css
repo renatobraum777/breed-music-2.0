@@ -802,3 +802,66 @@ body.expanded-player-open { overflow: hidden; }
   .lyrics-lines { scroll-behavior: auto; }
   .lyric-line { transition: none; }
 }
+
+
+/* BREED MUSIC · controls de sincronização e entrada administrativa de letras */
+.lyrics-tools {
+  display: flex;
+  justify-content: flex-end;
+  min-height: 30px;
+  margin: -5px 0 4px;
+}
+.lyrics-resume-scroll {
+  padding: 7px 11px;
+  border: 1px solid rgba(190, 139, 229, .4);
+  border-radius: 999px;
+  background: rgba(126, 34, 206, .18);
+  color: #e8d5fb;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.lyrics-resume-scroll:hover { background: rgba(126, 34, 206, .32); }
+.lyric-line {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lyric-line:focus-visible,
+.lyrics-resume-scroll:focus-visible {
+  outline: 2px solid #c084fc;
+  outline-offset: 3px;
+}
+.lyric-line-static { cursor: text; }
+.admin-lyrics-form {
+  display: grid;
+  gap: 9px;
+  max-width: 780px;
+}
+.admin-lyrics-form select,
+.admin-lyrics-form textarea { width: 100%; }
+.admin-lyrics-textarea {
+  min-height: 190px;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  line-height: 1.55;
+}
+.admin-lyrics-review {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(190, 139, 229, .16);
+}
+@media (max-width: 700px) {
+  .lyric-line { text-align: center; }
+  .admin-lyrics-review { align-items: stretch; flex-direction: column; }
+}
