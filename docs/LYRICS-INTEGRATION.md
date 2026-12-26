@@ -42,6 +42,25 @@ Exemplo:
 
 O resultado inclui apenas lyrics_plain, source_name, source_url, source_record_id e metadados de diagnóstico. A importação continua separada, em dry-run por padrão; quando aplicada, o Worker cria draft. O adaptador não inventa timestamps nem converte texto estático em letra sincronizada. A lista de seletores ainda precisa ser validada contra o HTML atual da página piloto antes de ser considerada pronta para ingestão em lote.
 
+### 3. Leitura autenticada de uma página do Letras.mus.br
+
+O Worker expõe `POST /api/admin/lyrics/source-read`, protegido pelo mesmo Bearer `INGEST_TOKEN` da ingestão administrativa. O corpo contém `song_id` e `source_url`. A rota:
+
+- aceita somente HTTPS em `letras.mus.br` ou `www.letras.mus.br`;
+- valida que a faixa exista, esteja publicada, tenha `rights_approved = true` e que o artista do primeiro segmento da URL corresponda ao artista cadastrado;
+- faz uma única leitura da página (com no máximo um redirecionamento para o mesmo domínio), User-Agent identificado, timeout de 12 segundos e limite de 15 MB;
+- extrai `.lyric-original`, remove `.viewFractions`, preserva `<br>` e parágrafos e encaminha o resultado ao importador existente;
+- cria somente `review_status = 'draft'`. Não cria timestamps nem publica a letra.
+
+Exemplo de corpo JSON:
+
+    {
+      "song_id": "UUID-DA-FAIXA",
+      "source_url": "https://www.letras.mus.br/m4rkim/new-gen-blue-lock/"
+    }
+
+A rota não é um proxy aberto: exige autenticação administrativa e restringe host, faixa e artista. Se o Letras bloquear a requisição do Worker, a rota retorna diagnóstico de falha sem criar um registro.
+
 ### 3. Descoberta de candidatos no LRCLIB
 
 scripts/lrclib-discover.mjs usa exclusivamente GET /api/v2/search do LRCLIB para comparar metadados (título, artista, álbum e duração quando disponível).
