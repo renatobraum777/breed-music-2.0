@@ -38,6 +38,14 @@ function harness() {
           artist: { name: 'M4rkim' }
         }]);
       }
+      if (url.pathname === '/rest/v1/songs' && path.includes('select=id,title,duration_seconds,artist:artists(name)')) {
+        return jsonResponse([{
+          id: SONG_ID,
+          title: 'New Gen (Blue Lock)',
+          duration_seconds: 214,
+          artist: { name: 'M4rkim' }
+        }]);
+      }
       if (url.pathname === '/rest/v1/songs') {
         return jsonResponse([{ id: SONG_ID, status: 'published', rights_approved: true }]);
       }
@@ -114,6 +122,38 @@ function adminRequest(path, body, token = 'test-ingest-token') {
     body: JSON.stringify(body)
   });
 }
+
+test('lyrics discovery catalog is admin-only and returns metadata without touching lyric records', async t => {
+  const { state, fetchMock } = harness();
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = fetchMock;
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const unauthorized = await worker.fetch(
+    new Request('https://worker.test/api/admin/lyrics/catalog'),
+    env()
+  );
+  assert.equal(unauthorized.status, 401);
+
+  const authorized = await worker.fetch(
+    new Request('https://worker.test/api/admin/lyrics/catalog', {
+      headers: { authorization: 'Bearer test-ingest-token' }
+    }),
+    env()
+  );
+  assert.equal(authorized.status, 200);
+  const payload = await authorized.json();
+  assert.equal(payload.mode, 'metadata_only');
+  assert.equal(payload.records_count, 1);
+  assert.deepEqual(payload.records[0], {
+    song_id: SONG_ID,
+    title: 'New Gen (Blue Lock)',
+    artist: 'M4rkim',
+    duration_seconds: 214
+  });
+  assert.equal(state.dbWrites, 0);
+  assert.equal(state.sourceReads, 0);
+});
 
 test('source-read imports an authorized Letras page as a persistent draft, then review unlocks verified reading', async t => {
   const { state, fetchMock } = harness();
