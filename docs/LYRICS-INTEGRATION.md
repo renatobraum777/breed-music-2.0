@@ -28,7 +28,7 @@ A ferramenta lista scripts referenciados, marcadores estruturais e possíveis UR
 
 ### 2. Adaptador HTML do Letras.mus.br
 
-scripts/letras-adapter.mjs transforma um HTML salvo da página autorizada em um lote JSON compatível com scripts/lyrics-import.mjs. Ele é offline: não faz chamadas HTTP, não executa JavaScript da página e não escreve no banco. Procura blocos inequívocos em atributos/estruturas de letra conhecidos (data-lyrics-container, itemprop=lyrics, cnt-letra e classes/IDs de letra) e, como alternativa, JSON-LD com a propriedade lyrics. Se houver ambiguidade ou nenhum bloco compatível, falha sem produzir registro.
+scripts/letras-adapter.mjs transforma um HTML salvo da página autorizada em um lote JSON compatível com scripts/lyrics-import.mjs. Ele é offline: não faz chamadas HTTP, não executa JavaScript da página e não escreve no banco. Procura blocos inequívocos em atributos/estruturas de letra conhecidos. O seletor `.lyric-original` foi confirmado no HTML real da página piloto M4RKIM – New Gen (Blue Lock), e tem prioridade; também são aceitos data-lyrics-container, itemprop=lyrics, cnt-letra e classes/IDs alternativos, além de JSON-LD com a propriedade lyrics. O adaptador remove o bloco auxiliar `.viewFractions`, preserva as quebras `<br>` e separa parágrafos `<p>`. Se houver ambiguidade ou nenhum bloco compatível, falha sem produzir registro.
 
 Exemplo:
 
