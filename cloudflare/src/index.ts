@@ -2745,7 +2745,7 @@ async function readLetrasSourceToDraft(request: Request, env: Env): Promise<Resp
 async function listLyricsDrafts(request: Request, env: Env): Promise<Response> {
   if (!isAdmin(request, env)) return json({ error: 'Não autorizado.' }, 401);
   const response = await dbRequest(env,
-    'song_lyrics?select=song_id,fetch_status,lyrics_plain,synced_lines,source_name,source_url,attribution,language,offset_ms,schema_version,version_hash,updated_at&review_status=eq.draft&fetch_status=in.(found,instrumental)&order=updated_at.desc&limit=100'
+    'song_lyrics?select=song_id,fetch_status,lyrics_plain,synced_lines,source_name,source_url,source_record_id,attribution,language,offset_ms,schema_version,version_hash,updated_at&review_status=eq.draft&fetch_status=in.(found,instrumental)&order=updated_at.desc&limit=100'
   );
   if (!response.ok) {
     console.error('Lyrics drafts read failed:', response.status, await response.text());
