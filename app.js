@@ -1371,23 +1371,42 @@
   }
 
 
-  const LYRICS_INITIAL_MESSAGE = 'Toque uma faixa publicada para buscar a letra automaticamente.';
+  const LYRICS_INITIAL_MESSAGE = 'Selecione uma faixa para visualizar a letra.';
   let lyricsAbortController = null;
   let lyricsState = { songId: null, status: 'idle', lines: [], activeIndex: -1, plainLyrics: '' };
+  const LYRICS_LOCAL_CACHE_PREFIX = 'breed:lyrics:v1:';
+  const LYRICS_LOCAL_CACHE_TTL = 24 * 60 * 60 * 1000;
 
-  function parseLrc(value) {
-    const output = [];
-    const pattern = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g;
-    String(value || '').split(/\r?\n/).forEach(line => {
-      const matches = [...line.matchAll(pattern)];
-      if (!matches.length) return;
-      const text = line.replace(pattern, '').trim();
-      matches.forEach(match => {
-        const fraction = Number('0.' + String(match[3] || '0').padEnd(3, '0'));
-        output.push({ time: Number(match[1]) * 60 + Number(match[2]) + fraction, text });
-      });
-    });
-    return output.sort((a, b) => a.time - b.time);
+  function readLyricsLocalCache(songId) {
+    try {
+      const raw = localStorage.getItem(LYRICS_LOCAL_CACHE_PREFIX + songId);
+      if (!raw) return null;
+      const entry = JSON.parse(raw);
+      if (!entry || !entry.savedAt || Date.now() - entry.savedAt > LYRICS_LOCAL_CACHE_TTL) {
+        localStorage.removeItem(LYRICS_LOCAL_CACHE_PREFIX + songId);
+        return null;
+      }
+      return entry.payload || null;
+    } catch {
+      return null;
+    }
+  }
+
+  function writeLyricsLocalCache(songId, payload) {
+    try {
+      localStorage.setItem(LYRICS_LOCAL_CACHE_PREFIX + songId, JSON.stringify({
+        savedAt: Date.now(),
+        payload
+      }));
+    } catch (_) {}
+  }
+
+  function normalizeSyncedLines(value) {
+    if (!Array.isArray(value)) return [];
+    return value
+      .filter(item => item && Number.isFinite(Number(item.t)) && typeof item.line === 'string')
+      .map(item => ({ time: Number(item.t) / 1000, text: item.line }))
+      .sort((a, b) => a.time - b.time);
   }
 
   function showLyricsMessage(message, status) {
@@ -1423,22 +1442,22 @@
     }
 
     linesNode.replaceChildren();
-    if (payload.status === 'instrumental') {
+    if (payload.fetch_status === 'instrumental') {
       statusNode.textContent = 'Esta faixa foi identificada como instrumental.';
       lyricsState.status = 'instrumental';
       return;
     }
-    if (payload.status === 'not_found') {
-      statusNode.textContent = 'Nenhuma letra disponível nesta fonte. Uma nova busca será tentada mais tarde.';
-      lyricsState.status = 'not_found';
+    if (payload.status === 'not_available' || payload.fetch_status !== 'found') {
+      statusNode.textContent = 'A letra desta faixa ainda não foi revisada ou disponibilizada.';
+      lyricsState.status = 'not_available';
       return;
     }
 
-    const synced = parseLrc(payload.synced_lyrics);
-    const plain = String(payload.plain_lyrics || '').trim();
+    const synced = normalizeSyncedLines(payload.synced_lines);
+    const plain = String(payload.lyrics_plain || '').trim();
     if (!synced.length && !plain) {
       statusNode.textContent = 'A letra ainda não está disponível.';
-      lyricsState.status = 'not_found';
+      lyricsState.status = 'not_available';
       return;
     }
 
@@ -1471,9 +1490,15 @@
       return;
     }
 
+    const cached = readLyricsLocalCache(song.id);
+    if (cached) {
+      renderLyricsPayload(cached, song.id);
+      return;
+    }
+
     const statusNode = $('#lyrics-status');
     const linesNode = $('#lyrics-lines');
-    if (statusNode) statusNode.textContent = 'Procurando letra na fonte autorizada...';
+    if (statusNode) statusNode.textContent = 'Carregando letra salva no catálogo...';
     if (linesNode) linesNode.replaceChildren();
 
     const base = getApiBase();
@@ -1491,20 +1516,17 @@
       });
       const payload = await response.json().catch(() => null);
       if (controller.signal.aborted || lyricsState.songId !== song.id) return;
-      if (!response.ok) {
-        const message = payload && payload.error ? payload.error : 'API ' + response.status;
-        const status = payload && payload.status ? payload.status : '';
-        if (status === 'provider_not_configured') {
-          showLyricsMessage('A busca automática precisa da configuração da fonte autorizada no Cloudflare.', status);
-          return;
-        }
-        throw new Error(message);
+      if (!response.ok) throw new Error(payload?.error || 'API ' + response.status);
+      if (payload && payload.status !== 'not_available' &&
+          ['found', 'instrumental'].includes(payload.fetch_status) &&
+          payload.review_status === 'verified') {
+        writeLyricsLocalCache(song.id, payload);
       }
       renderLyricsPayload(payload || {}, song.id);
     } catch (error) {
       if (error && error.name === 'AbortError') return;
-      console.warn('Falha ao buscar letras do BREED MUSIC:', error);
-      showLyricsMessage('Não foi possível carregar a letra agora. A reprodução continua normalmente.', 'error');
+      console.warn('Falha ao carregar letras do BREED MUSIC:', error);
+      showLyricsMessage('Não foi possível carregar a letra salva agora. A reprodução continua normalmente.', 'error');
     }
   }
 
