@@ -14,6 +14,8 @@ on:
       - "scripts/lyrics-source-probe.mjs"
       - "scripts/letras-adapter.mjs"
       - "scripts/letras-adapter.test.mjs"
+      - "cloudflare/src/lyrics-core.mjs"
+      - "cloudflare/src/lyrics-core.test.mjs"
       - "scripts/lyrics-import.mjs"
       - "scripts/lrclib-discover.mjs"
       - ".github/workflows/frontend-validation.yml"
@@ -28,6 +30,10 @@ on:
       - "index.html"
       - "breed-refresh.css"
       - "scripts/lyrics-source-probe.mjs"
+      - "scripts/letras-adapter.mjs"
+      - "scripts/letras-adapter.test.mjs"
+      - "cloudflare/src/lyrics-core.mjs"
+      - "cloudflare/src/lyrics-core.test.mjs"
       - "scripts/lyrics-import.mjs"
       - "scripts/lrclib-discover.mjs"
 
@@ -54,6 +60,8 @@ jobs:
           node --check scripts/lyrics-import.mjs
           node --test scripts/letras-adapter.test.mjs
           node --check scripts/lrclib-discover.mjs
+          node --check cloudflare/src/lyrics-core.mjs
+          node --test cloudflare/src/lyrics-core.test.mjs
       - name: Check required interface elements
         run: |
           grep -q 'id="expanded-player"' index.html
