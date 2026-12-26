@@ -1,0 +1,60 @@
+name: BREED MUSIC LRCLIB metadata discovery
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 6 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: breed-lyrics-discovery
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Consultar catálogo publicado do BREED
+        env:
+          BREED_API_URL: ${{ secrets.BREED_API_URL }}
+          BREED_INGEST_TOKEN: ${{ secrets.BREED_INGEST_TOKEN }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { writeFile } from 'node:fs/promises';
+          const base = (process.env.BREED_API_URL || '').replace(/\/$/, '');
+          const token = process.env.BREED_INGEST_TOKEN || '';
+          if (!base || !token) throw new Error('Configure BREED_API_URL e BREED_INGEST_TOKEN nos segredos do repositório.');
+          const response = await fetch(base + '/api/admin/lyrics/catalog', {
+            headers: { authorization: 'Bearer ' + token, accept: 'application/json' },
+            signal: AbortSignal.timeout(20000)
+          });
+          if (!response.ok) throw new Error('BREED API respondeu HTTP ' + response.status + ': ' + (await response.text()).slice(0, 500));
+          const payload = await response.json();
+          if (!Array.isArray(payload.records)) throw new Error('Resposta inesperada do catálogo de letras.');
+          await writeFile('lrclib-catalog.json', JSON.stringify({ records: payload.records }, null, 2) + '\n');
+          console.log('Faixas elegíveis para busca de metadados:', payload.records.length);
+          NODE
+
+      - name: Descobrir candidatos no LRCLIB (somente metadados)
+        run: |
+          node --check scripts/lrclib-discover.mjs
+          node scripts/lrclib-discover.mjs ./lrclib-catalog.json --output=./lrclib-candidates.json --limit=500
+
+      - name: Publicar relatório como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: breed-lrclib-candidates
+          path: lrclib-candidates.json
+          if-no-files-found: error
+          retention-days: 14
