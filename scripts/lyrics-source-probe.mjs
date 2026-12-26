@@ -11,7 +11,7 @@ if (!target) {
 let url;
 try {
   url = new URL(target);
-  if (url.protocol !== 'https:' || !/(^|\\.)letras\\.mus\\.br$/i.test(url.hostname)) {
+  if (url.protocol !== 'https:' || !/(^|\.)letras\.mus\.br$/i.test(url.hostname)) {
     throw new Error('Use uma URL HTTPS pertencente a letras.mus.br.');
   }
 } catch (error) {
@@ -29,11 +29,11 @@ const response = await fetch(url, {
 const html = await response.text();
 const scripts = [...html.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)].map(match => match[1]);
 const endpoints = [...new Set(
-  [...html.matchAll(/(?:https?:\\/\\/[^"'\\s<>]+|["']\\/(?:api|graphql|search|ajax|letra)[^"'\\s<>]*)/gi)]
+  [...html.matchAll(/(?:https?:\/\/[^"'\s<>]+|["']\/(?:api|graphql|search|ajax|letra)[^"'\s<>]*)/gi)]
     .map(match => match[0].replace(/^["']|["']$/g, ''))
 )].slice(0, 80);
 const markers = [...new Set(
-  [...html.matchAll(/(?:__NEXT_DATA__|__NUXT__|application\\/ld\\+json|graphql|api\\/|lyrics|letra)/gi)]
+  [...html.matchAll(/(?:__NEXT_DATA__|__NUXT__|application\/ld\+json|graphql|api\/|lyrics|letra)/gi)]
     .map(match => match[0])
 )];
 console.log(JSON.stringify({
@@ -42,7 +42,7 @@ console.log(JSON.stringify({
   http_status: response.status,
   content_type: response.headers.get('content-type'),
   bytes: Buffer.byteLength(html),
-  title: html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1]?.replace(/\\s+/g, ' ').trim() || null,
+  title: html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.replace(/\s+/g, ' ').trim() || null,
   script_sources: scripts.slice(0, 80),
   endpoint_candidates: endpoints,
   structural_markers: markers,
