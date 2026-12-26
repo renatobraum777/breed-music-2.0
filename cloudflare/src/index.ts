@@ -2621,7 +2621,6 @@ async function importLyricsBatch(request: Request, env: Env): Promise<Response> 
     normalized.push({
       song_id: songId,
       fetch_status: fetchStatus,
-      review_status: 'draft',
       lyrics_plain: plain,
       synced_lines: synced,
       match_confidence: confidence,
