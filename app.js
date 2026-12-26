@@ -1375,7 +1375,7 @@
   let lyricsAbortController = null;
   let lyricsState = { songId: null, status: 'idle', lines: [], activeIndex: -1, plainLyrics: '' };
   const LYRICS_LOCAL_CACHE_PREFIX = 'breed:lyrics:v1:';
-  const LYRICS_LOCAL_CACHE_TTL = 24 * 60 * 60 * 1000;
+  const LYRICS_LOCAL_CACHE_TTL = 60 * 60 * 1000;
 
   function readLyricsLocalCache(songId) {
     try {
