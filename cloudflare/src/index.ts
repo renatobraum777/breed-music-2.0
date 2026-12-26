@@ -2658,7 +2658,7 @@ async function syncMissingLyrics(env: Env) {
 
   const songsResponse = await dbRequest(
     env,
-    'songs?select=id&status=eq.published&rights_approved=eq.true&order=published_at.desc&limit=20'
+    'songs?select=id&status=eq.published&rights_approved=eq.true&order=published_at.desc&limit=500'
   );
   if (!songsResponse.ok) throw new Error('Lyrics queue song scan failed: ' + songsResponse.status + ' ' + await songsResponse.text());
   const songs = await songsResponse.json() as Array<{ id: string }>;
