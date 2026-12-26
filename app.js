@@ -157,8 +157,11 @@
     adminToken: '',
     adminArtists: [],
     adminCandidates: [],
-    adminLoading: false
+    adminLoading: false,
+    adminLyricsDrafts: []
   };
+
+  let adminLyricsTiming = null;
 
   const audio = new Audio();
   audio.preload = 'metadata';
@@ -946,6 +949,102 @@
       </article>`
     ).join('');
 
+    const lyricTracks = state.catalog
+      .filter(song => song && song.id && song.status === 'published')
+      .sort((a, b) => String(a.title).localeCompare(String(b.title), 'pt-BR'));
+    const lyricTrackOptions = lyricTracks.map(song =>
+      `<option value="${html(song.id)}">${html(song.title)} · ${html(song.artist)}</option>`
+    ).join('');
+
+    const lyricsDraftCards = state.adminLyricsDrafts.map(draft => {
+      const song = state.catalog.find(item => String(item.id) === String(draft.song_id));
+      const title = song ? song.title + ' · ' + song.artist : 'Faixa ' + draft.song_id;
+      const synced = Array.isArray(draft.synced_lines) ? draft.synced_lines : [];
+      const syncedPreview = synced.map(item => {
+        const time = Math.max(0, Number(item.t) || 0);
+        const minutes = Math.floor(time / 60000);
+        const seconds = Math.floor((time % 60000) / 1000);
+        const millis = Math.floor(time % 1000);
+        return '[' + String(minutes).padStart(2, '0') + ':' +
+          String(seconds).padStart(2, '0') + '.' + String(millis).padStart(3, '0') +
+          '] ' + String(item.line || '');
+      }).join('\n');
+      const preview = synced.length ? syncedPreview : (draft.lyrics_plain ||
+        (draft.fetch_status === 'instrumental' ? 'Faixa marcada como instrumental.' : 'Sem conteúdo de prévia.'));
+      const offset = Number.isInteger(Number(draft.offset_ms)) ? Number(draft.offset_ms) : 0;
+      const sourceUrl = safeExternalUrl(draft.source_url);
+      const sourceLink = sourceUrl
+        ? `<a class="admin-source-link" href="${html(sourceUrl)}" target="_blank" rel="noopener noreferrer">Abrir página de origem</a>`
+        : '';
+      const canSynchronize = draft.fetch_status === 'found' &&
+        (Boolean(draft.lyrics_plain) || synced.length > 0);
+      const hasAudio = Boolean(song && hasPlayableAudio(song));
+      const timingButton = canSynchronize
+        ? `<button class="secondary-button" type="button" data-admin-action="open-lyrics-timing" data-song-id="${html(draft.song_id)}" ${hasAudio ? '' : 'disabled title="Esta faixa ainda não tem áudio reproduzível."'}>${synced.length ? 'Ajustar sincronização' : 'Sincronizar linhas com o áudio'}</button>`
+        : '';
+      return `<article class="admin-lyrics-draft">
+        <div class="admin-card-title"><strong>${html(title)}</strong><span class="pill muted">Rascunho</span></div>
+        <p class="admin-muted">Fonte: ${html(draft.source_name || 'não informada')} · Ajuste: ${offset > 0 ? '+' : ''}${offset} ms · ${html(draft.updated_at || '')}</p>
+        ${sourceLink}
+        <pre class="admin-lyrics-preview">${html(preview)}</pre>
+        <div class="admin-lyrics-draft-actions">
+          ${timingButton}
+          <button class="secondary-button" type="button" data-admin-action="verify-lyrics" data-song-id="${html(draft.song_id)}">Confirmar revisão e liberar letra</button>
+        </div>
+      </article>`;
+    }).join('');
+
+    const timingSong = adminLyricsTiming
+      ? state.catalog.find(item => String(item.id) === String(adminLyricsTiming.song_id))
+      : null;
+    const timingAudioUrl = safeExternalUrl(timingSong?.audio_url);
+    const formatLyricTimestamp = value => {
+      const time = Math.max(0, Math.round(Number(value) || 0));
+      const minutes = Math.floor(time / 60000);
+      const seconds = Math.floor((time % 60000) / 1000);
+      const millis = time % 1000;
+      return String(minutes).padStart(2, '0') + ':' +
+        String(seconds).padStart(2, '0') + '.' +
+        String(millis).padStart(3, '0');
+    };
+    const timingLinesHtml = adminLyricsTiming
+      ? adminLyricsTiming.lines.map((line, index) => `
+        <li class="admin-lyrics-timing-row ${line.t == null ? '' : 'is-marked'}" data-admin-lyric-row="${index}">
+          <span class="admin-lyrics-timing-text">${html(line.line)}</span>
+          <span class="admin-lyrics-timing-time" data-admin-time-label="${index}">${line.t == null ? 'Pendente' : formatLyricTimestamp(line.t)}</span>
+          <button class="secondary-button" type="button" data-admin-action="mark-lyrics-line" data-line-index="${index}">${line.t == null ? 'Marcar neste ponto' : 'Marcar novamente'}</button>
+        </li>`).join('')
+      : '';
+    const nextTimingIndex = adminLyricsTiming
+      ? adminLyricsTiming.lines.findIndex(line => line.t == null)
+      : -1;
+    const timingPanel = adminLyricsTiming
+      ? `<section class="admin-lyrics-timing">
+          <div class="admin-card-title">
+            <strong>Sincronizar: ${html(timingSong ? timingSong.title + ' · ' + timingSong.artist : 'Faixa')}</strong>
+            <span class="pill muted">${adminLyricsTiming.lines.filter(line => line.t != null).length}/${adminLyricsTiming.lines.length} linhas marcadas</span>
+          </div>
+          <p class="admin-muted">Reproduza o áudio e marque cada linha no instante em que ela começa. Use “Marcar próxima linha” para seguir a letra em ordem; também é possível corrigir uma linha individual.</p>
+          ${timingAudioUrl
+            ? `<audio id="admin-lyrics-timing-audio" class="admin-lyrics-timing-audio" controls preload="metadata" src="${html(timingAudioUrl)}"></audio>`
+            : '<p class="admin-muted">Esta faixa não possui um áudio reproduzível.</p>'}
+          <div class="admin-lyrics-timing-controls">
+            <button class="button-primary" type="button" data-admin-action="mark-next-lyrics-line" id="admin-lyrics-mark-next" ${nextTimingIndex < 0 || !timingAudioUrl ? 'disabled' : ''}>
+              ${nextTimingIndex < 0 ? 'Todas as linhas marcadas' : 'Marcar próxima linha (' + (nextTimingIndex + 1) + '/' + adminLyricsTiming.lines.length + ')'}
+            </button>
+            <label class="admin-lyrics-timing-offset">
+              <span>Ajuste fino (ms)</span>
+              <input id="admin-lyrics-timing-offset" type="number" min="-30000" max="30000" step="1" value="${Number(adminLyricsTiming.offset_ms) || 0}">
+            </label>
+          </div>
+          <ol class="admin-lyrics-timing-list">${timingLinesHtml}</ol>
+          <div class="admin-lyrics-timing-footer">
+            <button class="secondary-button" type="button" data-admin-action="cancel-lyrics-timing">Cancelar</button>
+            <button class="button-primary" type="button" data-admin-action="save-lyrics-timing" ${nextTimingIndex >= 0 ? 'disabled' : ''}>Salvar sincronização como rascunho</button>
+          </div>
+        </section>`
+      : '';
+
     const candidateCards = state.adminCandidates.map(song => {
       const artist = song.artist?.name || 'Artista';
       const isApproved = song.status === 'approved' && song.rights_approved;
@@ -1060,6 +1159,43 @@
         </div>
       </div>
 
+      <div class="admin-section admin-lyrics-editor">
+        <div class="section-heading">
+          <div>
+            <h3>Adicionar ou corrigir letra</h3>
+            <p>Informe uma página do Letras.mus.br para o Worker extrair a letra automaticamente. Sem URL, você pode colar texto estático ou LRC. Todo conteúdo entra como rascunho e exige revisão.</p>
+          </div>
+        </div>
+        <form id="admin-lyrics-form" class="admin-lyrics-form">
+          <label class="field-label" for="admin-lyrics-song">Faixa publicada</label>
+          <select id="admin-lyrics-song" class="text-field" required>
+            <option value="">Selecione uma faixa do catálogo</option>
+            ${lyricTrackOptions}
+          </select>
+          <label class="field-label" for="admin-lyrics-format">Formato da letra</label>
+          <select id="admin-lyrics-format" class="text-field">
+            <option value="lrc">LRC · linhas sincronizadas</option>
+            <option value="plain">Texto estático</option>
+          </select>
+          <label class="field-label" for="admin-lyrics-offset">Ajuste de sincronização do LRC (ms)</label>
+          <input id="admin-lyrics-offset" class="text-field" type="number" min="-30000" max="30000" step="1" value="0">
+          <small class="admin-muted">Aplica-se somente a linhas com timestamps LRC. Texto extraído de uma página é estático até receber timestamps.</small>
+          <label class="field-label" for="admin-lyrics-source-url">Página da letra em Letras.mus.br (opcional)</label>
+          <input id="admin-lyrics-source-url" class="text-field" type="url" placeholder="https://www.letras.mus.br/...">
+          <small class="admin-muted">Quando a URL estiver preenchida, o Worker fará a leitura automática e ignorará o campo manual abaixo.</small>
+          <label class="field-label" for="admin-lyrics-source-name">Fonte / crédito da importação manual</label>
+          <input id="admin-lyrics-source-name" class="text-field" type="text" maxlength="120" value="Edição manual BREED MUSIC" placeholder="Ex.: Letras.mus.br">
+          <label class="field-label" for="admin-lyrics-content">Conteúdo da letra</label>
+          <textarea id="admin-lyrics-content" class="text-field admin-lyrics-textarea" rows="10" placeholder="Use este campo somente quando não informar uma URL. Ex.: [00:12.50] Primeira linha"></textarea>
+          <button class="button-primary" type="submit" ${lyricTrackOptions ? '' : 'disabled'}>Importar como rascunho</button>
+        </form>
+        <div class="admin-lyrics-drafts">
+          <h4>Rascunhos aguardando revisão (${state.adminLyricsDrafts.length})</h4>
+          ${lyricsDraftCards || '<p class="admin-muted">Nenhum rascunho aguardando revisão.</p>'}
+        </div>
+        ${timingPanel}
+      </div>
+
       <p class="admin-footnote">
         O catálogo público recebe apenas áudio autorizado e publicado no Supabase Storage. A sincronização coleta metadados; o player reproduz os arquivos armazenados, sem vídeo incorporado.
       </p>
@@ -1150,6 +1286,233 @@
     return payload;
   }
 
+  async function importAdminLyrics(event) {
+    event.preventDefault();
+    const songId = $('#admin-lyrics-song')?.value || '';
+    const format = $('#admin-lyrics-format')?.value || 'lrc';
+    const content = $('#admin-lyrics-content')?.value.trim() || '';
+    const sourceUrl = $('#admin-lyrics-source-url')?.value.trim() || '';
+    const manualSourceName = $('#admin-lyrics-source-name')?.value.trim() || 'Edição manual BREED MUSIC';
+    const offsetMs = Number($('#admin-lyrics-offset')?.value || 0);
+    const song = state.catalog.find(item => String(item.id) === songId);
+
+    if (!song) {
+      toast('Selecione uma faixa publicada do catálogo.');
+      return;
+    }
+
+    try {
+      if (sourceUrl) {
+        let parsedSource;
+        try {
+          parsedSource = new URL(sourceUrl);
+        } catch {
+          toast('Informe uma URL válida do Letras.mus.br.');
+          return;
+        }
+        if (parsedSource.protocol !== 'https:' ||
+            !['letras.mus.br', 'www.letras.mus.br'].includes(parsedSource.hostname.toLowerCase())) {
+          toast('A leitura automática aceita somente páginas HTTPS de letras.mus.br.');
+          return;
+        }
+
+        const result = await adminRequest('/api/admin/lyrics/source-read', {
+          method: 'POST',
+          body: JSON.stringify({ song_id: songId, source_url: parsedSource.toString() })
+        });
+        if (Number(result.imported) !== 1) {
+          if (Number(result.skipped_protected) > 0) {
+            throw new Error('Já existe uma letra verificada ou rejeitada para esta faixa. Ela foi preservada, sem sobrescrita.');
+          }
+          const detail = Array.isArray(result.errors) && result.errors.length
+            ? result.errors.map(item => item.error).filter(Boolean).join(' ')
+            : 'A página foi lida, mas nenhum rascunho novo foi criado.';
+          throw new Error(detail);
+        }
+        toast('Página lida. A letra foi salva como rascunho; confira o texto e a faixa antes de liberar.');
+        await loadAdminData();
+        return;
+      }
+
+      if (!content) {
+        toast('Informe a página do Letras.mus.br ou cole o conteúdo da letra.');
+        return;
+      }
+      if (!Number.isInteger(offsetMs) || offsetMs < -30000 || offsetMs > 30000) {
+        toast('O ajuste precisa ser um número inteiro entre -30000 e 30000 ms.');
+        return;
+      }
+      if (format === 'lrc' && !/\[\d{1,2}:\d{2}(?:[.]\d{1,3})?\]/.test(content)) {
+        toast('Esse conteúdo não parece estar em formato LRC com marcações de tempo.');
+        return;
+      }
+
+      await adminRequest('/api/admin/lyrics/import', {
+        method: 'POST',
+        body: JSON.stringify({
+          records: [{
+            song_id: songId,
+            source_name: manualSourceName,
+            attribution: manualSourceName,
+            offset_ms: offsetMs,
+            language: 'pt',
+            ...(format === 'lrc' ? { lyrics_lrc: content } : { lyrics_plain: content })
+          }]
+        })
+      });
+      toast('Letra salva como rascunho. Confira a prévia na fila de revisão.');
+      await loadAdminData();
+    } catch (error) {
+      toast(error.message || 'Não foi possível salvar a letra.');
+    }
+  }
+
+  function stopAdminLyricsTimingAudio() {
+    const timingAudio = $('#admin-lyrics-timing-audio');
+    if (timingAudio) {
+      timingAudio.pause();
+      timingAudio.removeAttribute('src');
+      timingAudio.load();
+    }
+  }
+
+  function openAdminLyricsTiming(songId) {
+    const draft = state.adminLyricsDrafts.find(item => String(item.song_id) === String(songId));
+    const song = state.catalog.find(item => String(item.id) === String(songId));
+    if (!draft || !song || !hasPlayableAudio(song)) {
+      toast('Esta faixa ainda não tem áudio reproduzível para sincronizar.');
+      return;
+    }
+    const synced = Array.isArray(draft.synced_lines) ? draft.synced_lines : [];
+    const lines = synced.length
+      ? synced.map(item => ({ t: item.t != null && Number.isSafeInteger(Number(item.t)) ? Number(item.t) : null, line: String(item.line || '') }))
+      : String(draft.lyrics_plain || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => ({ t: null, line }));
+    if (!lines.length || lines.some(line => !line.line)) {
+      toast('Este rascunho não contém linhas de texto para sincronizar.');
+      return;
+    }
+    stopAdminLyricsTimingAudio();
+    audio.pause();
+    adminLyricsTiming = {
+      song_id: String(songId),
+      lyrics_plain: draft.lyrics_plain || null,
+      source_name: draft.source_name || 'Edição manual BREED MUSIC',
+      source_url: draft.source_url || null,
+      source_record_id: draft.source_record_id || null,
+      attribution: draft.attribution || draft.source_name || 'Edição manual BREED MUSIC',
+      language: draft.language || 'pt',
+      offset_ms: Number.isInteger(Number(draft.offset_ms)) ? Number(draft.offset_ms) : 0,
+      lines
+    };
+    render();
+  }
+
+  function markAdminLyricsLine(index) {
+    if (!adminLyricsTiming || !Number.isInteger(index) ||
+        index < 0 || index >= adminLyricsTiming.lines.length) return;
+    const timingAudio = $('#admin-lyrics-timing-audio');
+    if (!timingAudio || timingAudio.readyState < 1 || !Number.isFinite(timingAudio.currentTime)) {
+      toast('Aguarde o áudio carregar antes de marcar uma linha.');
+      return;
+    }
+    const line = adminLyricsTiming.lines[index];
+    line.t = Math.max(0, Math.round(timingAudio.currentTime * 1000));
+    const timeLabel = appView.querySelector('[data-admin-time-label="' + index + '"]');
+    if (timeLabel) {
+      const minutes = Math.floor(line.t / 60000);
+      const seconds = Math.floor((line.t % 60000) / 1000);
+      const millis = line.t % 1000;
+      timeLabel.textContent = String(minutes).padStart(2, '0') + ':' +
+        String(seconds).padStart(2, '0') + '.' + String(millis).padStart(3, '0');
+    }
+    const row = appView.querySelector('[data-admin-lyric-row="' + index + '"]');
+    if (row) {
+      row.classList.add('is-marked');
+      const button = row.querySelector('[data-admin-action="mark-lyrics-line"]');
+      if (button) button.textContent = 'Marcar novamente';
+    }
+    const nextIndex = adminLyricsTiming.lines.findIndex(item => item.t == null);
+    const nextButton = $('#admin-lyrics-mark-next');
+    if (nextButton) {
+      nextButton.disabled = nextIndex < 0;
+      nextButton.textContent = nextIndex < 0
+        ? 'Todas as linhas marcadas'
+        : 'Marcar próxima linha (' + (nextIndex + 1) + '/' + adminLyricsTiming.lines.length + ')';
+    }
+    const saveButton = appView.querySelector('[data-admin-action="save-lyrics-timing"]');
+    if (saveButton) saveButton.disabled = nextIndex >= 0;
+  }
+
+  async function saveAdminLyricsTiming() {
+    if (!adminLyricsTiming) return;
+    const offsetMs = Number($('#admin-lyrics-timing-offset')?.value || 0);
+    if (!Number.isInteger(offsetMs) || offsetMs < -30000 || offsetMs > 30000) {
+      toast('O ajuste fino precisa ser um inteiro entre -30000 e 30000 ms.');
+      return;
+    }
+    const lines = adminLyricsTiming.lines;
+    if (!lines.length || lines.some(line => !Number.isSafeInteger(line.t) || line.t < 0)) {
+      toast('Marque todas as linhas antes de salvar a sincronização.');
+      return;
+    }
+    for (let index = 1; index < lines.length; index++) {
+      if (lines[index].t < lines[index - 1].t) {
+        toast('Os tempos precisam seguir a ordem das linhas. Corrija as marcações fora de ordem.');
+        return;
+      }
+    }
+    const timingAudio = $('#admin-lyrics-timing-audio');
+    if (timingAudio && Number.isFinite(timingAudio.duration) &&
+        lines.some(line => line.t > Math.ceil(timingAudio.duration * 1000))) {
+      toast('Uma das marcações ultrapassa a duração do áudio.');
+      return;
+    }
+    try {
+      const result = await adminRequest('/api/admin/lyrics/import', {
+        method: 'POST',
+        body: JSON.stringify({
+          records: [{
+            song_id: adminLyricsTiming.song_id,
+            lyrics_plain: adminLyricsTiming.lyrics_plain,
+            synced_lines: lines.map(line => ({ t: line.t, line: line.line })),
+            offset_ms: offsetMs,
+            source_name: adminLyricsTiming.source_name,
+            source_url: adminLyricsTiming.source_url,
+            source_record_id: adminLyricsTiming.source_record_id,
+            attribution: adminLyricsTiming.attribution,
+            language: adminLyricsTiming.language
+          }]
+        })
+      });
+      if (Number(result.imported) !== 1) {
+        throw new Error(Number(result.skipped_protected) > 0
+          ? 'Este rascunho já foi verificado ou rejeitado e não pode ser sobrescrito.'
+          : 'A sincronização não foi salva. Confira a faixa e tente novamente.');
+      }
+      stopAdminLyricsTimingAudio();
+      adminLyricsTiming = null;
+      toast('Sincronização salva como rascunho. Confira as linhas antes de liberar.');
+      await loadAdminData();
+    } catch (error) {
+      toast(error.message || 'Não foi possível salvar a sincronização.');
+    }
+  }
+
+  async function verifyAdminLyrics(songId) {
+    if (!songId || !window.confirm('Você conferiu a faixa e o texto? Linhas com timestamps acompanham o áudio; texto sem timestamps será exibido como letra estática. A letra ficará visível no player após a confirmação.')) return;
+    try {
+      await adminRequest('/api/admin/lyrics/review', {
+        method: 'POST',
+        body: JSON.stringify({ song_id: songId, review_status: 'verified' })
+      });
+      clearLyricsLocalCache(songId);
+      toast('Letra revisada e liberada para o player.');
+      await loadAdminData();
+    } catch (error) {
+      toast(error.message || 'Não foi possível liberar a letra.');
+    }
+  }
+
   async function createArtist(event) {
     event.preventDefault();
 
@@ -1181,20 +1544,42 @@
     state.adminLoading = true;
 
     try {
-      const [artists, candidates] = await Promise.all([
+      const results = await Promise.allSettled([
         adminRequest('/api/admin/artists'),
-        adminRequest('/api/admin/candidates')
+        adminRequest('/api/admin/candidates'),
+        adminRequest('/api/admin/lyrics/drafts')
       ]);
+      const [artistsResult, candidatesResult, lyricsResult] = results;
+      const failures = results
+        .map((result, index) => result.status === 'rejected'
+          ? { area: ['artistas', 'músicas pendentes', 'rascunhos de letras'][index], error: result.reason }
+          : null)
+        .filter(Boolean);
 
-      state.adminArtists = Array.isArray(artists) ? artists : [];
-      state.adminCandidates = Array.isArray(candidates) ? candidates : [];
-    } catch (error) {
-      if (error.status === 401 || /não autorizado/i.test(error.message)) {
+      if (artistsResult.status === 'fulfilled') {
+        state.adminArtists = Array.isArray(artistsResult.value) ? artistsResult.value : [];
+      }
+      if (candidatesResult.status === 'fulfilled') {
+        state.adminCandidates = Array.isArray(candidatesResult.value) ? candidatesResult.value : [];
+      }
+      if (lyricsResult.status === 'fulfilled') {
+        state.adminLyricsDrafts = Array.isArray(lyricsResult.value) ? lyricsResult.value : [];
+      }
+
+      const unauthorized = failures.some(item =>
+        item.error?.status === 401 || /não autorizado/i.test(item.error?.message || '')
+      );
+      if (unauthorized) {
         state.adminToken = '';
         state.adminArtists = [];
         state.adminCandidates = [];
+        state.adminLyricsDrafts = [];
+        toast('Sessão administrativa expirada. Conecte-se novamente.');
+      } else if (failures.length) {
+        toast('Gestão carregada parcialmente. Falha em: ' +
+          failures.map(item => item.area).join(', ') + '. Os outros dados continuam disponíveis.');
       }
-
+    } catch (error) {
       toast(error.message || 'Não foi possível carregar a gestão.');
     } finally {
       state.adminLoading = false;
@@ -1316,7 +1701,11 @@
   }
 
   function render() {
-    $$('.nav-link').forEach(button => {
+    if (state.page !== 'admin' && adminLyricsTiming) {
+      stopAdminLyricsTimingAudio();
+      adminLyricsTiming = null;
+    }
+    $('.nav-link').forEach(button => {
       button.classList.toggle('is-active', button.dataset.page === state.page);
     });
 
@@ -1370,6 +1759,378 @@
     ).join('');
   }
 
+
+  const LYRICS_INITIAL_MESSAGE = 'Selecione uma faixa para visualizar a letra.';
+  let lyricsAbortController = null;
+  let lyricsAnimationFrame = 0;
+  let lyricsState = {
+    songId: null, status: 'idle', lines: [], activeIndex: -1,
+    plainLyrics: '', offsetMs: 0, autoScrollPaused: false
+  };
+  const LYRICS_LOCAL_CACHE_PREFIX = 'breed:lyrics:v2:';
+  const LYRICS_LOCAL_CACHE_TTL = 60 * 60 * 1000;
+
+  function readLyricsLocalCache(songId) {
+    try {
+      // Descarta o cache anterior à adoção de ETag e versionamento.
+      localStorage.removeItem('breed:lyrics:v1:' + songId);
+      const raw = localStorage.getItem(LYRICS_LOCAL_CACHE_PREFIX + songId);
+      if (!raw) return null;
+      const entry = JSON.parse(raw);
+      if (!entry || !entry.savedAt || Date.now() - entry.savedAt > LYRICS_LOCAL_CACHE_TTL) {
+        localStorage.removeItem(LYRICS_LOCAL_CACHE_PREFIX + songId);
+        return null;
+      }
+      return entry.payload ? entry : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function writeLyricsLocalCache(songId, payload, etag) {
+    try {
+      localStorage.setItem(LYRICS_LOCAL_CACHE_PREFIX + songId, JSON.stringify({
+        savedAt: Date.now(),
+        etag: etag || payload.version_hash || null,
+        payload
+      }));
+    } catch (_) {}
+  }
+
+  function clearLyricsLocalCache(songId) {
+    try {
+      localStorage.removeItem(LYRICS_LOCAL_CACHE_PREFIX + songId);
+      localStorage.removeItem('breed:lyrics:v1:' + songId);
+    } catch (_) {}
+  }
+
+  function normalizeSyncedLines(value, offsetMs = 0) {
+    if (!Array.isArray(value)) return [];
+    const offset = Number.isInteger(Number(offsetMs)) ? Number(offsetMs) : 0;
+    return value
+      .filter(item => item && Number.isFinite(Number(item.t)) && typeof item.line === 'string')
+      .map(item => ({
+        time: Math.max(0, (Number(item.t) + offset) / 1000),
+        text: item.line
+      }))
+      .sort((a, b) => a.time - b.time);
+  }
+
+  function showLyricsMessage(message, status) {
+    lyricsState.status = status || 'idle';
+    lyricsState.lines = [];
+    lyricsState.plainLyrics = '';
+    lyricsState.activeIndex = -1;
+    const statusNode = $('#lyrics-status');
+    const linesNode = $('#lyrics-lines');
+    if (statusNode) {
+      statusNode.textContent = message;
+      statusNode.dataset.state = lyricsState.status;
+    }
+    if (linesNode) linesNode.replaceChildren();
+    const resumeButton = $('#lyrics-resume-scroll');
+    if (resumeButton) resumeButton.hidden = true;
+    const source = $('#lyrics-source');
+    if (source) {
+      source.hidden = true;
+      source.removeAttribute('href');
+    }
+  }
+
+  function renderLyricsPayload(payload, songId) {
+    if (lyricsState.songId !== songId) return;
+    const statusNode = $('#lyrics-status');
+    const linesNode = $('#lyrics-lines');
+    const source = $('#lyrics-source');
+    if (!statusNode || !linesNode) return;
+
+    statusNode.dataset.state = 'loading';
+    const sourceName = String(payload.source_name || payload.attribution || 'Letras.mus.br');
+    const sourceUrl = safeExternalUrl(payload.source_url);
+    if (source) {
+      source.textContent = 'Fonte: ' + sourceName;
+      source.hidden = false;
+      if (sourceUrl) source.href = sourceUrl;
+      else source.removeAttribute('href');
+    }
+
+    linesNode.replaceChildren();
+    if (payload.fetch_status === 'instrumental') {
+      statusNode.textContent = 'Esta faixa foi identificada como instrumental.';
+      lyricsState.status = 'instrumental';
+      statusNode.dataset.state = 'instrumental';
+      return;
+    }
+    if (payload.status === 'not_available' || payload.fetch_status !== 'found') {
+      statusNode.textContent = 'A letra desta faixa ainda não foi revisada ou disponibilizada.';
+      lyricsState.status = 'not_available';
+      statusNode.dataset.state = 'unavailable';
+      return;
+    }
+
+    lyricsState.offsetMs = Number.isInteger(Number(payload.offset_ms)) ? Number(payload.offset_ms) : 0;
+    const synced = normalizeSyncedLines(payload.synced_lines, lyricsState.offsetMs);
+    const plain = String(payload.lyrics_plain || '').trim();
+    if (!synced.length && !plain) {
+      statusNode.textContent = 'A letra ainda não está disponível.';
+      lyricsState.status = 'not_available';
+      statusNode.dataset.state = 'unavailable';
+      return;
+    }
+
+    lyricsState.status = 'found';
+    lyricsState.lines = synced;
+    lyricsState.plainLyrics = plain;
+    lyricsState.activeIndex = -1;
+    statusNode.textContent = synced.length
+      ? 'LETRA SINCRONIZADA · ACOMPANHANDO A MÚSICA'
+      : 'LETRA · SEM SINCRONIZAÇÃO';
+    statusNode.dataset.state = synced.length ? 'synced' : 'plain';
+
+    const textLines = synced.length ? synced.map(line => line.text) : plain.split(/\r?\n/);
+    textLines.forEach((text, index) => {
+      const node = document.createElement(synced.length ? 'button' : 'p');
+      node.className = synced.length ? 'lyric-line' : 'lyric-line lyric-line-static';
+      node.dataset.lyricIndex = String(index);
+      if (synced.length) {
+        node.type = 'button';
+        node.dataset.seekTime = String(synced[index].time);
+        node.setAttribute('aria-label', 'Ir para ' + text);
+      }
+      node.textContent = text || '\u00a0';
+      linesNode.appendChild(node);
+    });
+    if (synced.length) {
+      updateActiveLyric(true);
+      startLyricsAnimation();
+    }
+  }
+
+  async function loadTrackLyrics(song) {
+    if (lyricsAbortController) lyricsAbortController.abort();
+    lyricsAbortController = null;
+    lyricsState = {
+      songId: song ? song.id : null, status: 'loading', lines: [],
+      activeIndex: -1, plainLyrics: '', offsetMs: 0, autoScrollPaused: false
+    };
+    const resumeButton = $('#lyrics-resume-scroll');
+    if (resumeButton) resumeButton.hidden = true;
+
+    if (!song) {
+      showLyricsMessage(LYRICS_INITIAL_MESSAGE);
+      return;
+    }
+
+    const cached = readLyricsLocalCache(song.id);
+    if (cached) {
+      renderLyricsPayload(cached.payload, song.id);
+      const statusNode = $('#lyrics-status');
+      if (statusNode) statusNode.textContent = 'Letra salva localmente · verificando atualizações...';
+    }
+
+    const statusNode = $('#lyrics-status');
+    const linesNode = $('#lyrics-lines');
+    if (statusNode) {
+      statusNode.textContent = cached
+        ? 'Letra salva localmente · verificando atualizações...'
+        : 'Carregando letra salva no catálogo...';
+      statusNode.dataset.state = 'loading';
+    }
+    if (!cached && linesNode) linesNode.replaceChildren();
+
+    const base = getApiBase();
+    if (!base) {
+      if (cached) {
+        if (statusNode) {
+          statusNode.textContent = 'Sem conexão com a API. Exibindo a última versão salva neste navegador.';
+          statusNode.dataset.state = 'stale';
+        }
+      } else {
+        showLyricsMessage('A API do BREED MUSIC não está configurada neste ambiente.', 'error');
+      }
+      return;
+    }
+
+    const controller = new AbortController();
+    lyricsAbortController = controller;
+    try {
+      const requestHeaders = { accept: 'application/json' };
+      if (cached?.etag) requestHeaders['if-none-match'] = cached.etag;
+      const response = await fetch(base + '/api/lyrics/' + encodeURIComponent(song.id), {
+        headers: requestHeaders,
+        cache: 'no-store',
+        signal: controller.signal
+      });
+      if (controller.signal.aborted || lyricsState.songId !== song.id) return;
+      if (response.status === 304 && cached) {
+        renderLyricsPayload(cached.payload, song.id);
+        return;
+      }
+      if ([403, 404, 410].includes(response.status)) {
+        clearLyricsLocalCache(song.id);
+        showLyricsMessage('Esta faixa não está disponível para exibir letras.', 'not_available');
+        return;
+      }
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(payload?.error || 'API ' + response.status);
+      if (payload && payload.status !== 'not_available' &&
+          ['found', 'instrumental'].includes(payload.fetch_status) &&
+          payload.review_status === 'verified') {
+        writeLyricsLocalCache(song.id, payload, response.headers.get('etag'));
+      } else {
+        clearLyricsLocalCache(song.id);
+      }
+      renderLyricsPayload(payload || {}, song.id);
+    } catch (error) {
+      if (error && error.name === 'AbortError') return;
+      console.warn('Falha ao carregar letras do BREED MUSIC:', error);
+      if (cached && lyricsState.status === 'found') {
+        const statusNode = $('#lyrics-status');
+        if (statusNode) {
+          statusNode.textContent = 'Sem conexão para atualizar. Exibindo a última versão salva neste navegador.';
+          statusNode.dataset.state = 'stale';
+        }
+      } else {
+        showLyricsMessage('Não foi possível carregar a letra agora. A reprodução continua normalmente.', 'error');
+      }
+    }
+  }
+
+  function pauseLyricsAutoScroll() {
+    if (lyricsState.status !== 'found' || !lyricsState.lines.length) return;
+    lyricsState.autoScrollPaused = true;
+    const button = $('#lyrics-resume-scroll');
+    if (button) button.hidden = false;
+  }
+
+  function resumeLyricsAutoScroll(scrollNow = true) {
+    lyricsState.autoScrollPaused = false;
+    const button = $('#lyrics-resume-scroll');
+    if (button) button.hidden = true;
+    if (scrollNow) updateActiveLyric(true);
+  }
+
+  function stopLyricsAnimation() {
+    if (lyricsAnimationFrame) cancelAnimationFrame(lyricsAnimationFrame);
+    lyricsAnimationFrame = 0;
+  }
+
+  function startLyricsAnimation() {
+    stopLyricsAnimation();
+    if (audio.paused || lyricsState.status !== 'found') return;
+    const tick = () => {
+      if (audio.paused || lyricsState.status !== 'found' || $('#expanded-player')?.hidden) {
+        lyricsAnimationFrame = 0;
+        return;
+      }
+      updateActiveLyric(false);
+      lyricsAnimationFrame = requestAnimationFrame(tick);
+    };
+    lyricsAnimationFrame = requestAnimationFrame(tick);
+  }
+
+  function updateActiveLyric(forceScroll) {
+    if (lyricsState.status !== 'found' || !lyricsState.lines.length) return;
+    const time = Number(audio.currentTime) || 0;
+    const targetTime = time + 0.04;
+    let low = 0;
+    let high = lyricsState.lines.length - 1;
+    let active = -1;
+    while (low <= high) {
+      const middle = (low + high) >> 1;
+      if (lyricsState.lines[middle].time <= targetTime) {
+        active = middle;
+        low = middle + 1;
+      } else {
+        high = middle - 1;
+      }
+    }
+    if (active === lyricsState.activeIndex && !forceScroll) return;
+    lyricsState.activeIndex = active;
+    const box = $('#lyrics-lines');
+    if (!box) return;
+    box.querySelectorAll('.lyric-line').forEach((node, index) => {
+      const current = index === active;
+      node.classList.toggle('is-active', current);
+      if (current) node.setAttribute('aria-current', 'true');
+      else node.removeAttribute('aria-current');
+    });
+    if (active >= 0 && !lyricsState.autoScrollPaused) {
+      const currentLine = box.querySelector('[data-lyric-index="' + active + '"]');
+      if (currentLine && !$('#expanded-player')?.hidden) {
+        const top = currentLine.offsetTop - box.offsetTop - box.clientHeight * 0.38;
+        box.scrollTo({ top: Math.max(0, top), behavior: forceScroll ? 'auto' : 'smooth' });
+      }
+    }
+  }
+
+  function updateMediaSessionMetadata() {
+    if (typeof navigator === 'undefined' || !navigator.mediaSession) return;
+    try {
+      const current = state.current;
+      if (!current || typeof MediaMetadata === 'undefined') {
+        navigator.mediaSession.metadata = null;
+        return;
+      }
+      const coverUrl = safeExternalUrl(getCoverImage(current));
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: current.title,
+        artist: current.artist,
+        album: 'BREED MUSIC',
+        artwork: coverUrl ? [{ src: coverUrl, sizes: '512x512' }] : []
+      });
+      navigator.mediaSession.playbackState = audio.paused ? 'paused' : 'playing';
+    } catch (error) {
+      console.warn('Media Session metadata indisponível:', error);
+    }
+  }
+
+  function updateMediaSessionPosition() {
+    if (typeof navigator === 'undefined' || !navigator.mediaSession) return;
+    if (typeof navigator.mediaSession.setPositionState !== 'function') return;
+    if (!Number.isFinite(audio.duration) || audio.duration <= 0 || !Number.isFinite(audio.currentTime)) return;
+    try {
+      navigator.mediaSession.setPositionState({
+        duration: audio.duration,
+        playbackRate: audio.playbackRate || 1,
+        position: Math.min(audio.duration, Math.max(0, audio.currentTime))
+      });
+      navigator.mediaSession.playbackState = audio.paused ? 'paused' : 'playing';
+    } catch (_) {}
+  }
+
+  function setupMediaSession() {
+    if (typeof navigator === 'undefined' || !navigator.mediaSession) return;
+    if (!navigator.mediaSession || typeof navigator.mediaSession.setActionHandler !== 'function') return;
+    const handlers = {
+      play: () => audio.play().catch(() => toast('Não foi possível retomar a reprodução.')),
+      pause: () => audio.pause(),
+      previoustrack: () => navigateTrack(-1),
+      nexttrack: () => navigateTrack(1),
+      seekto: details => {
+        if (Number.isFinite(details?.seekTime) && Number.isFinite(audio.duration)) {
+          audio.currentTime = Math.min(audio.duration, Math.max(0, details.seekTime));
+          updateActiveLyric(true);
+        }
+      },
+      seekbackward: details => {
+        if (Number.isFinite(audio.duration)) {
+          audio.currentTime = Math.max(0, audio.currentTime - (details?.seekOffset || 10));
+          updateActiveLyric(true);
+        }
+      },
+      seekforward: details => {
+        if (Number.isFinite(audio.duration)) {
+          audio.currentTime = Math.min(audio.duration, audio.currentTime + (details?.seekOffset || 10));
+          updateActiveLyric(true);
+        }
+      }
+    };
+    Object.entries(handlers).forEach(([action, handler]) => {
+      try { navigator.mediaSession.setActionHandler(action, handler); } catch (_) {}
+    });
+  }
+
   function updatePlayer() {
     const current = state.current;
 
@@ -1406,7 +2167,7 @@
 
     if (audioState) {
       audioState.textContent = hasPlayableAudio(current)
-        ? 'Áudio pronto'
+        ? (audio.paused ? 'Áudio pronto' : 'Tocando agora')
         : current
           ? 'Aguardando publicação do áudio'
           : 'Catálogo em preparação';
@@ -1443,6 +2204,7 @@
 
     const expandedVolume = $('#expanded-volume');
     if (expandedVolume) expandedVolume.value = String(audio.volume);
+    updateMediaSessionMetadata();
   }
 
   function go(page) {
@@ -1568,6 +2330,7 @@
       .map(item => item.id);
 
     state.current = song;
+    loadTrackLyrics(song);
     state.queue = validQueue.includes(song.id)
       ? [...new Set(validQueue)]
       : [song.id];
@@ -1643,6 +2406,23 @@
         await reviewTrack(adminBtn.dataset.songId, 'reject');
       } else if (adminAction === 'publish-audio') {
         await publishAudio(adminBtn.dataset.songId);
+      } else if (adminAction === 'verify-lyrics') {
+        await verifyAdminLyrics(adminBtn.dataset.songId);
+      } else if (adminAction === 'open-lyrics-timing') {
+        openAdminLyricsTiming(adminBtn.dataset.songId);
+      } else if (adminAction === 'mark-next-lyrics-line') {
+        if (adminLyricsTiming) {
+          const nextIndex = adminLyricsTiming.lines.findIndex(line => line.t == null);
+          if (nextIndex >= 0) markAdminLyricsLine(nextIndex);
+        }
+      } else if (adminAction === 'mark-lyrics-line') {
+        markAdminLyricsLine(Number(adminBtn.dataset.lineIndex));
+      } else if (adminAction === 'save-lyrics-timing') {
+        await saveAdminLyricsTiming();
+      } else if (adminAction === 'cancel-lyrics-timing') {
+        stopAdminLyricsTimingAudio();
+        adminLyricsTiming = null;
+        render();
       } else if (adminAction === 'refresh') {
         await loadAdminData();
       } else if (adminAction === 'sync') {
@@ -1660,9 +2440,12 @@
           toast(error.message);
         }
       } else if (adminAction === 'disconnect') {
+        stopAdminLyricsTimingAudio();
+        adminLyricsTiming = null;
         state.adminToken = '';
         state.adminArtists = [];
         state.adminCandidates = [];
+        state.adminLyricsDrafts = [];
         render();
       }
 
@@ -1771,11 +2554,34 @@
 
   $('#playlist-form')?.addEventListener('submit', savePlaylist);
 
+  const lyricsBox = $('#lyrics-lines');
+  lyricsBox?.addEventListener('wheel', pauseLyricsAutoScroll, { passive: true });
+  lyricsBox?.addEventListener('touchstart', pauseLyricsAutoScroll, { passive: true });
+  lyricsBox?.addEventListener('pointerdown', pauseLyricsAutoScroll);
+  lyricsBox?.addEventListener('keydown', event => {
+    if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) {
+      pauseLyricsAutoScroll();
+    }
+  });
+  lyricsBox?.addEventListener('click', event => {
+    const line = event.target.closest('.lyric-line[data-seek-time]');
+    if (!line || !lyricsBox.contains(line)) return;
+    const seekTime = Number(line.dataset.seekTime);
+    if (!Number.isFinite(seekTime)) return;
+    const max = Number.isFinite(audio.duration) ? audio.duration : seekTime;
+    audio.currentTime = Math.min(max, Math.max(0, seekTime));
+    resumeLyricsAutoScroll(false);
+    updateActiveLyric(true);
+  });
+  $('#lyrics-resume-scroll')?.addEventListener('click', () => resumeLyricsAutoScroll(true));
+
   appView.addEventListener('submit', event => {
     if (event.target.id === 'admin-connect-form') {
       connectAdmin(event);
     } else if (event.target.id === 'admin-add-artist-form') {
       createArtist(event);
+    } else if (event.target.id === 'admin-lyrics-form') {
+      importAdminLyrics(event);
     }
   });
 
@@ -1845,10 +2651,12 @@
         panel.hidden = false;
         document.body.classList.add('expanded-player-open');
         updatePlayer();
+        startLyricsAnimation();
       }
     } else if (action === 'close-expanded-player') {
       const panel = $('#expanded-player');
       if (panel) panel.hidden = true;
+      stopLyricsAnimation();
       document.body.classList.remove('expanded-player-open');
     } else if (action === 'new-playlist') {
       openPlaylistDialog();
@@ -1941,6 +2749,8 @@
     if (duration) duration.textContent = formatTime(audio.duration);
     if (expandedCurrentTime) expandedCurrentTime.textContent = formatTime(audio.currentTime);
     if (expandedDuration) expandedDuration.textContent = formatTime(audio.duration);
+    updateActiveLyric(false);
+    updateMediaSessionPosition();
   });
 
   audio.addEventListener('loadedmetadata', () => {
@@ -1948,10 +2758,19 @@
     const expandedDuration = $('#expanded-duration');
     if (duration) duration.textContent = formatTime(audio.duration);
     if (expandedDuration) expandedDuration.textContent = formatTime(audio.duration);
+    updateMediaSessionPosition();
   });
 
-  audio.addEventListener('play', updatePlayer);
-  audio.addEventListener('pause', updatePlayer);
+  audio.addEventListener('play', () => {
+    updatePlayer();
+    updateMediaSessionPosition();
+    startLyricsAnimation();
+  });
+  audio.addEventListener('pause', () => {
+    updatePlayer();
+    updateMediaSessionPosition();
+    stopLyricsAnimation();
+  });
 
   audio.addEventListener('error', () => {
     updatePlayer();
@@ -1971,6 +2790,8 @@
       updatePlayer();
     }
   });
+
+  setupMediaSession();
 
   function formatTime(value) {
     if (!Number.isFinite(value)) return '0:00';

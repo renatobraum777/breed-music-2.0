@@ -11,6 +11,14 @@ on:
       - "config.js"
       - "index.html"
       - "breed-refresh.css"
+      - "scripts/lyrics-source-probe.mjs"
+      - "scripts/letras-adapter.mjs"
+      - "scripts/letras-adapter.test.mjs"
+      - "cloudflare/src/lyrics-core.mjs"
+      - "cloudflare/src/lyrics-core.test.mjs"
+      - "cloudflare/src/worker-lyrics.integration.test.mjs"
+      - "scripts/lyrics-import.mjs"
+      - "scripts/lrclib-discover.mjs"
       - ".github/workflows/frontend-validation.yml"
   pull_request:
     branches:
@@ -22,6 +30,15 @@ on:
       - "config.js"
       - "index.html"
       - "breed-refresh.css"
+      - "scripts/lyrics-source-probe.mjs"
+      - "scripts/letras-adapter.mjs"
+      - "scripts/letras-adapter.test.mjs"
+      - "cloudflare/src/lyrics-core.mjs"
+      - "cloudflare/src/lyrics-core.test.mjs"
+      - "cloudflare/src/worker-lyrics.integration.test.mjs"
+      - "scripts/lyrics-import.mjs"
+      - "scripts/lrclib-discover.mjs"
+      - ".github/workflows/frontend-validation.yml"
 
 permissions:
   contents: read
@@ -40,6 +57,15 @@ jobs:
           node --check artists.seed.js
           node --check catalog.seed.js
           node --check config.js
+          node --check scripts/lyrics-source-probe.mjs
+          node --check scripts/letras-adapter.mjs
+          node --check scripts/letras-adapter.test.mjs
+          node --check scripts/lyrics-import.mjs
+          node --test scripts/letras-adapter.test.mjs
+          node --check scripts/lrclib-discover.mjs
+          node --check cloudflare/src/lyrics-core.mjs
+          node --test cloudflare/src/lyrics-core.test.mjs
+          node --experimental-strip-types --test cloudflare/src/worker-lyrics.integration.test.mjs
       - name: Check required interface elements
         run: |
           grep -q 'id="expanded-player"' index.html
