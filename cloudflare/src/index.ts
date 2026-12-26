@@ -2652,6 +2652,42 @@ async function lyricsRoute(request: Request, env: Env, songId: string): Promise<
   return json({ ...(await storeLyrics(env, row)), cached: false });
 }
 
+
+async function syncMissingLyrics(env: Env) {
+  if (!env.LETRAS_API_URL) return { enabled: false, processed: 0, reason: 'provider_not_configured' };
+
+  const songsResponse = await dbRequest(
+    env,
+    'songs?select=id&status=eq.published&rights_approved=eq.true&order=published_at.desc&limit=20'
+  );
+  if (!songsResponse.ok) throw new Error('Lyrics queue song scan failed: ' + songsResponse.status + ' ' + await songsResponse.text());
+  const songs = await songsResponse.json() as Array<{ id: string }>;
+  if (!songs.length) return { enabled: true, processed: 0 };
+
+  const ids = songs.map(song => song.id).filter(id => /^[0-9a-f-]{36}$/i.test(id));
+  const cacheResponse = await dbRequest(
+    env,
+    'song_lyrics?select=song_id,status,retry_after&song_id=in.(' + ids.join(',') + ')'
+  );
+  if (!cacheResponse.ok) throw new Error('Lyrics queue cache scan failed: ' + cacheResponse.status + ' ' + await cacheResponse.text());
+
+  const cached = await cacheResponse.json() as Array<{ song_id: string; status: string; retry_after: string | null }>;
+  const bySong = new Map(cached.map(row => [row.song_id, row]));
+  const due = ids.filter(id => {
+    const row = bySong.get(id);
+    if (!row) return true;
+    return row.status === 'not_found' && Boolean(row.retry_after) && Date.parse(row.retry_after!) <= Date.now();
+  }).slice(0, 2);
+
+  let processed = 0;
+  for (const id of due) {
+    const response = await lyricsRoute(new Request('https://internal.breed-music/api/lyrics/' + id), env, id);
+    processed++;
+    if (!response.ok) console.warn('Automatic lyrics lookup returned', response.status, 'for song', id);
+  }
+  return { enabled: true, scanned: ids.length, processed };
+}
+
 async function route(
   request: Request,
   env: Env
@@ -2829,6 +2865,13 @@ export default {
       } catch (error) {
         console.error('BREED Storage sync failed', error);
         throw error;
+      }
+
+      try {
+        const lyricsResult = await syncMissingLyrics(env);
+        console.log('BREED automatic lyrics sync', JSON.stringify(lyricsResult));
+      } catch (error) {
+        console.error('BREED automatic lyrics sync failed', error);
       }
     }
 
