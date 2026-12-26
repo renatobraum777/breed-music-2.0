@@ -38,6 +38,7 @@ on:
       - "cloudflare/src/worker-lyrics.integration.test.mjs"
       - "scripts/lyrics-import.mjs"
       - "scripts/lrclib-discover.mjs"
+      - ".github/workflows/frontend-validation.yml"
 
 permissions:
   contents: read
