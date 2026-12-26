@@ -1,0 +1,207 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker from './index.ts';
+
+const SONG_ID = '5cf114ea-4f0e-4308-9380-a1497ff1f2fc';
+const SUPABASE_ORIGIN = 'https://supabase.test';
+const SOURCE_URL = 'https://www.letras.mus.br/m4rkim/new-gen-blue-lock/';
+const SOURCE_HTML = `
+<!doctype html><html><body>
+  <div class="lyric-original">
+    <p>[Parte A]<br>Linha de teste um com conteúdo suficiente<br>Linha de teste dois</p>
+    <p>[Refrão]<br>Este é um refrão fictício de teste</p>
+    <div class="viewFractions"><i>elemento auxiliar que deve ser removido</i></div>
+  </div>
+</body></html>`;
+
+function jsonResponse(data, status = 200, headers = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', ...headers }
+  });
+}
+
+function harness() {
+  const state = { lyric: null, sourceReads: 0, dbWrites: 0 };
+  const fetchMock = async (input, init = {}) => {
+    const url = new URL(typeof input === 'string' ? input : input.url);
+    const method = String(init.method || 'GET').toUpperCase();
+
+    if (url.origin === SUPABASE_ORIGIN) {
+      const path = url.pathname + url.search;
+
+      if (url.pathname === '/rest/v1/songs' && path.includes('artist:artists(name)')) {
+        return jsonResponse([{
+          id: SONG_ID,
+          status: 'published',
+          rights_approved: true,
+          artist: { name: 'M4rkim' }
+        }]);
+      }
+      if (url.pathname === '/rest/v1/songs') {
+        return jsonResponse([{ id: SONG_ID, status: 'published', rights_approved: true }]);
+      }
+      if (url.pathname === '/rest/v1/song_lyrics' && method === 'GET' &&
+          path.includes('select=song_id,review_status')) {
+        return jsonResponse(state.lyric ? [{
+          song_id: state.lyric.song_id,
+          review_status: state.lyric.review_status
+        }] : []);
+      }
+      if (url.pathname === '/rest/v1/song_lyrics' && method === 'GET' &&
+          path.includes('select=song_id,fetch_status,lyrics_plain,synced_lines')) {
+        return jsonResponse(state.lyric ? [{
+          song_id: state.lyric.song_id,
+          fetch_status: state.lyric.fetch_status,
+          lyrics_plain: state.lyric.lyrics_plain,
+          synced_lines: state.lyric.synced_lines
+        }] : []);
+      }
+      if (url.pathname === '/rest/v1/song_lyrics' && method === 'GET' &&
+          path.includes('review_status=eq.draft')) {
+        return jsonResponse(state.lyric?.review_status === 'draft' ? [state.lyric] : []);
+      }
+      if (url.pathname === '/rest/v1/song_lyrics' && method === 'GET' &&
+          path.includes('review_status=eq.verified')) {
+        return jsonResponse(state.lyric?.review_status === 'verified' ? [state.lyric] : []);
+      }
+      if (url.pathname === '/rest/v1/song_lyrics' && method === 'POST') {
+        const body = JSON.parse(init.body);
+        state.lyric = { ...body[0], id: 'lyrics-row-1', review_status: 'draft' };
+        state.dbWrites++;
+        return new Response(null, { status: 201 });
+      }
+      if (url.pathname === '/rest/v1/song_lyrics' && method === 'PATCH') {
+        const body = JSON.parse(init.body);
+        if (state.lyric) state.lyric = { ...state.lyric, ...body };
+        state.dbWrites++;
+        return jsonResponse(state.lyric ? [state.lyric] : []);
+      }
+      throw new Error('Unexpected mocked Supabase request: ' + method + ' ' + path);
+    }
+
+    if (url.hostname === 'www.letras.mus.br') {
+      state.sourceReads++;
+      return new Response(SOURCE_HTML, {
+        status: 200,
+        headers: { 'content-type': 'text/html; charset=utf-8' }
+      });
+    }
+
+    throw new Error('Unexpected outbound request: ' + url.toString());
+  };
+
+  return { state, fetchMock };
+}
+
+function env() {
+  return {
+    SUPABASE_URL: SUPABASE_ORIGIN,
+    SUPABASE_SERVICE_ROLE_KEY: 'test-service-role',
+    YOUTUBE_API_KEY: 'test-youtube',
+    INGEST_TOKEN: 'test-ingest-token',
+    PUBLIC_ORIGIN: 'https://breed.test'
+  };
+}
+
+function adminRequest(path, body, token = 'test-ingest-token') {
+  return new Request('https://worker.test' + path, {
+    method: 'POST',
+    headers: {
+      authorization: 'Bearer ' + token,
+      'content-type': 'application/json'
+    },
+    body: JSON.stringify(body)
+  });
+}
+
+test('source-read imports an authorized Letras page as a persistent draft, then review unlocks verified reading', async t => {
+  const { state, fetchMock } = harness();
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = fetchMock;
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const importedResponse = await worker.fetch(
+    adminRequest('/api/admin/lyrics/source-read', { song_id: SONG_ID, source_url: SOURCE_URL }),
+    env()
+  );
+  assert.equal(importedResponse.status, 200);
+  const imported = await importedResponse.json();
+  assert.equal(imported.imported, 1);
+  assert.equal(imported.source_read.review_status, 'draft');
+  assert.equal(state.sourceReads, 1);
+  assert.equal(state.dbWrites, 1);
+  assert.equal(state.lyric.review_status, 'draft');
+  assert.match(state.lyric.lyrics_plain, /Linha de teste um/);
+  assert.doesNotMatch(state.lyric.lyrics_plain, /viewFractions|elemento auxiliar/);
+  assert.equal(state.lyric.source_url, SOURCE_URL);
+
+  const draftsResponse = await worker.fetch(
+    new Request('https://worker.test/api/admin/lyrics/drafts', {
+      headers: { authorization: 'Bearer test-ingest-token' }
+    }),
+    env()
+  );
+  assert.equal(draftsResponse.status, 200);
+  const drafts = await draftsResponse.json();
+  assert.equal(drafts.length, 1);
+  assert.equal(drafts[0].song_id, SONG_ID);
+
+  const publicBeforeReview = await worker.fetch(
+    new Request('https://worker.test/api/lyrics/' + SONG_ID),
+    env()
+  );
+  assert.equal(publicBeforeReview.status, 200);
+  assert.equal((await publicBeforeReview.json()).status, 'not_available');
+
+  const reviewResponse = await worker.fetch(
+    adminRequest('/api/admin/lyrics/review', { song_id: SONG_ID, review_status: 'verified' }),
+    env()
+  );
+  assert.equal(reviewResponse.status, 200);
+  assert.equal(state.lyric.review_status, 'verified');
+
+  const publicAfterReview = await worker.fetch(
+    new Request('https://worker.test/api/lyrics/' + SONG_ID),
+    env()
+  );
+  assert.equal(publicAfterReview.status, 200);
+  const publicPayload = await publicAfterReview.json();
+  assert.equal(publicPayload.review_status, 'verified');
+  assert.equal(publicPayload.fetch_status, 'found');
+  assert.match(publicPayload.lyrics_plain, /Linha de teste dois/);
+  const etag = publicAfterReview.headers.get('etag');
+  assert.match(etag, /^"[0-9a-f]{64}"$/);
+
+  const notModified = await worker.fetch(
+    new Request('https://worker.test/api/lyrics/' + SONG_ID, {
+      headers: { 'if-none-match': etag }
+    }),
+    env()
+  );
+  assert.equal(notModified.status, 304);
+});
+
+test('source-read rejects missing admin authorization and mismatched artist without fetching the page', async t => {
+  const { state, fetchMock } = harness();
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = fetchMock;
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const unauthorized = await worker.fetch(
+    adminRequest('/api/admin/lyrics/source-read', { song_id: SONG_ID, source_url: SOURCE_URL }, 'wrong-token'),
+    env()
+  );
+  assert.equal(unauthorized.status, 401);
+
+  const mismatch = await worker.fetch(
+    adminRequest('/api/admin/lyrics/source-read', {
+      song_id: SONG_ID,
+      source_url: 'https://www.letras.mus.br/outro-artista/faixa/'
+    }),
+    env()
+  );
+  assert.equal(mismatch.status, 409);
+  assert.equal(state.sourceReads, 0);
+  assert.equal(state.dbWrites, 0);
+});
