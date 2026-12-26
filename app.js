@@ -969,8 +969,8 @@
           String(seconds).padStart(2, '0') + '.' + String(millis).padStart(3, '0') +
           '] ' + String(item.line || '');
       }).join('\n');
-      const preview = draft.lyrics_plain || syncedPreview ||
-        (draft.fetch_status === 'instrumental' ? 'Faixa marcada como instrumental.' : 'Sem conteúdo de prévia.');
+      const preview = synced.length ? syncedPreview : (draft.lyrics_plain ||
+        (draft.fetch_status === 'instrumental' ? 'Faixa marcada como instrumental.' : 'Sem conteúdo de prévia.'));
       const offset = Number.isInteger(Number(draft.offset_ms)) ? Number(draft.offset_ms) : 0;
       const sourceUrl = safeExternalUrl(draft.source_url);
       const sourceLink = sourceUrl
@@ -980,7 +980,7 @@
         (Boolean(draft.lyrics_plain) || synced.length > 0);
       const hasAudio = Boolean(song && hasPlayableAudio(song));
       const timingButton = canSynchronize
-        ? `<button class="secondary-button" type="button" data-admin-action="open-lyrics-timing" data-song-id="${html(draft.song_id)}" ${hasAudio ? '' : 'disabled title="Esta faixa ainda não tem áudio reproduzível."'}>Sincronizar linhas com o áudio</button>`
+        ? `<button class="secondary-button" type="button" data-admin-action="open-lyrics-timing" data-song-id="${html(draft.song_id)}" ${hasAudio ? '' : 'disabled title="Esta faixa ainda não tem áudio reproduzível."'}${synced.length ? 'Ajustar sincronização' : 'Sincronizar linhas com o áudio'}</button>`
         : '';
       return `<article class="admin-lyrics-draft">
         <div class="admin-card-title"><strong>${html(title)}</strong><span class="pill muted">Rascunho</span></div>
@@ -1385,13 +1385,14 @@
     }
     const synced = Array.isArray(draft.synced_lines) ? draft.synced_lines : [];
     const lines = synced.length
-      ? synced.map(item => ({ t: Number.isSafeInteger(Number(item.t)) ? Number(item.t) : null, line: String(item.line || '') }))
+      ? synced.map(item => ({ t: item.t != null && Number.isSafeInteger(Number(item.t)) ? Number(item.t) : null, line: String(item.line || '') }))
       : String(draft.lyrics_plain || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => ({ t: null, line }));
     if (!lines.length || lines.some(line => !line.line)) {
       toast('Este rascunho não contém linhas de texto para sincronizar.');
       return;
     }
     stopAdminLyricsTimingAudio();
+    audio.pause();
     adminLyricsTiming = {
       song_id: String(songId),
       lyrics_plain: draft.lyrics_plain || null,
