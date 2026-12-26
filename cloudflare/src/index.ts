@@ -6,8 +6,6 @@ interface Env {
   INGEST_TOKEN: string;
   PUBLIC_ORIGIN?: string;
   SUPABASE_AUDIO_BUCKET?: string;
-  LETRAS_API_URL?: string;
-  LETRAS_API_TOKEN?: string;
   LETRAS_ATTRIBUTION?: string;
   CATALOG_START_DATE?: string;
   CATALOG_END_DATE?: string;
@@ -2494,15 +2492,20 @@ async function getGeekCatalog(
 
 type LyricsCacheRow = {
   song_id: string;
-  status: 'found' | 'not_found' | 'instrumental';
-  plain_lyrics: string | null;
-  synced_lyrics: string | null;
+  catalog_key?: string;
+  fetch_status: 'pending' | 'found' | 'not_found' | 'instrumental' | 'temporary_error' | 'permanent_error';
+  review_status: 'draft' | 'verified' | 'rejected';
+  lyrics_plain: string | null;
+  synced_lines: Array<{ t: number; line: string }> | null;
+  match_confidence: number | null;
   source_name: string;
   source_url: string | null;
+  source_record_id: string | null;
   attribution: string;
   language: string;
-  fetched_at: string;
+  fetched_at: string | null;
   retry_after: string | null;
+  last_error: string | null;
 };
 
 function cleanLyrics(value: unknown): string | null {
@@ -2511,11 +2514,40 @@ function cleanLyrics(value: unknown): string | null {
   return result || null;
 }
 
-function cleanSyncedLyrics(value: unknown): string | null {
-  const valueText = cleanLyrics(value);
-  if (!valueText) return null;
-  const lines = valueText.split('\n').filter(line => /\[\d{1,2}:\d{2}(?:\.\d{1,3})?\]/.test(line));
-  return lines.length ? lines.join('\n').slice(0, 100000) : null;
+function parseLrcToLines(value: unknown): Array<{ t: number; line: string }> | null {
+  const text = cleanLyrics(value);
+  if (!text) return null;
+  const output: Array<{ t: number; line: string }> = [];
+  const tag = /\[(\d{1,2}):(\d{2})(?:[.](\d{1,3}))?\]/g;
+  for (const raw of text.split('\n')) {
+    const matches = [...raw.matchAll(tag)];
+    if (!matches.length) continue;
+    const line = raw.replace(tag, '').trim();
+    for (const match of matches) {
+      const minutes = Number(match[1]);
+      const seconds = Number(match[2]);
+      const fraction = Number(('' + (match[3] || '0')).padEnd(3, '0'));
+      if (seconds > 59) continue;
+      output.push({ t: (minutes * 60 + seconds) * 1000 + fraction, line });
+    }
+  }
+  output.sort((a, b) => a.t - b.t);
+  return output.length ? output : null;
+}
+
+function validateSyncedLines(value: unknown): Array<{ t: number; line: string }> | null {
+  if (!Array.isArray(value) || value.length > 10000) return null;
+  const lines: Array<{ t: number; line: string }> = [];
+  for (const item of value) {
+    if (!item || typeof item !== 'object') return null;
+    const candidate = item as Record<string, unknown>;
+    const t = Number(candidate.t);
+    const line = cleanLyrics(candidate.line);
+    if (!Number.isSafeInteger(t) || t < 0 || !line || line.length > 2000) return null;
+    lines.push({ t, line });
+  }
+  lines.sort((a, b) => a.t - b.t);
+  return lines.length ? lines : null;
 }
 
 function lyricsSafeUrl(value: unknown): string | null {
@@ -2529,163 +2561,146 @@ function lyricsSafeUrl(value: unknown): string | null {
   }
 }
 
-async function storeLyrics(env: Env, row: LyricsCacheRow): Promise<LyricsCacheRow> {
-  const response = await dbRequest(env, 'song_lyrics?on_conflict=song_id', {
-    method: 'POST',
-    headers: { prefer: 'resolution=merge-duplicates,return=representation' },
-    body: JSON.stringify(row)
-  });
-  if (!response.ok) throw new Error('Supabase song_lyrics upsert: ' + response.status + ' ' + await response.text());
-  const rows = await response.json() as LyricsCacheRow[];
-  return rows[0] || row;
-}
-
-async function lyricsRoute(request: Request, env: Env, songId: string): Promise<Response> {
+async function readLyricsForTrack(env: Env, songId: string): Promise<Response> {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(songId)) {
     return json({ error: 'Identificador de música inválido.', status: 'invalid_song_id' }, 400);
   }
-
-  const songResponse = await dbRequest(
-    env,
-    'songs?select=id,title,duration_seconds,duration,artists(name)&id=eq.' + encodeURIComponent(songId) + '&status=eq.published&rights_approved=eq.true&limit=1'
+  const response = await dbRequest(env,
+    'song_lyrics?select=song_id,catalog_key,fetch_status,review_status,lyrics_plain,synced_lines,source_name,source_url,attribution,language,fetched_at&song_id=eq.' +
+    encodeURIComponent(songId) + '&review_status=eq.verified&fetch_status=in.(found,instrumental)&limit=1'
   );
-  if (!songResponse.ok) {
-    console.error('Lyrics song lookup failed:', songResponse.status, await songResponse.text());
-    return json({ error: 'Não foi possível consultar a música.', status: 'lyrics_database_error' }, 502);
-  }
-
-  const songs = await songResponse.json() as Array<{
-    id: string; title: string; duration_seconds?: number | null; duration?: number | null;
-    artists?: { name?: string } | null;
-  }>;
-  const song = songs[0];
-  const artist = song?.artists?.name || '';
-  if (!song || !artist) return json({ error: 'Música não encontrada ou indisponível para letras.', status: 'song_unavailable' }, 404);
-
-  const cachedResponse = await dbRequest(
-    env,
-    'song_lyrics?select=song_id,status,plain_lyrics,synced_lyrics,source_name,source_url,attribution,language,fetched_at,retry_after&song_id=eq.' + encodeURIComponent(songId) + '&limit=1'
-  );
-  if (!cachedResponse.ok) {
-    console.error('Lyrics cache lookup failed:', cachedResponse.status, await cachedResponse.text());
-    return json({ error: 'A tabela song_lyrics ainda não foi criada. Aplique a migração.', status: 'lyrics_schema_missing' }, 503);
-  }
-  const cachedRows = await cachedResponse.json() as LyricsCacheRow[];
-  const cached = cachedRows[0];
-  if (cached && (cached.status === 'found' || cached.status === 'instrumental')) {
-    return json({ ...cached, cached: true });
-  }
-  if (cached?.status === 'not_found' && cached.retry_after && Date.parse(cached.retry_after) > Date.now()) {
-    return json({ ...cached, cached: true });
-  }
-
-  if (!env.LETRAS_API_URL) {
-    return json({ error: 'Endpoint autorizado da Letras não configurado no Cloudflare.', status: 'provider_not_configured' }, 503);
-  }
-
-  let providerUrl: URL;
-  try {
-    providerUrl = new URL(env.LETRAS_API_URL);
-    if (providerUrl.protocol !== 'https:') throw new Error('HTTPS obrigatório');
-  } catch {
-    return json({ error: 'LETRAS_API_URL precisa ser HTTPS válido.', status: 'provider_configuration_error' }, 503);
-  }
-  providerUrl.searchParams.set('track_name', song.title);
-  providerUrl.searchParams.set('artist_name', artist);
-  const duration = Number(song.duration_seconds ?? song.duration);
-  if (Number.isFinite(duration) && duration > 0) providerUrl.searchParams.set('duration', String(Math.round(duration)));
-
-  const headers = new Headers({ accept: 'application/json', 'user-agent': 'BREED MUSIC/2.0' });
-  if (env.LETRAS_API_TOKEN) headers.set('authorization', 'Bearer ' + env.LETRAS_API_TOKEN);
-
-  let response: Response;
-  try {
-    response = await fetch(providerUrl.toString(), { method: 'GET', headers, signal: AbortSignal.timeout(10000) });
-  } catch (error) {
-    console.error('Lyrics provider request failed:', error);
-    return json({ error: 'Fonte autorizada de letras indisponível.', status: 'provider_unavailable' }, 502);
-  }
-
-  const now = new Date();
-  const attribution = env.LETRAS_ATTRIBUTION?.trim() || 'Letras.mus.br';
-  if (response.status === 404) {
-    const row: LyricsCacheRow = {
-      song_id: songId, status: 'not_found', plain_lyrics: null, synced_lyrics: null,
-      source_name: attribution, source_url: null, attribution, language: 'pt',
-      fetched_at: now.toISOString(), retry_after: new Date(now.getTime() + 86400000).toISOString()
-    };
-    return json({ ...(await storeLyrics(env, row)), cached: false });
-  }
   if (!response.ok) {
-    console.error('Lyrics provider HTTP status:', response.status, (await response.text()).slice(0, 500));
-    return json({ error: 'A fonte autorizada recusou a consulta.', status: 'provider_error' }, 502);
+    console.error('Lyrics read failed:', response.status, await response.text());
+    return json({ error: 'Não foi possível consultar as letras.', status: 'lyrics_database_error' }, 502);
   }
-  if (!(response.headers.get('content-type') || '').toLowerCase().includes('json')) {
-    return json({ error: 'O endpoint configurado precisa responder JSON.', status: 'provider_invalid_response' }, 502);
+  const rows = await response.json() as LyricsCacheRow[];
+  const row = rows[0];
+  if (!row) {
+    return json({ song_id: songId, fetch_status: 'pending', review_status: 'draft', lyrics_plain: null, synced_lines: null, status: 'not_available' }, 200, {
+      'cache-control': 'public, max-age=30, stale-while-revalidate=60'
+    });
   }
-
-  const payload = await response.json() as Record<string, unknown>;
-  const nested = (payload.data && typeof payload.data === 'object' ? payload.data :
-    payload.result && typeof payload.result === 'object' ? payload.result : payload) as Record<string, unknown>;
-  const returnedTitle = nested.trackName ?? nested.track_name ?? nested.title;
-  const returnedArtist = nested.artistName ?? nested.artist_name ?? nested.artist;
-  if (typeof returnedTitle === 'string' && normalizeTrackTitle(returnedTitle) !== normalizeTrackTitle(song.title)) {
-    return json({ error: 'A fonte retornou outro título; resultado descartado.', status: 'provider_mismatch' }, 409);
-  }
-  if (typeof returnedArtist === 'string' && normalizeTrackTitle(returnedArtist) !== normalizeTrackTitle(artist)) {
-    return json({ error: 'A fonte retornou outro artista; resultado descartado.', status: 'provider_mismatch' }, 409);
-  }
-
-  const plain = cleanLyrics(nested.plainLyrics ?? nested.plain_lyrics ?? nested.lyrics ?? nested.text);
-  const synced = cleanSyncedLyrics(nested.syncedLyrics ?? nested.synced_lyrics ?? nested.lrc);
-  const status: LyricsCacheRow['status'] = nested.instrumental === true && !plain && !synced
-    ? 'instrumental' : plain || synced ? 'found' : 'not_found';
-  const row: LyricsCacheRow = {
-    song_id: songId, status, plain_lyrics: plain, synced_lyrics: synced,
-    source_name: attribution,
-    source_url: lyricsSafeUrl(nested.sourceUrl ?? nested.source_url ?? nested.url),
-    attribution,
-    language: typeof nested.language === 'string' ? nested.language.slice(0, 12) : 'pt',
-    fetched_at: now.toISOString(),
-    retry_after: status === 'not_found' ? new Date(now.getTime() + 86400000).toISOString() : null
-  };
-  return json({ ...(await storeLyrics(env, row)), cached: false });
+  return json(row, 200, {
+    'cache-control': 'public, max-age=300, stale-while-revalidate=3600'
+  });
 }
 
-
-async function syncMissingLyrics(env: Env) {
-  if (!env.LETRAS_API_URL) return { enabled: false, processed: 0, reason: 'provider_not_configured' };
-
-  const songsResponse = await dbRequest(
-    env,
-    'songs?select=id&status=eq.published&rights_approved=eq.true&order=published_at.desc&limit=500'
-  );
-  if (!songsResponse.ok) throw new Error('Lyrics queue song scan failed: ' + songsResponse.status + ' ' + await songsResponse.text());
-  const songs = await songsResponse.json() as Array<{ id: string }>;
-  if (!songs.length) return { enabled: true, processed: 0 };
-
-  const ids = songs.map(song => song.id).filter(id => /^[0-9a-f-]{36}$/i.test(id));
-  const cacheResponse = await dbRequest(
-    env,
-    'song_lyrics?select=song_id,status,retry_after&song_id=in.(' + ids.join(',') + ')'
-  );
-  if (!cacheResponse.ok) throw new Error('Lyrics queue cache scan failed: ' + cacheResponse.status + ' ' + await cacheResponse.text());
-
-  const cached = await cacheResponse.json() as Array<{ song_id: string; status: string; retry_after: string | null }>;
-  const bySong = new Map(cached.map(row => [row.song_id, row]));
-  const due = ids.filter(id => {
-    const row = bySong.get(id);
-    if (!row) return true;
-    return row.status === 'not_found' && Boolean(row.retry_after) && Date.parse(row.retry_after!) <= Date.now();
-  }).slice(0, 2);
-
-  let processed = 0;
-  for (const id of due) {
-    const response = await lyricsRoute(new Request('https://internal.breed-music/api/lyrics/' + id), env, id);
-    processed++;
-    if (!response.ok) console.warn('Automatic lyrics lookup returned', response.status, 'for song', id);
+async function importLyricsBatch(request: Request, env: Env): Promise<Response> {
+  if (!isAdmin(request, env)) return json({ error: 'Não autorizado.' }, 401);
+  let body: { records?: unknown };
+  try { body = await request.json() as typeof body; }
+  catch { return json({ error: 'JSON inválido.' }, 400); }
+  if (!Array.isArray(body.records) || body.records.length < 1 || body.records.length > 25) {
+    return json({ error: 'Envie entre 1 e 25 registros por lote.' }, 400);
   }
-  return { enabled: true, scanned: ids.length, processed };
+
+  const normalized: Array<Record<string, unknown>> = [];
+  const errors: Array<{ index: number; error: string }> = [];
+  for (let index = 0; index < body.records.length; index++) {
+    const raw = body.records[index];
+    if (!raw || typeof raw !== 'object') { errors.push({ index, error: 'Registro inválido.' }); continue; }
+    const item = raw as Record<string, unknown>;
+    const songId = String(item.song_id || '');
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(songId)) {
+      errors.push({ index, error: 'song_id inválido.' }); continue;
+    }
+    const plain = cleanLyrics(item.lyrics_plain);
+    const synced = item.synced_lines !== undefined
+      ? validateSyncedLines(item.synced_lines)
+      : parseLrcToLines(item.lyrics_lrc);
+    const fetchStatus = item.fetch_status === 'instrumental' && !plain && !synced
+      ? 'instrumental'
+      : plain || synced ? 'found' : null;
+    if (!fetchStatus) { errors.push({ index, error: 'Registro precisa conter lyrics_plain, synced_lines/LRC ou estar marcado como instrumental.' }); continue; }
+    const confidence = item.match_confidence == null ? null : Number(item.match_confidence);
+    if (confidence !== null && (!Number.isFinite(confidence) || confidence < 0 || confidence > 1)) {
+      errors.push({ index, error: 'match_confidence deve estar entre 0 e 1.' }); continue;
+    }
+    const sourceUrl = lyricsSafeUrl(item.source_url);
+    if (item.source_url && !sourceUrl) { errors.push({ index, error: 'source_url deve ser HTTPS em letras.mus.br.' }); continue; }
+    normalized.push({
+      song_id: songId,
+      fetch_status: fetchStatus,
+      review_status: 'draft',
+      lyrics_plain: plain,
+      synced_lines: synced,
+      match_confidence: confidence,
+      source_name: String(item.source_name || 'Letras.mus.br').slice(0, 120),
+      source_url: sourceUrl,
+      source_record_id: item.source_record_id == null ? null : String(item.source_record_id).slice(0, 240),
+      attribution: String(item.attribution || env.LETRAS_ATTRIBUTION || 'Letras.mus.br').slice(0, 240),
+      language: String(item.language || 'pt').slice(0, 12),
+      fetched_at: new Date().toISOString(),
+      retry_after: null,
+      last_error: null
+    });
+  }
+
+  if (!normalized.length) return json({ imported: 0, errors }, 422);
+  const ids = normalized.map(row => String(row.song_id));
+  const songsResponse = await dbRequest(env,
+    'songs?select=id,status,rights_approved&id=in.(' + ids.map(encodeURIComponent).join(',') + ')'
+  );
+  if (!songsResponse.ok) return json({ error: 'Falha ao validar faixas no catálogo.' }, 502);
+  const songs = await songsResponse.json() as Array<{ id: string; status: string; rights_approved: boolean }>;
+  const eligible = new Set(songs.filter(song => song.status === 'published' && song.rights_approved).map(song => song.id));
+  const candidates = normalized.filter(row => eligible.has(String(row.song_id)));
+  for (let i = 0; i < normalized.length; i++) {
+    if (!eligible.has(String(normalized[i].song_id))) errors.push({ index: i, error: 'Faixa inexistente, não publicada ou sem aprovação de direitos.' });
+  }
+  if (!candidates.length) return json({ imported: 0, errors }, 422);
+
+  const existingResponse = await dbRequest(env,
+    'song_lyrics?select=song_id,review_status&song_id=in.(' + candidates.map(row => encodeURIComponent(String(row.song_id))).join(',') + ')'
+  );
+  if (!existingResponse.ok) return json({ error: 'Falha ao verificar letras existentes.' }, 502);
+  const existing = await existingResponse.json() as Array<{ song_id: string; review_status: string }>;
+  const protectedIds = new Set(existing.filter(row => row.review_status === 'verified' || row.review_status === 'rejected').map(row => row.song_id));
+  const writable = candidates.filter(row => !protectedIds.has(String(row.song_id)));
+  const skippedProtected = candidates.length - writable.length;
+  if (writable.length) {
+    const saved = await dbRequest(env, 'song_lyrics?on_conflict=song_id', {
+      method: 'POST',
+      headers: { prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(writable)
+    });
+    if (!saved.ok) return json({ error: 'Falha ao salvar lote no Supabase.', details: (await saved.text()).slice(0, 500) }, 502);
+  }
+  return json({ imported: writable.length, skipped_protected: skippedProtected, errors });
+}
+
+async function reviewLyrics(request: Request, env: Env): Promise<Response> {
+  if (!isAdmin(request, env)) return json({ error: 'Não autorizado.' }, 401);
+  let body: { song_id?: string; review_status?: string };
+  try { body = await request.json() as typeof body; }
+  catch { return json({ error: 'JSON inválido.' }, 400); }
+  const songId = String(body.song_id || '');
+  const reviewStatus = body.review_status;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(songId) ||
+      !['verified', 'rejected', 'draft'].includes(String(reviewStatus))) {
+    return json({ error: 'song_id ou review_status inválido.' }, 400);
+  }
+  const currentResponse = await dbRequest(env,
+    'song_lyrics?select=song_id,fetch_status,lyrics_plain,synced_lines&song_id=eq.' + encodeURIComponent(songId) + '&limit=1'
+  );
+  if (!currentResponse.ok) return json({ error: 'Falha ao consultar letra.' }, 502);
+  const rows = await currentResponse.json() as Array<{ song_id: string; fetch_status: string; lyrics_plain: string | null; synced_lines: unknown }>;
+  const current = rows[0];
+  if (!current) return json({ error: 'Letra não encontrada.' }, 404);
+  if (reviewStatus === 'verified' && !['found', 'instrumental'].includes(current.fetch_status)) {
+    return json({ error: 'Somente letras encontradas ou instrumentais podem ser verificadas.' }, 409);
+  }
+  if (reviewStatus === 'verified' && current.fetch_status === 'found' &&
+      !current.lyrics_plain && (!Array.isArray(current.synced_lines) || current.synced_lines.length === 0)) {
+    return json({ error: 'Letra sem conteúdo não pode ser verificada.' }, 409);
+  }
+  const updated = await dbRequest(env, 'song_lyrics?song_id=eq.' + encodeURIComponent(songId), {
+    method: 'PATCH',
+    headers: { prefer: 'return=representation' },
+    body: JSON.stringify({ review_status: reviewStatus })
+  });
+  if (!updated.ok) return json({ error: 'Falha ao atualizar revisão.' }, 502);
+  return json({ ok: true, song_id: songId, review_status: reviewStatus });
 }
 
 async function route(
@@ -2717,7 +2732,15 @@ async function route(
 
   const lyricsMatch = url.pathname.match(/^\/api\/lyrics\/([0-9a-f-]{36})$/i);
   if (lyricsMatch && request.method === 'GET') {
-    return lyricsRoute(request, env, lyricsMatch[1]);
+    return readLyricsForTrack(env, lyricsMatch[1]);
+  }
+
+  if (url.pathname === '/api/admin/lyrics/import' && request.method === 'POST') {
+    return importLyricsBatch(request, env);
+  }
+
+  if (url.pathname === '/api/admin/lyrics/review' && request.method === 'POST') {
+    return reviewLyrics(request, env);
   }
 
   if (
@@ -2867,12 +2890,6 @@ export default {
         throw error;
       }
 
-      try {
-        const lyricsResult = await syncMissingLyrics(env);
-        console.log('BREED automatic lyrics sync', JSON.stringify(lyricsResult));
-      } catch (error) {
-        console.error('BREED automatic lyrics sync failed', error);
-      }
     }
 
     if (controller.cron === '0 */12 * * *') {
