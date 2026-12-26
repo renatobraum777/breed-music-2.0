@@ -158,11 +158,7 @@
     adminArtists: [],
     adminCandidates: [],
     adminLoading: false,
-    pendingLyricsReviewSongId: null,
-    pendingLyricsReviewTitle: '',
-    pendingLyricsPreview: '',
-    pendingLyricsFormat: 'lrc',
-    pendingLyricsOffset: 0
+    adminLyricsDrafts: []
   };
 
   const audio = new Audio();
@@ -958,6 +954,30 @@
       `<option value="${html(song.id)}">${html(song.title)} · ${html(song.artist)}</option>`
     ).join('');
 
+    const lyricsDraftCards = state.adminLyricsDrafts.map(draft => {
+      const song = state.catalog.find(item => String(item.id) === String(draft.song_id));
+      const title = song ? song.title + ' · ' + song.artist : 'Faixa ' + draft.song_id;
+      const synced = Array.isArray(draft.synced_lines) ? draft.synced_lines : [];
+      const syncedPreview = synced.map(item => {
+        const time = Math.max(0, Number(item.t) || 0);
+        const minutes = Math.floor(time / 60000);
+        const seconds = Math.floor((time % 60000) / 1000);
+        const millis = Math.floor(time % 1000);
+        return '[' + String(minutes).padStart(2, '0') + ':' +
+          String(seconds).padStart(2, '0') + '.' + String(millis).padStart(3, '0') +
+          '] ' + String(item.line || '');
+      }).join('\\n');
+      const preview = draft.lyrics_plain || syncedPreview ||
+        (draft.fetch_status === 'instrumental' ? 'Faixa marcada como instrumental.' : 'Sem conteúdo de prévia.');
+      const offset = Number.isInteger(Number(draft.offset_ms)) ? Number(draft.offset_ms) : 0;
+      return `<article class="admin-lyrics-draft">
+        <div class="admin-card-title"><strong>${html(title)}</strong><span class="pill muted">Rascunho</span></div>
+        <p class="admin-muted">Fonte: ${html(draft.source_name || 'não informada')} · Ajuste: ${offset > 0 ? '+' : ''}${offset} ms · ${html(draft.updated_at || '')}</p>
+        <pre class="admin-lyrics-preview">${html(preview)}</pre>
+        <button class="secondary-button" type="button" data-admin-action="verify-lyrics" data-song-id="${html(draft.song_id)}">Confirmar revisão e liberar letra</button>
+      </article>`;
+    }).join('');
+
     const candidateCards = state.adminCandidates.map(song => {
       const artist = song.artist?.name || 'Artista';
       const isApproved = song.status === 'approved' && song.rights_approved;
@@ -1099,14 +1119,10 @@
           <textarea id="admin-lyrics-content" class="text-field admin-lyrics-textarea" rows="10" required placeholder="[00:12.50] Primeira linha&#10;[00:18.40] Segunda linha"></textarea>
           <button class="button-primary" type="submit" ${lyricTrackOptions ? '' : 'disabled'}>Salvar como rascunho</button>
         </form>
-        ${state.pendingLyricsReviewSongId
-          ? `<div class="admin-lyrics-review">
-              <p class="admin-muted">Rascunho salvo: <strong>${html(state.pendingLyricsReviewTitle)}</strong>. Confira abaixo a letra e as marcações de tempo antes de liberar.</p>
-              <p class="admin-muted">Formato: ${state.pendingLyricsFormat === 'lrc' ? 'LRC sincronizado' : 'Texto estático'} · Ajuste: ${Number(state.pendingLyricsOffset) > 0 ? '+' : ''}${html(state.pendingLyricsOffset)} ms</p>
-              <pre class="admin-lyrics-preview">${html(state.pendingLyricsPreview)}</pre>
-              <button class="secondary-button" type="button" data-admin-action="verify-lyrics" data-song-id="${html(state.pendingLyricsReviewSongId)}">Confirmar revisão e liberar letra</button>
-            </div>`
-          : ''}
+        <div class="admin-lyrics-drafts">
+          <h4>Rascunhos aguardando revisão (${state.adminLyricsDrafts.length})</h4>
+          ${lyricsDraftCards || '<p class="admin-muted">Nenhum rascunho aguardando revisão.</p>'}
+        </div>
       </div>
 
       <p class="admin-footnote">
@@ -1234,13 +1250,8 @@
           }]
         })
       });
-      state.pendingLyricsReviewSongId = songId;
-      state.pendingLyricsReviewTitle = song.title + ' · ' + song.artist;
-      state.pendingLyricsPreview = content;
-      state.pendingLyricsFormat = format;
-      state.pendingLyricsOffset = offsetMs;
-      toast('Letra salva como rascunho. Confira a prévia antes de liberar.');
-      render();
+      toast('Letra salva como rascunho. Confira a prévia na fila de revisão.');
+      await loadAdminData();
     } catch (error) {
       toast(error.message || 'Não foi possível salvar a letra.');
     }
@@ -1253,14 +1264,9 @@
         method: 'POST',
         body: JSON.stringify({ song_id: songId, review_status: 'verified' })
       });
-      state.pendingLyricsReviewSongId = null;
-      state.pendingLyricsReviewTitle = '';
-      state.pendingLyricsPreview = '';
-      state.pendingLyricsFormat = 'lrc';
-      state.pendingLyricsOffset = 0;
       clearLyricsLocalCache(songId);
       toast('Letra revisada e liberada para o player.');
-      render();
+      await loadAdminData();
     } catch (error) {
       toast(error.message || 'Não foi possível liberar a letra.');
     }
@@ -1297,18 +1303,21 @@
     state.adminLoading = true;
 
     try {
-      const [artists, candidates] = await Promise.all([
+      const [artists, candidates, lyricsDrafts] = await Promise.all([
         adminRequest('/api/admin/artists'),
-        adminRequest('/api/admin/candidates')
+        adminRequest('/api/admin/candidates'),
+        adminRequest('/api/admin/lyrics/drafts')
       ]);
 
       state.adminArtists = Array.isArray(artists) ? artists : [];
       state.adminCandidates = Array.isArray(candidates) ? candidates : [];
+      state.adminLyricsDrafts = Array.isArray(lyricsDrafts) ? lyricsDrafts : [];
     } catch (error) {
       if (error.status === 401 || /não autorizado/i.test(error.message)) {
         state.adminToken = '';
         state.adminArtists = [];
         state.adminCandidates = [];
+        state.adminLyricsDrafts = [];
       }
 
       toast(error.message || 'Não foi possível carregar a gestão.');
@@ -2145,6 +2154,7 @@
         state.adminToken = '';
         state.adminArtists = [];
         state.adminCandidates = [];
+        state.adminLyricsDrafts = [];
         render();
       }
 
