@@ -1508,6 +1508,8 @@
 
   function readLyricsLocalCache(songId) {
     try {
+      // Descarta o cache anterior à adoção de ETag e versionamento.
+      localStorage.removeItem('breed:lyrics:v1:' + songId);
       const raw = localStorage.getItem(LYRICS_LOCAL_CACHE_PREFIX + songId);
       if (!raw) return null;
       const entry = JSON.parse(raw);
@@ -1532,7 +1534,10 @@
   }
 
   function clearLyricsLocalCache(songId) {
-    try { localStorage.removeItem(LYRICS_LOCAL_CACHE_PREFIX + songId); } catch (_) {}
+    try {
+      localStorage.removeItem(LYRICS_LOCAL_CACHE_PREFIX + songId);
+      localStorage.removeItem('breed:lyrics:v1:' + songId);
+    } catch (_) {}
   }
 
   function normalizeSyncedLines(value, offsetMs = 0) {
