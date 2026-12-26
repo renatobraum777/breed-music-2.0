@@ -5,7 +5,8 @@ import {
   parseLrcToLines,
   validateSyncedLines,
   extractLetrasOriginal,
-  normalizeLetrasArtistSlug
+  normalizeLetrasArtistSlug,
+  resolveLetrasRedirect
 } from './lyrics-core.mjs';
 
 test('extracts .lyric-original preserving paragraphs and line breaks', () => {
@@ -51,4 +52,35 @@ test('normalizes artist names into Letras URL slugs', () => {
 
 test('normalizes line endings and trims imported text', () => {
   assert.equal(cleanLyrics('  A\r\nB\rC  '), 'A\nB\nC');
+});
+
+
+test('allows canonical Letras redirects and relative locations', () => {
+  assert.deepEqual(
+    resolveLetrasRedirect('https://letras.mus.br/vmz/', 'https://www.letras.mus.br/vmz/'),
+    { url: 'https://www.letras.mus.br/vmz/' }
+  );
+  assert.deepEqual(
+    resolveLetrasRedirect('https://www.letras.mus.br/vmz/', '/vmz/musica/'),
+    { url: 'https://www.letras.mus.br/vmz/musica/' }
+  );
+});
+
+test('blocks unsafe Letras redirects and redirect loops', () => {
+  assert.deepEqual(
+    resolveLetrasRedirect('https://letras.mus.br/a/', 'http://letras.mus.br/a/'),
+    { error: 'blocked_destination' }
+  );
+  assert.deepEqual(
+    resolveLetrasRedirect('https://letras.mus.br/a/', 'https://evil.example/a/'),
+    { error: 'blocked_destination' }
+  );
+  assert.deepEqual(
+    resolveLetrasRedirect('https://letras.mus.br/a/', 'https://user:pass@www.letras.mus.br/a/'),
+    { error: 'blocked_destination' }
+  );
+  assert.deepEqual(
+    resolveLetrasRedirect('https://letras.mus.br/a/', 'https://www.letras.mus.br/a/', ['https://www.letras.mus.br/a/']),
+    { error: 'redirect_loop' }
+  );
 });
