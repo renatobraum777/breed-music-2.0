@@ -1,0 +1,67 @@
+name: BREED MUSIC lyrics automation
+
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: Maximum number of published tracks to scan (1-500)
+        required: false
+        default: "500"
+  push:
+    branches:
+      - feat/automated-letras-batch-collector
+    paths:
+      - "scripts/letras-batch-collector.mjs"
+      - "scripts/lyrics-import.mjs"
+      - ".github/workflows/lyrics-automation.yml"
+  schedule:
+    - cron: "17 6,18 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: breed-lyrics-automation
+  cancel-in-progress: false
+
+jobs:
+  collect-and-import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Collect Letras pages into drafts
+        env:
+          BREED_API_URL: https://breed-music-api.renatobraum128.workers.dev
+        run: |
+          LIMIT="\${{ github.event.inputs.limit || '500' }}"
+          node scripts/letras-batch-collector.mjs --limit "$LIMIT" --delay-ms 1400 --output lyrics-batch.json
+      - name: Import collected drafts when the admin token is configured
+        if: \${{ success() }}
+        env:
+          BREED_API_URL: https://breed-music-api.renatobraum128.workers.dev
+          BREED_INGEST_TOKEN: \${{ secrets.BREED_INGEST_TOKEN }}
+        run: |
+          if [ -z "$BREED_INGEST_TOKEN" ]; then
+            echo "BREED_INGEST_TOKEN is not configured. Keeping the batch as an artifact; nothing was written to Supabase."
+            exit 0
+          fi
+          if [ ! -s lyrics-batch.json ]; then
+            echo "No batch file was generated."
+            exit 1
+          fi
+          node -e "const x=require('./lyrics-batch.json'); console.log('Drafts ready:', (x.records||[]).length)"
+          node scripts/lyrics-import.mjs ./lyrics-batch.json --apply
+      - name: Upload collection report and draft batch
+        if: \${{ always() && hashFiles('lyrics-batch.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: breed-lyrics-batch-\${{ github.run_number }}
+          path: lyrics-batch.json
+          if-no-files-found: warn
+          retention-days: 14
