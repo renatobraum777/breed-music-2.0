@@ -1536,7 +1536,7 @@
   }
 
   function updateMediaSessionMetadata() {
-    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    if (typeof navigator === 'undefined' || !navigator.mediaSession) return;
     try {
       const current = state.current;
       if (!current || typeof MediaMetadata === 'undefined') {
@@ -1557,7 +1557,7 @@
   }
 
   function updateMediaSessionPosition() {
-    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    if (typeof navigator === 'undefined' || !navigator.mediaSession) return;
     if (typeof navigator.mediaSession.setPositionState !== 'function') return;
     if (!Number.isFinite(audio.duration) || audio.duration <= 0 || !Number.isFinite(audio.currentTime)) return;
     try {
@@ -1571,8 +1571,8 @@
   }
 
   function setupMediaSession() {
-    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
-    if (typeof navigator.mediaSession.setActionHandler !== 'function') return;
+    if (typeof navigator === 'undefined' || !navigator.mediaSession) return;
+    if (!navigator.mediaSession || typeof navigator.mediaSession.setActionHandler !== 'function') return;
     const handlers = {
       play: () => audio.play().catch(() => toast('Não foi possível retomar a reprodução.')),
       pause: () => audio.pause(),
@@ -1638,7 +1638,7 @@
 
     if (audioState) {
       audioState.textContent = hasPlayableAudio(current)
-        ? 'Áudio pronto'
+        ? (audio.paused ? 'Áudio pronto' : 'Tocando agora')
         : current
           ? 'Aguardando publicação do áudio'
           : 'Catálogo em preparação';
