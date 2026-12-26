@@ -2,7 +2,7 @@
 
 ## Por que existe este fluxo
 
-A execução em GitHub-hosted runners recebeu HTTP 403 em todas as 236 páginas testadas. O coletor não deve tentar contornar esse bloqueio com proxies ou disfarce de identidade. Este fluxo executa o mesmo coletor em um runner instalado no próprio PC do proprietário do BREED MUSIC, usando a conexão normal da máquina.
+A execução em GitHub-hosted runners recebeu HTTP 403 em todas as 236 páginas testadas. O coletor não deve tentar contornar esse bloqueio com proxies ou disfarce de identidade. O workflow **BREED MUSIC lyrics automation** executa o mesmo coletor em um runner instalado no próprio PC do proprietário do BREED MUSIC, usando a conexão normal da máquina.
 
 ## Preparação única (Windows)
 
@@ -13,13 +13,13 @@ A execução em GitHub-hosted runners recebeu HTTP 403 em todas as 236 páginas 
 5. Durante a configuração, adicione o rótulo personalizado `breed-music`, mantendo os rótulos padrão `self-hosted`, `Windows` e `X64`.
 6. Mantenha o runner ativo no PC. Para o primeiro teste, execute `run.cmd` no terminal do runner. Depois, se desejar, configure-o como serviço seguindo as instruções oficiais do GitHub.
 
-**Segurança:** instale esse runner somente em um computador que você controla e mantenha-o vinculado apenas a este repositório. Não execute workflows de pull requests de terceiros nesse runner. O workflow deste projeto é disparado manualmente e usa o segredo `BREED_INGEST_TOKEN` já guardado nas GitHub Actions Secrets; o valor nunca é exibido nem gravado no lote.
+**Segurança:** instale esse runner somente em um computador que você controla e mantenha-o vinculado apenas a este repositório. Não execute workflows de pull requests de terceiros nesse runner. O workflow deste projeto é disparado manualmente ou após atualização da branch de automação e usa o segredo `BREED_INGEST_TOKEN` já guardado nas GitHub Actions Secrets; o valor nunca é exibido nem gravado no lote.
 
 ## Executar a coleta
 
-Depois que o workflow estiver integrado à branch padrão e o runner aparecer como **Idle** em Settings → Actions → Runners:
+Depois que o PR #18 estiver integrado à branch padrão e o runner aparecer como **Idle** em Settings → Actions → Runners:
 
-1. Abra **Actions → BREED MUSIC lyrics collection (local network)**.
+1. Abra **Actions → BREED MUSIC lyrics automation**.
 2. Clique em **Run workflow**.
 3. Use o limite padrão de 500 para verificar todo o catálogo publicado.
 4. Acompanhe as etapas **Collect Letras pages into drafts** e **Import collected drafts**.
