@@ -159,7 +159,10 @@
     adminCandidates: [],
     adminLoading: false,
     pendingLyricsReviewSongId: null,
-    pendingLyricsReviewTitle: ''
+    pendingLyricsReviewTitle: '',
+    pendingLyricsPreview: '',
+    pendingLyricsFormat: 'lrc',
+    pendingLyricsOffset: 0
   };
 
   const audio = new Audio();
@@ -1087,6 +1090,9 @@
             <option value="lrc">LRC · linhas sincronizadas</option>
             <option value="plain">Texto estático</option>
           </select>
+          <label class="field-label" for="admin-lyrics-offset">Ajuste de sincronização (ms)</label>
+          <input id="admin-lyrics-offset" class="text-field" type="number" min="-30000" max="30000" step="1" value="0">
+          <small class="admin-muted">Valor positivo desloca a letra para mais tarde; negativo adianta a exibição.</small>
           <label class="field-label" for="admin-lyrics-source-url">Página da letra em Letras.mus.br (opcional)</label>
           <input id="admin-lyrics-source-url" class="text-field" type="url" placeholder="https://www.letras.mus.br/...">
           <label class="field-label" for="admin-lyrics-content">Conteúdo da letra</label>
@@ -1095,8 +1101,10 @@
         </form>
         ${state.pendingLyricsReviewSongId
           ? `<div class="admin-lyrics-review">
-              <p class="admin-muted">Rascunho salvo: <strong>${html(state.pendingLyricsReviewTitle)}</strong>. Confira o texto e a sincronização no player antes de liberar.</p>
-              <button class="secondary-button" type="button" data-admin-action="verify-lyrics" data-song-id="${html(state.pendingLyricsReviewSongId)}">Marcar esta letra como revisada</button>
+              <p class="admin-muted">Rascunho salvo: <strong>${html(state.pendingLyricsReviewTitle)}</strong>. Confira abaixo a letra e as marcações de tempo antes de liberar.</p>
+              <p class="admin-muted">Formato: ${state.pendingLyricsFormat === 'lrc' ? 'LRC sincronizado' : 'Texto estático'} · Ajuste: ${Number(state.pendingLyricsOffset) > 0 ? '+' : ''}${html(state.pendingLyricsOffset)} ms</p>
+              <pre class="admin-lyrics-preview">${html(state.pendingLyricsPreview)}</pre>
+              <button class="secondary-button" type="button" data-admin-action="verify-lyrics" data-song-id="${html(state.pendingLyricsReviewSongId)}">Confirmar revisão e liberar letra</button>
             </div>`
           : ''}
       </div>
@@ -1197,9 +1205,14 @@
     const format = $('#admin-lyrics-format')?.value || 'lrc';
     const content = $('#admin-lyrics-content')?.value.trim() || '';
     const sourceUrl = $('#admin-lyrics-source-url')?.value.trim() || '';
+    const offsetMs = Number($('#admin-lyrics-offset')?.value || 0);
     const song = state.catalog.find(item => String(item.id) === songId);
     if (!song || !content) {
       toast('Selecione uma faixa publicada e cole o conteúdo da letra.');
+      return;
+    }
+    if (!Number.isInteger(offsetMs) || offsetMs < -30000 || offsetMs > 30000) {
+      toast('O ajuste precisa ser um número inteiro entre -30000 e 30000 ms.');
       return;
     }
     if (format === 'lrc' && !/\[\d{1,2}:\d{2}(?:[.]\d{1,3})?\]/.test(content)) {
@@ -1215,7 +1228,7 @@
             source_name: 'Letras.mus.br',
             attribution: 'Letras.mus.br',
             source_url: sourceUrl || null,
-            match_confidence: 1,
+            offset_ms: offsetMs,
             language: 'pt',
             ...(format === 'lrc' ? { lyrics_lrc: content } : { lyrics_plain: content })
           }]
@@ -1223,8 +1236,10 @@
       });
       state.pendingLyricsReviewSongId = songId;
       state.pendingLyricsReviewTitle = song.title + ' · ' + song.artist;
-      toast('Letra salva como rascunho. Revise no player antes de liberar.');
-      event.target.reset();
+      state.pendingLyricsPreview = content;
+      state.pendingLyricsFormat = format;
+      state.pendingLyricsOffset = offsetMs;
+      toast('Letra salva como rascunho. Confira a prévia antes de liberar.');
       render();
     } catch (error) {
       toast(error.message || 'Não foi possível salvar a letra.');
@@ -1240,6 +1255,9 @@
       });
       state.pendingLyricsReviewSongId = null;
       state.pendingLyricsReviewTitle = '';
+      state.pendingLyricsPreview = '';
+      state.pendingLyricsFormat = 'lrc';
+      state.pendingLyricsOffset = 0;
       clearLyricsLocalCache(songId);
       toast('Letra revisada e liberada para o player.');
       render();
