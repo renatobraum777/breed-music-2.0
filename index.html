@@ -15,10 +15,12 @@
 
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="breed-refresh.css">
+  <link rel="stylesheet" href="breed-player-experience.css">
   <script src="config.js"></script>
   <script src="artists.seed.js"></script>
   <script src="catalog.seed.js"></script>
   <script defer src="app.js"></script>
+  <script defer src="breed-player-enhancements.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Pular para o conteúdo</a>
@@ -89,6 +91,7 @@
     <div class="expanded-player-panel">
       <div class="expanded-player-top">
         <span class="eyebrow">BREED MUSIC · NOW PLAYING</span>
+        <button class="mobile-lyrics-toggle" data-action="toggle-mobile-lyrics" type="button" aria-controls="lyrics-panel" aria-expanded="false" aria-label="Abrir letras">🎙</button>
         <button class="expanded-player-close" data-action="close-expanded-player" aria-label="Fechar player">×</button>
       </div>
       <div class="expanded-player-content">
@@ -119,7 +122,7 @@
           </label>
         </div>
       </div>
-      <section class="lyrics-panel" aria-label="Letras da música">
+      <section id="lyrics-panel" class="lyrics-panel" aria-label="Letras da música">
         <div class="lyrics-panel-heading">
           <span>LETRA DA MÚSICA</span>
           <a id="lyrics-source" hidden target="_blank" rel="noopener noreferrer"></a>

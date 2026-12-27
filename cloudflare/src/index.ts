@@ -639,70 +639,21 @@ async function syncChannels(env: Env) {
    CATÁLOGO PÚBLICO
    ========================================================= */
 
-async function getCatalog(
-  request: Request,
-  env: Env
-) {
-  const response = await dbRequest(
-    env,
-    'songs?select=id,title,release_date,view_count,is_new_release,status,audio_object_key,source_video_id,rights_approved,artist:artists(name)&status=in.(approved,published)&rights_approved=eq.true&order=release_date.desc.nullslast,view_count.desc.nullslast'
-  );
-
-  if (!response.ok) {
-    const details = await response.text();
-
-    console.error(
-      'Erro Supabase catalog:',
-      response.status,
-      details
-    );
-
-    return json({
-      error: 'Não foi possível carregar o catálogo.',
-      diagnostic: details.slice(0, 1500)
-    }, 502);
-  }
-
-  const rows = await response.json() as Array<{
-    id: string;
-    title: string;
-    release_date: string | null;
-    view_count: number | null;
-    is_new_release: boolean;
-    status: string;
-    audio_object_key: string | null;
-    source_video_id: string | null;
-    rights_approved: boolean;
-    artist?: { name: string } | null;
-  }>;
-
-  return json(
-    rows.map(row => {
-      const hasAudio = Boolean(row.audio_object_key);
-
-      return {
-        id: row.id,
-        title: row.title,
-        release_date: row.release_date,
-        view_count: row.view_count,
-        artist: {
-          name: row.artist?.name || 'Artista'
-        },
-        status: row.status,
-        is_new_release: row.is_new_release,
-        playable: hasAudio && row.status === 'published',
-        audio_url: hasAudio
-          ? new URL(
-              `/audio/${encodeStorageKey(row.audio_object_key!)}`,
-              request.url
-            ).toString()
-          : null,
-        thumbnail_url: row.source_video_id
-          ? `https://i.ytimg.com/vi/${encodeURIComponent(row.source_video_id)}/hqdefault.jpg`
-          : null
-      };
-    })
-  );
+async function getCatalog(request:Request,env:Env){
+ const withCount='songs?select=id,title,release_date,view_count,play_count,is_new_release,status,audio_object_key,source_video_id,rights_approved,artist:artists(name)&status=in.(approved,published)&rights_approved=eq.true&order=release_date.desc.nullslast,view_count.desc.nullslast';
+ const legacy='songs?select=id,title,release_date,view_count,is_new_release,status,audio_object_key,source_video_id,rights_approved,artist:artists(name)&status=in.(approved,published)&rights_approved=eq.true&order=release_date.desc.nullslast,view_count.desc.nullslast';
+ let response=await dbRequest(env,withCount);const hasPlayCounts=response.ok;if(!response.ok)response=await dbRequest(env,legacy);
+ if(!response.ok){const details=await response.text();console.error('Erro Supabase catalog:',response.status,details);return json({error:'Não foi possível carregar o catálogo.',diagnostic:details.slice(0,1500)},502);}
+ const rows=await response.json() as Array<{id:string;title:string;release_date:string|null;view_count:number|null;play_count?:number|null;is_new_release:boolean;status:string;audio_object_key:string|null;source_video_id:string|null;rights_approved:boolean;artist?:{name:string}|null;}>;
+ return json(rows.map(row=>{const hasAudio=Boolean(row.audio_object_key);return{id:row.id,title:row.title,release_date:row.release_date,view_count:row.view_count,play_count:hasPlayCounts?Number(row.play_count||0):0,artist:{name:row.artist?.name||'Artista'},status:row.status,is_new_release:row.is_new_release,playable:hasAudio&&row.status==='published',audio_url:hasAudio?new URL(`/audio/${encodeStorageKey(row.audio_object_key!)}`,request.url).toString():null,thumbnail_url:row.source_video_id?`https://i.ytimg.com/vi/${encodeURIComponent(row.source_video_id)}/hqdefault.jpg`:null};}));
+}
+async function recordPlay(request:Request,env:Env){
+ let body:{song_id?:string;event_id?:string};try{body=await request.json() as typeof body;}catch{return json({error:'JSON inválido.'},400);}
+ const songId=String(body.song_id||''),eventId=String(body.event_id||'');const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+ if(!uuid.test(songId)||!uuid.test(eventId))return json({error:'Identificadores inválidos.'},400);
+ const response=await dbRequest(env,'rpc/record_song_play',{method:'POST',body:JSON.stringify({p_event_id:eventId,p_song_id:songId})});
+ if(!response.ok){console.warn('BREED play counter is not ready:',response.status);return json({error:'A contagem de reproduções ainda não foi ativada.',code:'play_tracking_not_ready'},503);}
+ const count=Number(await response.json());return json({ok:true,play_count:Number.isFinite(count)?count:0});
 }
 
 /* =========================================================
@@ -2949,6 +2900,13 @@ async function route(
 
   if (url.pathname === '/api/admin/lyrics/review' && request.method === 'POST') {
     return reviewLyrics(request, env);
+  }
+
+  if (
+    url.pathname === '/api/plays' &&
+    request.method === 'POST'
+  ) {
+    return recordPlay(request, env);
   }
 
   if (
