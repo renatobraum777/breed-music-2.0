@@ -2013,10 +2013,11 @@ if (state.sort === 'plays') {
         return;
       }
       const coverUrl = safeExternalUrl(getCoverImage(current));
+      // Metadados simples conforme o planejamento: título, artista e capa.
+      // O álbum é omitido intencionalmente.
       navigator.mediaSession.metadata = new MediaMetadata({
         title: current.title,
         artist: current.artist,
-        album: 'BREED MUSIC',
         artwork: coverUrl ? [{ src: coverUrl, sizes: '512x512' }] : []
       });
       navigator.mediaSession.playbackState = audio.paused ? 'paused' : 'playing';
@@ -2026,48 +2027,35 @@ if (state.sort === 'plays') {
   }
 
   function updateMediaSessionPosition() {
-    if (typeof navigator === 'undefined' || !navigator.mediaSession) return;
-    if (typeof navigator.mediaSession.setPositionState !== 'function') return;
-    if (!Number.isFinite(audio.duration) || audio.duration <= 0 || !Number.isFinite(audio.currentTime)) return;
+    const session = typeof navigator !== 'undefined' ? navigator.mediaSession : null;
+    if (!session) return;
+    // Não publicamos posição/linha do tempo: o planejamento aprovado não inclui busca.
     try {
-      navigator.mediaSession.setPositionState({
-        duration: audio.duration,
-        playbackRate: audio.playbackRate || 1,
-        position: Math.min(audio.duration, Math.max(0, audio.currentTime))
-      });
-      navigator.mediaSession.playbackState = audio.paused ? 'paused' : 'playing';
+      session.playbackState = audio.paused ? 'paused' : 'playing';
     } catch (_) {}
   }
 
   function setupMediaSession() {
-    if (typeof navigator === 'undefined' || !navigator.mediaSession) return;
-    if (!navigator.mediaSession || typeof navigator.mediaSession.setActionHandler !== 'function') return;
+    const session = typeof navigator !== 'undefined' ? navigator.mediaSession : null;
+    if (!session || typeof session.setActionHandler !== 'function') return;
+
+    // A sessão representa exclusivamente o elemento de áudio do player principal.
+    // Remove ações de busca caso algum ambiente tenha handlers anteriores registrados.
+    ['seekto', 'seekbackward', 'seekforward'].forEach(action => {
+      try { session.setActionHandler(action, null); } catch (_) {}
+    });
+
     const handlers = {
       play: () => audio.play().catch(() => toast('Não foi possível retomar a reprodução.')),
       pause: () => audio.pause(),
       previoustrack: () => navigateTrack(-1),
-      nexttrack: () => navigateTrack(1),
-      seekto: details => {
-        if (Number.isFinite(details?.seekTime) && Number.isFinite(audio.duration)) {
-          audio.currentTime = Math.min(audio.duration, Math.max(0, details.seekTime));
-          updateActiveLyric(true);
-        }
-      },
-      seekbackward: details => {
-        if (Number.isFinite(audio.duration)) {
-          audio.currentTime = Math.max(0, audio.currentTime - (details?.seekOffset || 10));
-          updateActiveLyric(true);
-        }
-      },
-      seekforward: details => {
-        if (Number.isFinite(audio.duration)) {
-          audio.currentTime = Math.min(audio.duration, audio.currentTime + (details?.seekOffset || 10));
-          updateActiveLyric(true);
-        }
-      }
+      nexttrack: () => navigateTrack(1)
     };
+
     Object.entries(handlers).forEach(([action, handler]) => {
-      try { navigator.mediaSession.setActionHandler(action, handler); } catch (_) {}
+      try { session.setActionHandler(action, handler); } catch (_) {
+        // Ação indisponível neste navegador: o player interno continua funcionando.
+      }
     });
   }
 
