@@ -12,23 +12,41 @@ export function chooseExactCandidate(record) {
   const title = normalize(requested.title);
   const artist = normalize(requested.artist);
   const requestedDuration = Number(requested.duration_seconds);
-  if (!title || !artist || !Number.isFinite(requestedDuration) || requestedDuration <= 0) {
+  const hasRequestedDuration = Number.isFinite(requestedDuration) && requestedDuration > 0;
+  if (!title || !artist) {
     return { candidate: null, reason: 'missing_exact_match_metadata' };
   }
 
   const strict = (Array.isArray(record?.candidates) ? record.candidates : []).filter(candidate => {
     const id = Number(candidate?.id);
     const duration = Number(candidate?.duration_seconds);
-    return Number.isSafeInteger(id) && id > 0 &&
-      normalize(candidate.track_name) === title &&
-      normalize(candidate.artist_name) === artist &&
-      Number.isFinite(duration) && Math.abs(duration - requestedDuration) <= 2 &&
-      candidate.match_level === 'high_candidate' &&
-      Number(candidate.confidence) >= 0.999;
+    const exactTitle = normalize(candidate?.track_name) === title;
+    const exactArtist = normalize(candidate?.artist_name) === artist;
+    const hasCandidateDuration = Number.isFinite(duration) && duration > 0;
+    if (!Number.isSafeInteger(id) || id <= 0 || !exactTitle || !exactArtist || !hasCandidateDuration) {
+      return false;
+    }
+
+    if (hasRequestedDuration) {
+      return Math.abs(duration - requestedDuration) <= 2 &&
+        candidate.match_level === 'high_candidate' &&
+        Number(candidate.confidence) >= 0.999;
+    }
+
+    // No duration in the BREED catalog: rely only on exact title+artist metadata
+    // and a unique LRCLIB result. The detail endpoint will independently confirm
+    // its own duration against the search candidate before import.
+    return candidate.exact_metadata_match === true &&
+      Number(candidate.confidence) >= 0.84;
   });
 
   if (strict.length === 0) {
-    return { candidate: null, reason: 'no_single_exact_title_artist_duration_match' };
+    return {
+      candidate: null,
+      reason: hasRequestedDuration
+        ? 'no_single_exact_title_artist_duration_match'
+        : 'no_exact_title_artist_candidate_with_lrclib_duration'
+    };
   }
   if (strict.length > 1) {
     return { candidate: null, reason: 'multiple_exact_candidates_need_review' };
@@ -42,12 +60,21 @@ export function validateLyricsDetail(requested, candidate, detail) {
   if (normalize(detail.trackName) !== normalize(requested.title)) return 'returned_title_mismatch';
   if (normalize(detail.artistName) !== normalize(requested.artist)) return 'returned_artist_mismatch';
 
-  const wantedDuration = Number(requested.duration_seconds);
-  const foundDuration = Number(detail.duration);
-  if (!Number.isFinite(wantedDuration) || wantedDuration <= 0 ||
-      !Number.isFinite(foundDuration) || foundDuration <= 0 ||
-      Math.abs(foundDuration - wantedDuration) > 2) {
-    return 'returned_duration_mismatch';
+  const requestedDuration = Number(requested.duration_seconds);
+  const candidateDuration = Number(candidate.duration_seconds);
+  const detailDuration = Number(detail.duration);
+  const hasRequestedDuration = Number.isFinite(requestedDuration) && requestedDuration > 0;
+
+  if (!Number.isFinite(detailDuration) || detailDuration <= 0) return 'returned_duration_missing';
+  if (hasRequestedDuration) {
+    if (Math.abs(detailDuration - requestedDuration) > 2) return 'returned_duration_mismatch';
+  } else {
+    if (!Number.isFinite(candidateDuration) || candidateDuration <= 0) {
+      return 'candidate_duration_missing';
+    }
+    if (Math.abs(detailDuration - candidateDuration) > 2) {
+      return 'lrclib_search_detail_duration_mismatch';
+    }
   }
 
   const plain = typeof detail.plainLyrics === 'string' ? detail.plainLyrics.trim() : '';
@@ -71,7 +98,6 @@ export function makeImportRecord(requested, candidate, detail) {
   const synced = typeof detail.syncedLyrics === 'string' ? detail.syncedLyrics.trim() : '';
   if (plain) record.lyrics_plain = plain;
   if (synced) record.lyrics_lrc = synced;
-  if (!plain && !synced && detail.instrumental === true) record.fetch_status = 'instrumental';
   return record;
 }
 
