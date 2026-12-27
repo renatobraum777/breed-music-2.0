@@ -1,108 +1,77 @@
-.breed-multiverse-section{margin-top:28px}
-.breed-multiverse-heading{display:flex;align-items:end;justify-content:space-between;gap:16px;margin-bottom:14px}
-.breed-section-kicker{display:inline-block;color:#c19bdf;font-size:9px;font-weight:850;letter-spacing:1.8px;text-transform:uppercase}
-.breed-multiverse-heading h2{margin:5px 0 4px;color:#fff;font-size:clamp(20px,2.3vw,27px)}
-.breed-multiverse-heading p{margin:0;color:#a69bad;font-size:12px}
-.breed-multiverse-count{padding:7px 10px;border:1px solid rgba(183,137,220,.25);border-radius:999px;color:#c9a7e8;font-size:9px;font-weight:850;letter-spacing:1px;white-space:nowrap}
-.breed-multiverse-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
-.breed-multiverse-card{position:relative;display:flex;align-items:end;min-width:0;aspect-ratio:4/5;overflow:hidden;padding:0;border:1px solid color-mix(in srgb,var(--character-accent) 45%,transparent);border-radius:15px;background:radial-gradient(ellipse at 50% 24%,color-mix(in srgb,var(--character-accent) 38%,#171020),#0b0911 70%);color:#fff;text-align:left;cursor:pointer;isolation:isolate;box-shadow:0 8px 25px rgba(0,0,0,.2);transition:transform .25s ease,border-color .25s ease,box-shadow .25s ease}
-.breed-multiverse-card:before{content:"";position:absolute;inset:0;z-index:-1;background-image:url("assets/anime/anime-gallery.webp");background-size:400% 200%;background-repeat:no-repeat;opacity:0;transition:transform .45s ease,opacity .25s ease}
-.breed-multiverse-card.character-gojo:before{background-position:0% 0%;opacity:1}
-.breed-multiverse-card.character-zoro:before{background-position:33.3333% 0%;opacity:1}
-.breed-multiverse-card.character-denji:before{background-position:100% 0%;opacity:1}
-.breed-multiverse-card.character-aizen:before{background-position:0% 100%;opacity:1}
-.breed-multiverse-card.character-zaraki:before{background-position:33.3333% 100%;opacity:1}
-.breed-multiverse-card:hover,.breed-multiverse-card:focus-visible{transform:translateY(-4px);border-color:var(--character-accent);box-shadow:0 0 0 1px color-mix(in srgb,var(--character-accent) 40%,transparent),0 12px 34px color-mix(in srgb,var(--character-accent) 22%,transparent);outline:none}
-.breed-multiverse-card:hover:before{transform:scale(1.055)}
-.breed-art-placeholder:before{opacity:0!important}
-.breed-multiverse-card-monogram{position:absolute;inset:18px 0 auto;display:grid;place-items:center;color:color-mix(in srgb,var(--character-accent) 76%,white);font-size:clamp(25px,3vw,44px);font-weight:900;opacity:.68;text-shadow:0 0 28px var(--character-accent)}
-.breed-multiverse-card-copy{position:relative;z-index:2;display:grid;gap:5px;width:100%;padding:34px 11px 12px;background:linear-gradient(180deg,transparent,rgba(6,4,10,.94) 40%)}
-.breed-multiverse-card-copy small{color:color-mix(in srgb,var(--character-accent) 72%,white);font-size:8px;font-weight:850;letter-spacing:1px;text-transform:uppercase}
-.breed-multiverse-card-copy strong{font-size:clamp(11px,1.2vw,14px);line-height:1.15}
-.breed-multiverse-card-open{display:flex;justify-content:space-between;align-items:center;margin-top:3px;color:#c5b5d1;font-size:8px;font-weight:850;letter-spacing:1.2px}
-.breed-multiverse-card-open b{color:var(--character-accent);font-size:14px}
-.breed-multiverse-dialog{position:fixed;inset:0;width:min(980px,calc(100vw - 42px));max-width:none;max-height:min(860px,calc(100dvh - 40px));margin:auto;padding:0;overflow:auto;border:1px solid rgba(178,131,219,.32);border-radius:20px;background:#0d0a13;color:#fff;box-shadow:0 30px 100px rgba(0,0,0,.72)}
-.breed-multiverse-dialog::backdrop{background:rgba(3,2,6,.82);backdrop-filter:blur(9px)}
-.breed-multiverse-dialog-close{position:sticky;top:12px;float:right;z-index:10;display:grid;place-items:center;width:38px;height:38px;margin:12px 12px -50px 0;border:1px solid rgba(255,255,255,.2);border-radius:50%;background:rgba(8,7,12,.78);color:#fff;font-size:25px;cursor:pointer}
-.breed-profile{display:grid;grid-template-columns:minmax(240px,.82fr) minmax(0,1.18fr);min-height:560px}
-.breed-profile-art{position:relative;display:flex;align-items:center;justify-content:center;min-height:560px;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,color-mix(in srgb,var(--character-accent) 48%,#21152c),#09070f 72%)}
-.breed-profile-art:before{content:"";position:absolute;inset:0;background-image:url("assets/anime/anime-gallery.webp");background-size:400% 200%;background-repeat:no-repeat;opacity:0}
-.breed-profile-art.character-gojo:before{background-position:0% 0%;opacity:1}
-.breed-profile-art.character-zoro:before{background-position:33.3333% 0%;opacity:1}
-.breed-profile-art.character-denji:before{background-position:100% 0%;opacity:1}
-.breed-profile-art.character-aizen:before{background-position:0% 100%;opacity:1}
-.breed-profile-art.character-zaraki:before{background-position:33.3333% 100%;opacity:1}
-.breed-profile-art-mark{position:relative;z-index:1;color:color-mix(in srgb,var(--character-accent) 70%,white);font-size:clamp(48px,6vw,82px);font-weight:900;text-shadow:0 0 35px var(--character-accent)}
-.breed-profile-art small{position:absolute;bottom:18px;left:20px;color:#c7b2d7;font-size:8px;letter-spacing:2px}
-.breed-profile-content{display:flex;flex-direction:column;justify-content:center;gap:13px;padding:52px clamp(22px,4vw,48px) 30px}
-.breed-profile-content h2{margin:0;font-size:clamp(24px,3.5vw,38px);line-height:1.05}
-.breed-profile-group{margin:-6px 0 3px;color:#c9a6e5;font-size:11px}
-.breed-profile-section h3{margin:0 0 7px;color:#eee;font-size:12px}
-.breed-profile-section p{margin:0;color:#bcb2c6;font-size:12px;line-height:1.75}
-.breed-profile-skills{display:flex;flex-wrap:wrap;gap:7px}
-.breed-profile-skill{padding:7px 10px;border:1px solid color-mix(in srgb,var(--character-accent) 38%,transparent);border-radius:999px;background:color-mix(in srgb,var(--character-accent) 10%,transparent);color:#eee;font-size:10px}
-.breed-profile-footer{margin-top:auto;padding-top:12px;border-top:1px solid rgba(255,255,255,.1);color:#8f7e9e;font-size:8px;letter-spacing:1.5px}
-@media(max-width:1050px){.breed-multiverse-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media(max-width:720px){.breed-multiverse-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.breed-multiverse-card-copy{padding:26px 8px 9px}.breed-multiverse-card-copy strong{font-size:11px}.breed-multiverse-heading{align-items:start}.breed-profile{grid-template-columns:1fr}.breed-profile-art{min-height:220px;max-height:260px}.breed-profile-content{padding:26px 22px 24px}.breed-multiverse-dialog{width:100vw;max-width:100vw;max-height:100dvh;height:100dvh;border-radius:0;border:0}}
-@media(max-width:420px){.breed-multiverse-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.breed-multiverse-card-copy small{font-size:7px}}
-
-
-
-
-/* BREED MUSIC · arte selecionada para os 20 dossiês do Multiverso */
-.breed-multiverse-card:before,
-.breed-profile-art:before {
-  z-index: 0;
-  background-repeat: no-repeat;
-  opacity: 1;
-}
-.breed-multiverse-card:before {
-  background-image: url("assets/multiverso/multiverse-atlas.webp");
-  background-size: 400% 400%;
-}
-.breed-profile-art:before {
-  background-image: url("assets/multiverso/multiverse-atlas.webp");
-  background-size: 400% 400%;
-}
-.breed-multiverse-card-monogram,
-.breed-profile-art-mark { z-index: 1; }
-.breed-multiverse-card-copy { z-index: 2; }
-
-.breed-multiverse-card.character-guts:before,.breed-profile-art.character-guts:before {background-position:0% 0%}
-.breed-multiverse-card.character-inosuke:before,.breed-profile-art.character-inosuke:before {background-position:33.3333% 0%}
-.breed-multiverse-card.character-shinji:before,.breed-profile-art.character-shinji:before {background-position:66.6667% 0%}
-.breed-multiverse-card.character-luffy:before,.breed-profile-art.character-luffy:before {background-position:100% 0%}
-.breed-multiverse-card.character-ace:before,.breed-profile-art.character-ace:before {background-position:0% 33.3333%}
-.breed-multiverse-card.character-zenitsu:before,.breed-profile-art.character-zenitsu:before {background-position:33.3333% 33.3333%}
-.breed-multiverse-card.character-ichigo:before,.breed-profile-art.character-ichigo:before {background-position:66.6667% 33.3333%}
-.breed-multiverse-card.character-meliodas:before,.breed-profile-art.character-meliodas:before {background-position:100% 33.3333%}
-.breed-multiverse-card.character-zaraki:before,.breed-profile-art.character-zaraki:before {background-position:0% 66.6667%}
-.breed-multiverse-card.character-grimmjow:before,.breed-profile-art.character-grimmjow:before {background-position:33.3333% 66.6667%}
-.breed-multiverse-card.character-denji:before,.breed-profile-art.character-denji:before {background-position:66.6667% 66.6667%}
-.breed-multiverse-card.character-zoro:before,.breed-profile-art.character-zoro:before {background-position:100% 66.6667%}
-.breed-multiverse-card.character-levi:before,.breed-profile-art.character-levi:before {background-position:0% 100%}
-.breed-multiverse-card.character-gojo:before,.breed-profile-art.character-gojo:before {background-position:33.3333% 100%}
-.breed-multiverse-card.character-orihime:before,.breed-profile-art.character-orihime:before {background-position:66.6667% 100%}
-.breed-multiverse-card.character-nami:before,.breed-profile-art.character-nami:before {background-position:100% 100%}
-
-/* Quatro artes especiais em uma faixa horizontal, sem recortar atlas 2x2. */
-.breed-multiverse-card.character-doflamingo:before,.breed-profile-art.character-doflamingo:before,
-.breed-multiverse-card.character-aki:before,.breed-profile-art.character-aki:before,
-.breed-multiverse-card.character-aizen:before,.breed-profile-art.character-aizen:before,
-.breed-multiverse-card.character-megumi:before,.breed-profile-art.character-megumi:before {
-  background-image: url("assets/multiverso/special-atlas.webp");
-  background-size: 400% 100%;
-  background-repeat: no-repeat;
-}
-.breed-multiverse-card.character-doflamingo:before,.breed-profile-art.character-doflamingo:before {background-position:0% 50%}
-.breed-multiverse-card.character-aki:before,.breed-profile-art.character-aki:before {background-position:33.3333% 50%}
-.breed-multiverse-card.character-aizen:before,.breed-profile-art.character-aizen:before {background-position:66.6667% 50%}
-.breed-multiverse-card.character-megumi:before,.breed-profile-art.character-megumi:before {background-position:100% 50%}
-.breed-multiverse-card.character-megumi .breed-multiverse-card-monogram,
-.breed-profile-art.character-megumi .breed-profile-art-mark {display:none}
-
-@media (prefers-reduced-motion: reduce) {
-  .breed-multiverse-card,
-  .breed-multiverse-card:before,
-  .breed-multiverse-card-art-image { transition:none; }
-}
+/* BREED MUSIC · Multiverso editorial redesign */
+.breed-multiverse-section{width:100%;min-width:0}
+.breed-multiverse-heading{display:flex;align-items:end;justify-content:space-between;gap:24px;margin:0 0 22px}
+.breed-multiverse-heading h2{margin:7px 0 5px;font-size:clamp(25px,3vw,36px);letter-spacing:-.04em}
+.breed-multiverse-heading p{margin:0;color:#a9a1b4;font-size:13px}
+.breed-multiverse-count{color:#bda2dc;font-size:10px;font-weight:800;letter-spacing:1.7px;white-space:nowrap}
+.breed-multiverse-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:20px}
+.breed-multiverse-card-wrap{min-width:0}
+.breed-multiverse-card{display:block;width:100%;padding:0;border:1px solid rgba(255,255,255,.1);border-radius:13px;overflow:hidden;background:#100d17;color:#fff;cursor:pointer;transition:transform .25s ease,border-color .25s ease,box-shadow .25s ease}
+.breed-multiverse-card:hover,.breed-multiverse-card:focus-visible{transform:translateY(-5px);border-color:var(--character-accent);box-shadow:0 14px 38px rgba(0,0,0,.42),0 0 0 1px color-mix(in srgb,var(--character-accent) 45%,transparent);outline:none}
+.breed-multiverse-card-art{position:relative;display:block;aspect-ratio:4/5;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,color-mix(in srgb,var(--character-accent) 35%,#21172c),#09070e 72%)}
+.breed-multiverse-card-art-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%;display:block;opacity:0;transform:scale(1.001);transition:opacity .35s ease,transform .55s ease}
+.breed-multiverse-card.has-art .breed-multiverse-card-art-image{opacity:1}
+.breed-multiverse-card:hover .breed-multiverse-card-art-image{transform:scale(1.055)}
+.breed-multiverse-card-art-fallback{position:absolute;inset:0;display:grid;place-items:center;color:color-mix(in srgb,var(--character-accent) 75%,white);font-size:clamp(35px,4vw,58px);font-weight:900;text-shadow:0 0 32px var(--character-accent)}
+.breed-multiverse-card.has-art .breed-multiverse-card-art-fallback{opacity:0}
+.breed-multiverse-card-image-hint{position:absolute;inset:auto 0 0;display:flex;align-items:center;justify-content:space-between;padding:34px 13px 12px;background:linear-gradient(180deg,transparent,rgba(5,4,9,.88));font-size:9px;font-weight:850;letter-spacing:1.5px;opacity:.0;transform:translateY(5px);transition:opacity .2s ease,transform .2s ease}
+.breed-multiverse-card:hover .breed-multiverse-card-image-hint,.breed-multiverse-card:focus-visible .breed-multiverse-card-image-hint{opacity:1;transform:none}
+.breed-multiverse-card-image-hint b{color:var(--character-accent);font-size:16px}
+.breed-multiverse-card-copy{display:grid;gap:5px;padding:12px 3px 3px}
+.breed-multiverse-card-copy small{color:color-mix(in srgb,var(--character-accent) 76%,white);font-size:9px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase}
+.breed-multiverse-card-copy strong{font-size:14px;line-height:1.25;color:#f5f1fa}
+.breed-multiverse-dialog{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;overflow:hidden;border:0;border-radius:0;background:#08070d;color:#fff;box-shadow:none}
+.breed-multiverse-dialog[open]{display:flex;flex-direction:column}
+.breed-multiverse-dialog::backdrop{background:rgba(0,0,0,.94);backdrop-filter:blur(14px)}
+.breed-multiverse-dialog-close{position:fixed;top:22px;right:26px;z-index:100;display:grid;place-items:center;width:46px;height:46px;border:1px solid rgba(255,255,255,.22);border-radius:50%;background:rgba(10,8,15,.72);color:#fff;font-size:29px;line-height:1;cursor:pointer;backdrop-filter:blur(12px);transition:background .2s ease,transform .2s ease}
+.breed-multiverse-dialog-close:hover{background:#6d3e91;transform:rotate(90deg)}
+.breed-multiverse-dialog-body{width:100%;height:100%;min-height:0;overflow:auto;overscroll-behavior:contain}
+.breed-profile{display:grid;grid-template-columns:minmax(380px,46%) minmax(0,54%);width:100%;min-height:100%;background:radial-gradient(ellipse at 0 0,rgba(94,48,128,.2),transparent 45%),#09070f}
+.breed-profile-art{position:sticky;top:0;height:100dvh;min-height:620px;overflow:hidden;background:radial-gradient(ellipse at 50% 34%,color-mix(in srgb,var(--character-accent) 38%,#24162e),#08070d 72%)}
+.breed-profile-art-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 18%;opacity:0;transition:opacity .35s ease}
+.breed-profile-art-image[src]{opacity:1}
+.breed-profile-art:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(5,4,9,.98),rgba(5,4,9,.08) 58%,rgba(5,4,9,.25)),linear-gradient(90deg,transparent 72%,#09070f 100%);pointer-events:none}
+.breed-profile-art-overlay{position:absolute;z-index:2;left:clamp(26px,5vw,72px);right:35px;bottom:clamp(35px,7vh,82px);display:grid;gap:10px}
+.breed-profile-art-overlay span{color:var(--character-accent);font-size:10px;font-weight:900;letter-spacing:3px}
+.breed-profile-art-overlay strong{font-size:clamp(36px,5vw,68px);line-height:.98;letter-spacing:-.055em;text-shadow:0 4px 28px rgba(0,0,0,.6)}
+.breed-profile-art-overlay small{color:#c9bfd3;font-size:10px;font-weight:800;letter-spacing:2px}
+.breed-profile-content{display:flex;flex-direction:column;justify-content:center;gap:16px;min-width:0;max-width:1000px;padding:clamp(70px,9vh,110px) clamp(28px,6vw,90px) 56px}
+.breed-profile-content>.breed-section-kicker{color:var(--character-accent);font-size:10px;font-weight:900;letter-spacing:2.5px}
+.breed-profile-content>h2{margin:0;font-size:clamp(34px,4.5vw,58px);line-height:1;letter-spacing:-.055em}
+.breed-profile-group{margin:-7px 0 12px;color:#bda2dc;font-size:13px}
+.breed-profile-section{margin:8px 0}
+.breed-profile-section h3{margin:0 0 12px;color:#f4edf9;font-size:13px;font-weight:850;letter-spacing:1.2px;text-transform:uppercase}
+.breed-profile-section p{margin:0;color:#c2b9cb;font-size:14px;line-height:1.85}
+.breed-profile-skills{display:flex;flex-wrap:wrap;gap:9px}
+.breed-profile-skill{padding:9px 13px;border:1px solid color-mix(in srgb,var(--character-accent) 42%,transparent);border-radius:999px;background:color-mix(in srgb,var(--character-accent) 10%,#100d17);color:#eee7f5;font-size:11px}
+.breed-profile-footer{margin-top:auto;padding-top:18px;border-top:1px solid rgba(255,255,255,.1);color:#877b91;font-size:9px;font-weight:800;letter-spacing:2px}
+.breed-profile-tabs{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0 4px;padding-bottom:14px;border-bottom:1px solid rgba(255,255,255,.1)}
+.breed-profile-tab{padding:9px 11px;border:1px solid rgba(255,255,255,.1);border-radius:7px;background:rgba(255,255,255,.035);color:#a99eb4;font-size:9px;font-weight:850;letter-spacing:1px;cursor:pointer}
+.breed-profile-tab:hover,.breed-profile-tab.is-active{border-color:var(--character-accent);background:color-mix(in srgb,var(--character-accent) 14%,#100d17);color:#fff}
+.breed-profile-tab-content{min-height:180px}
+.breed-profile-list{display:grid;gap:10px;margin:0;padding-left:19px;color:#c2b9cb;font-size:13px;line-height:1.7}
+.breed-profile-empty,.breed-profile-note{color:#998da4!important;font-size:12px!important;line-height:1.7}
+.breed-profile-note{margin-top:12px!important}
+.breed-anilist-reference{margin:18px 0;padding:12px;border:1px solid rgba(255,255,255,.1);border-radius:12px;background:rgba(255,255,255,.03)}
+.breed-anilist-reference img{display:block;max-width:150px;max-height:190px;object-fit:cover;border-radius:8px}
+.breed-anilist-reference figcaption{margin-top:8px;color:#988da2;font-size:10px}
+.breed-anilist-link{color:#d6b5f3;font-size:12px}
+.breed-soundtrack-player{display:grid;gap:12px}
+.breed-soundtrack-player iframe{border:0;border-radius:12px}
+.breed-soundtrack-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#c8bdd2;font-size:11px}
+.breed-soundtrack-controls button{padding:8px 12px;border:1px solid rgba(255,255,255,.12);border-radius:8px;background:#17111f;color:#fff;cursor:pointer}
+.breed-soundtrack-list{display:grid;gap:7px}
+.breed-soundtrack-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px;border:1px solid rgba(255,255,255,.09);border-radius:9px;background:#100d17;color:#fff;text-align:left;cursor:pointer}
+.breed-soundtrack-row.is-active{border-color:var(--character-accent);background:color-mix(in srgb,var(--character-accent) 12%,#100d17)}
+.breed-soundtrack-row div{display:grid;gap:4px}
+.breed-soundtrack-row small{color:#a89db3;font-size:10px}
+.breed-voice-list{display:grid;gap:10px}
+.breed-voice-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px;border:1px solid rgba(255,255,255,.1);border-radius:10px}
+.breed-voice-row>div{display:grid;gap:5px}
+.breed-voice-row small{color:#a99eb4;font-size:10px}
+.breed-voice-row audio{max-width:220px}
+body.breed-dossier-open{overflow:hidden}
+@media(max-width:1100px){.breed-multiverse-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.breed-profile{grid-template-columns:minmax(300px,42%) minmax(0,58%)}.breed-profile-content{padding-left:35px;padding-right:35px}}
+@media(max-width:760px){.breed-multiverse-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.breed-profile{display:flex;flex-direction:column}.breed-profile-art{position:relative;height:48vh;min-height:300px;max-height:520px}.breed-profile-art:after{background:linear-gradient(0deg,#09070f,transparent 65%,rgba(5,4,9,.2))}.breed-profile-content{padding:30px 22px 40px}.breed-profile-content>h2{font-size:36px}.breed-multiverse-dialog-close{top:14px;right:14px;width:42px;height:42px}.breed-multiverse-heading{align-items:start}}
+@media(max-width:520px){.breed-multiverse-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.breed-multiverse-card-copy strong{font-size:12px}.breed-multiverse-card-copy small{font-size:8px}.breed-multiverse-card-image-hint{opacity:1;transform:none;font-size:8px}.breed-profile-art{height:42vh;min-height:260px}.breed-profile-content{padding:26px 18px 34px}.breed-profile-tabs{gap:6px}.breed-profile-tab{padding:8px 9px;font-size:8px}.breed-voice-row{align-items:flex-start;flex-direction:column}.breed-voice-row audio{max-width:100%;width:100%}}
+@media(prefers-reduced-motion:reduce){.breed-multiverse-card,.breed-multiverse-card-art-image,.breed-multiverse-dialog-close{transition:none}}
