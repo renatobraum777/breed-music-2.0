@@ -2147,29 +2147,52 @@ async function discoverGeekArtist(
     };
   }
 
-  // O YouTube fornece apenas imagens e metadados de referência.
-  // Uma busca por canal basta; os MP3 continuam vindo do Supabase.
-  const search = await searchGeekVideos(env, channel.id, 'viewCount');
-  const tracks = search
-    .slice(0, 25)
-    .map(item => {
-      const videoId = item.id?.videoId;
-      if (!videoId) return null;
+  // A foto oficial do canal é independente da pesquisa de vídeos.
+  // Uma falha de quota ou de busca não pode apagar um avatar já obtido.
+  const avatarUrl = youtubeThumb({ snippet: channel.snippet });
+  const bannerUrl = channel.brandingSettings?.image?.bannerExternalUrl || '';
+  let tracks: Array<{
+    id: string;
+    videoId: string;
+    title: string;
+    subtitle: string;
+    artist: string;
+    anime: string;
+    views: number;
+    date: string;
+    kind: string;
+    thumbnail: string;
+  }> = [];
+  let catalogStatus = 'partial';
 
-      return {
-        id: `yt-${videoId}`,
-        videoId,
-        title: item.snippet?.title || '',
-        subtitle: artist.name,
-        artist: artist.name,
-        anime: '',
-        views: 0,
-        date: item.snippet?.publishedAt?.slice(0, 10) || '',
-        kind: 'Miniatura oficial do canal',
-        thumbnail: youtubeThumb({ snippet: item.snippet })
-      };
-    })
-    .filter((track): track is NonNullable<typeof track> => Boolean(track));
+  try {
+    const search = await searchGeekVideos(env, channel.id, 'viewCount');
+    tracks = search
+      .slice(0, 25)
+      .map(item => {
+        const videoId = item.id?.videoId;
+        if (!videoId) return null;
+
+        return {
+          id: `yt-${videoId}`,
+          videoId,
+          title: item.snippet?.title || '',
+          subtitle: artist.name,
+          artist: artist.name,
+          anime: '',
+          views: 0,
+          date: item.snippet?.publishedAt?.slice(0, 10) || '',
+          kind: 'Miniatura oficial do canal',
+          thumbnail: youtubeThumb({ snippet: item.snippet })
+        };
+      })
+      .filter((track): track is NonNullable<typeof track> => Boolean(track));
+    catalogStatus = tracks.length ? 'ready' : 'partial';
+  } catch (error) {
+    // Preserva a imagem e o perfil, mesmo quando a pesquisa de vídeos falhar.
+    console.warn(`BREED: falha ao pesquisar vídeos do canal ${artist.slug}.`, error);
+    catalogStatus = 'temporarily_unavailable';
+  }
 
   return {
     slug: artist.slug,
@@ -2180,13 +2203,10 @@ async function discoverGeekArtist(
       ? `https://www.youtube.com/@${artist.handle}`
       : '',
     description: artist.description,
-    avatarUrl: youtubeThumb({
-      snippet: channel.snippet
-    }),
-    bannerUrl:
-      channel.brandingSettings?.image?.bannerExternalUrl || '',
+    avatarUrl,
+    bannerUrl,
     channelTitle: channel.snippet?.title || artist.name,
-    catalogStatus: tracks.length ? 'ready' : 'partial',
+    catalogStatus,
     tracks
   };
 }
@@ -2242,10 +2262,9 @@ async function searchCover(request: Request, env: Env): Promise<Response> {
 
   // O título curto do catálogo é pesquisado sempre junto do nome oficial do artista.
   // Sem aspas para permitir títulos longos com personagem, anime e separadores extras.
-  const queryVariants = [...new Set([
-    `${title} ${artist.name}`,
-    `${artist.name} ${title}`
-  ])];
+  // Uma consulta bem formada já inclui título e artista; evitar a segunda
+  // chamada reduz pela metade o consumo de quota do YouTube para cada faixa.
+  const queryVariants = [`${title} ${artist.name}`];
 
   const ignoredWords = new Set(['a', 'o', 'as', 'os', 'de', 'da', 'do', 'das', 'dos', 'e', 'um', 'uma']);
   const titleTokens = normalizedTitle.split(' ').filter(token => !ignoredWords.has(token));
@@ -2275,11 +2294,15 @@ async function searchCover(request: Request, env: Env): Promise<Response> {
         const videoTokens = new Set(normalizedVideoTitle.split(' '));
         const phraseMatch = normalizedVideoTitle === normalizedTitle ||
           normalizedVideoTitle.includes(normalizedTitle);
+        const matchedTokens = titleTokens.filter(token => videoTokens.has(token)).length;
         const allTitleWordsMatch = titleTokens.length > 0 &&
-          titleTokens.every(token => videoTokens.has(token));
+          matchedTokens === titleTokens.length;
+        const strongPartialMatch = titleTokens.length >= 2 &&
+          matchedTokens >= 2 && matchedTokens / titleTokens.length >= 0.8;
         const singleWordMatch = titleTokens.length === 1 &&
           titleTokens[0].length >= 4 && videoTokens.has(titleTokens[0]);
-        const score = phraseMatch ? 100 : allTitleWordsMatch ? 95 : singleWordMatch ? 90 : 0;
+        const score = phraseMatch ? 100 : allTitleWordsMatch ? 95 :
+          strongPartialMatch ? 90 : singleWordMatch ? 90 : 0;
         return { videoId, score };
       })
       .filter(item => item.videoId && item.score >= 90)
@@ -2313,11 +2336,15 @@ async function searchCover(request: Request, env: Env): Promise<Response> {
         const videoTokens = new Set(normalizedVideoTitle.split(' '));
         const phraseMatch = normalizedVideoTitle === normalizedTitle ||
           normalizedVideoTitle.includes(normalizedTitle);
+        const matchedTokens = titleTokens.filter(token => videoTokens.has(token)).length;
         const allTitleWordsMatch = titleTokens.length > 0 &&
-          titleTokens.every(token => videoTokens.has(token));
+          matchedTokens === titleTokens.length;
+        const strongPartialMatch = titleTokens.length >= 2 &&
+          matchedTokens >= 2 && matchedTokens / titleTokens.length >= 0.8;
         const singleWordMatch = titleTokens.length === 1 &&
           titleTokens[0].length >= 4 && videoTokens.has(titleTokens[0]);
-        const score = phraseMatch ? 100 : allTitleWordsMatch ? 95 : singleWordMatch ? 90 : 0;
+        const score = phraseMatch ? 100 : allTitleWordsMatch ? 95 :
+          strongPartialMatch ? 90 : singleWordMatch ? 90 : 0;
         return { video, score };
       })
       .filter(item => item.score >= 90)
@@ -2347,8 +2374,9 @@ async function getGeekCatalog(
   request: Request,
   env: Env
 ): Promise<Response> {
+  // Versão nova para não reutilizar respostas antigas que descartavam os avatares.
   const cacheKey = new Request(
-    new URL('/api/geek-catalog-v2', request.url).toString(),
+    new URL('/api/geek-catalog-v3', request.url).toString(),
     { method: 'GET' }
   );
 
