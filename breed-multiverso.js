@@ -41,13 +41,13 @@
         <span class="breed-multiverse-card-art">
           <img class="breed-multiverse-card-art-image" data-character-image="${escapeHtml(person.id)}" alt="${escapeHtml(person.name)}" loading="lazy" decoding="async">
           <span class="breed-multiverse-card-art-fallback" aria-hidden="true">${escapeHtml(person.initials)}</span>
+        </span>
+        <span class="breed-multiverse-card-copy">
+          <small>${escapeHtml(person.anime)}</small>
+          <strong>${escapeHtml(person.name)}</strong>
           <span class="breed-multiverse-card-image-hint">ABRIR DOSSIÊ <b>↗</b></span>
         </span>
       </button>
-      <div class="breed-multiverse-card-copy">
-        <small>${escapeHtml(person.anime)}</small>
-        <strong>${escapeHtml(person.name)}</strong>
-      </div>
     </article>`;
   }
 
@@ -136,7 +136,6 @@
       document.querySelectorAll('.breed-voice-row audio').forEach(item => item.pause());
       body.innerHTML = profileMarkup(person);
       applyCharacterImage(person, dialog);
-      document.body.classList.add('breed-dossier-open');
       if (typeof dialog.showModal === 'function') dialog.showModal();
       else dialog.setAttribute('open', '');
       return;
@@ -146,7 +145,6 @@
       const dialog = document.getElementById('breed-multiverse-dialog');
       if (dialog?.open) dialog.close();
       else dialog?.removeAttribute('open');
-      document.body.classList.remove('breed-dossier-open');
     }
   });
 
@@ -157,7 +155,6 @@
 
   document.addEventListener('close', event => {
     if (event.target?.id === 'breed-multiverse-dialog') {
-      document.body.classList.remove('breed-dossier-open');
       document.querySelectorAll('.breed-voice-row audio').forEach(item => item.pause());
     }
   }, true);
