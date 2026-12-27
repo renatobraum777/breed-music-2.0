@@ -55,3 +55,8 @@
 .breed-soundtrack-controls span{flex:1;margin:0;text-align:center;color:#bca9ca;font-size:10px}
 .breed-soundtrack-controls button:disabled{opacity:.35;cursor:not-allowed}
 .breed-soundtrack-row .breed-anilist-link{margin:0;white-space:nowrap}
+
+.breed-soundtrack-row{width:100%;text-align:left;cursor:pointer;color:inherit}
+.breed-soundtrack-row>span{display:grid;place-items:center;width:30px;height:30px;border:1px solid rgba(190,145,224,.24);border-radius:50%;color:#e3c4ff;flex:0 0 auto}
+.breed-soundtrack-row.is-active{border-color:rgba(190,145,224,.55);background:rgba(139,82,184,.16)}
+.breed-soundtrack-row.is-active>span{background:rgba(139,82,184,.24)}
