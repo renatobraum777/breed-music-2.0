@@ -82,6 +82,19 @@ function protectedMatch(track) {
       (titleScore >= 0.82 && artistScore >= 0.80);
   }).map(row => ({ song_id: row.song_id || row.id || null, title: row.title, artist: row.artist }));
 }
+function protectedCandidateMatch(candidate) {
+  const title = normalize(candidate.trackName || '');
+  const artist = normalize(candidate.artistName || '');
+  return protectedCatalog.filter(row => {
+    const protectedTitle = normalize(cleanTitle(row.title));
+    const protectedArtist = normalize(row.artist);
+    if (!title || !artist || !protectedTitle || !protectedArtist) return false;
+    const titleScore = similarity(title, protectedTitle);
+    const artistScore = similarity(artist, protectedArtist);
+    return (title === protectedTitle && artist === protectedArtist) ||
+      (titleScore >= 0.82 && artistScore >= 0.80);
+  }).map(row => ({ song_id: row.song_id || row.id || null, title: row.title, artist: row.artist }));
+}
 function evaluate(track, candidate) {
   const titleScore = similarity(cleanTitle(track.title), candidate.trackName || '');
   const artistScore = similarity(track.artist, candidate.artistName || '');
@@ -158,6 +171,7 @@ for (let i = 0; i < tracks.length; i++) {
     continue;
   }
   const found = new Map();
+  const blockedCandidates = new Map();
   const errors = [];
   for (const variant of track.search_variants) {
     try {
@@ -165,6 +179,11 @@ for (let i = 0; i < tracks.length; i++) {
       for (const item of results) {
         const match = evaluate(track, item);
         if (!match) continue;
+        const protectedMatchesForCandidate = protectedCandidateMatch(item);
+        if (protectedMatchesForCandidate.length) {
+          blockedCandidates.set(match.lrclib_id, { candidate: match, protected_matches: protectedMatchesForCandidate });
+          continue;
+        }
         const previous = found.get(match.lrclib_id);
         if (!previous || match.confidence > previous.confidence) {
           found.set(match.lrclib_id, { ...match, matched_query: variant });
@@ -175,7 +194,9 @@ for (let i = 0; i < tracks.length; i++) {
   }
   const candidates = [...found.values()].sort((a,b) => b.confidence - a.confidence).slice(0, 8);
   report.records.push({ song_id: track.song_id, requested: { title: track.title, artist: track.artist },
-    candidates, result: candidates.length ? 'review_required' : errors.length ? 'lookup_error' : 'not_found',
+    candidates,
+    blocked_candidates: [...blockedCandidates.values()],
+    result: candidates.length ? 'review_required' : blockedCandidates.size ? 'blocked_candidate_matches_verified' : errors.length ? 'lookup_error' : 'not_found',
     errors });
   console.log((i + 1) + '/' + tracks.length + ' ' + track.artist + ' - ' + track.title + ': ' + candidates.length + ' candidato(s)');
 }
