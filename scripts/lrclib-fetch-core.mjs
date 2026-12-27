@@ -52,7 +52,7 @@ export function validateLyricsDetail(requested, candidate, detail) {
 
   const plain = typeof detail.plainLyrics === 'string' ? detail.plainLyrics.trim() : '';
   const synced = typeof detail.syncedLyrics === 'string' ? detail.syncedLyrics.trim() : '';
-  if (!plain && !synced && detail.instrumental !== true) return 'lyrics_text_missing';
+  if (!plain && !synced) return 'lyrics_text_missing';
   return null;
 }
 
