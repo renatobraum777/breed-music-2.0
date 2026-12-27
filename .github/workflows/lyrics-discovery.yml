@@ -1,4 +1,4 @@
-name: BREED MUSIC LRCLIB metadata discovery
+name: BREED MUSIC LRCLIB lyrics pipeline
 
 on:
   workflow_dispatch:
@@ -13,9 +13,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  discover:
+  discover-fetch-import:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Baixar repositório
         uses: actions/checkout@v4
@@ -43,18 +43,44 @@ jobs:
           const payload = await response.json();
           if (!Array.isArray(payload.records)) throw new Error('Resposta inesperada do catálogo de letras.');
           await writeFile('lrclib-catalog.json', JSON.stringify({ records: payload.records }, null, 2) + '\n');
-          console.log('Faixas elegíveis para busca de metadados:', payload.records.length);
+          console.log('Faixas elegíveis para busca:', payload.records.length);
           NODE
 
-      - name: Descobrir candidatos no LRCLIB (somente metadados)
+      - name: Descobrir candidatos LRCLIB
         run: |
           node --check scripts/lrclib-discover.mjs
           node scripts/lrclib-discover.mjs ./lrclib-catalog.json --output=./lrclib-candidates.json --limit=500
 
-      - name: Publicar relatório como artefato
+      - name: Buscar conteúdo de correspondências exatas
+        run: |
+          node --check scripts/lrclib-fetch-core.mjs
+          node --check scripts/lrclib-fetch.mjs
+          node --test scripts/lrclib-fetch.test.mjs
+          node scripts/lrclib-fetch.mjs ./lrclib-candidates.json --output=./lrclib-import.json --report-output=./lrclib-fetch-report.json --limit=500
+
+      - name: Importar correspondências exatas como rascunhos
+        env:
+          BREED_API_URL: ${{ secrets.BREED_API_URL }}
+          BREED_INGEST_TOKEN: ${{ secrets.BREED_INGEST_TOKEN }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFile } from 'node:fs/promises';
+          const payload = JSON.parse(await readFile('lrclib-import.json', 'utf8'));
+          if (!Array.isArray(payload.records) || payload.records.length === 0) {
+            console.log('Nenhuma correspondência exata pronta para importar; nada foi gravado.');
+            process.exit(0);
+          }
+          console.log('Rascunhos preparados para importação:', payload.records.length);
+          NODE
+          node scripts/lyrics-import.mjs ./lrclib-import.json
+          node scripts/lyrics-import.mjs ./lrclib-import.json --apply
+
+      - name: Publicar relatório sem texto de letras
         uses: actions/upload-artifact@v4
         with:
-          name: breed-lrclib-candidates
-          path: lrclib-candidates.json
+          name: breed-lrclib-report
+          path: |
+            lrclib-candidates.json
+            lrclib-fetch-report.json
           if-no-files-found: error
           retention-days: 14
