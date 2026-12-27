@@ -48,3 +48,10 @@
  .breed-voice-row audio{width:100%}
 }
 @media(prefers-reduced-motion:reduce){.breed-vibe-card{transition:none}}
+
+.breed-soundtrack-player{display:grid;gap:8px;margin:12px 0}
+.breed-soundtrack-player iframe{display:block;max-width:100%;border:0;border-radius:12px;background:#17121f}
+.breed-soundtrack-controls{display:flex;align-items:center;justify-content:center;gap:12px}
+.breed-soundtrack-controls span{flex:1;margin:0;text-align:center;color:#bca9ca;font-size:10px}
+.breed-soundtrack-controls button:disabled{opacity:.35;cursor:not-allowed}
+.breed-soundtrack-row .breed-anilist-link{margin:0;white-space:nowrap}
