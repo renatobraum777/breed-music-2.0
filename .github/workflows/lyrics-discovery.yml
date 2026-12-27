@@ -63,17 +63,12 @@ jobs:
           BREED_API_URL: ${{ secrets.BREED_API_URL }}
           BREED_INGEST_TOKEN: ${{ secrets.BREED_INGEST_TOKEN }}
         run: |
-          node --input-type=module <<'NODE'
-          import { readFile } from 'node:fs/promises';
-          const payload = JSON.parse(await readFile('lrclib-import.json', 'utf8'));
-          if (!Array.isArray(payload.records) || payload.records.length === 0) {
-            console.log('Nenhuma correspondência exata pronta para importar; nada foi gravado.');
-            process.exit(0);
-          }
-          console.log('Rascunhos preparados para importação:', payload.records.length);
-          NODE
-          node scripts/lyrics-import.mjs ./lrclib-import.json
-          node scripts/lyrics-import.mjs ./lrclib-import.json --apply
+          if node --input-type=module -e "import { readFileSync } from 'node:fs'; const payload = JSON.parse(readFileSync('lrclib-import.json', 'utf8')); process.exit(Array.isArray(payload.records) && payload.records.length > 0 ? 0 : 1);"; then
+            node scripts/lyrics-import.mjs ./lrclib-import.json
+            node scripts/lyrics-import.mjs ./lrclib-import.json --apply
+          else
+            echo "Nenhuma correspondência exata pronta para importar; nada foi gravado."
+          fi
 
       - name: Publicar relatório sem texto de letras
         uses: actions/upload-artifact@v4
