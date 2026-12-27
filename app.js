@@ -2332,6 +2332,15 @@ if (state.sort === 'plays') {
     if (nextSongId) playTrack(nextSongId, queue);
   }
 
+  // API interna para recursos adicionais. Mantém o áudio principal sob controle do player existente.
+  window.BREED_MUSIC_API = {
+    audio,
+    getCatalog: () => state.catalog.map(song => ({ ...song })),
+    playTrack: (id, queue) => playTrack(id, queue),
+    getCurrent: () => state.current ? { ...state.current } : null,
+    notify: message => toast(message)
+  };
+
   appView.addEventListener('click', async event => {
     const adminBtn = event.target.closest('[data-admin-action]');
 
