@@ -24,7 +24,11 @@ if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw new Error('--lim
 
 const parsed = JSON.parse(await readFile(inputPath, 'utf8'));
 const rows = Array.isArray(parsed) ? parsed : parsed.records;
+const protectedCatalog = Array.isArray(parsed?.protected_catalog) ? parsed.protected_catalog : [];
 if (!Array.isArray(rows)) throw new Error('Entrada deve ser array ou conter records[].');
+if (!Array.isArray(parsed) && !Array.isArray(parsed?.protected_catalog)) {
+  throw new Error('Entrada precisa conter protected_catalog[] com as músicas que já possuem letras verificadas.');
+}
 
 function normalize(s) {
   return String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
@@ -64,6 +68,16 @@ function versionTags(s) {
   return ['live','remix','acoustic','instrumental','sped up','slowed','reverb','nightcore','demo','cover','karaoke','remaster']
     .filter(tag => n.includes(tag)).sort();
 }
+function protectedMatch(track) {
+  const title = normalize(cleanTitle(track.title));
+  const artist = normalize(track.artist);
+  return protectedCatalog.filter(row => {
+    const protectedTitle = normalize(cleanTitle(row.title));
+    const protectedArtist = normalize(row.artist);
+    if (!title || !artist || !protectedTitle || !protectedArtist) return false;
+    return title === protectedTitle && artist === protectedArtist;
+  }).map(row => ({ song_id: row.song_id || row.id || null, title: row.title, artist: row.artist }));
+}
 function evaluate(track, candidate) {
   const titleScore = similarity(cleanTitle(track.title), candidate.trackName || '');
   const artistScore = similarity(track.artist, candidate.artistName || '');
@@ -87,7 +101,7 @@ function evaluate(track, candidate) {
     title: candidate.trackName,
     artist: candidate.artistName,
     album: candidate.albumName || null,
-    duration_seconds: Number.isFinite(Number(candidate.duration)) ? Number(candidate.duration) : null,
+    duration_seconds: candidate.duration != null && Number.isFinite(Number(candidate.duration)) ? Number(candidate.duration) : null,
     has_plain_lyrics: Boolean(candidate.hasPlainLyrics),
     has_synced_lyrics: Boolean(candidate.hasSyncedLyrics),
     instrumental: Boolean(candidate.instrumental),
@@ -127,10 +141,18 @@ const tracks = rows.slice(0, limit).map((row, i) => {
     search_variants: variants(title) };
 });
 const report = { generated_at: new Date().toISOString(), source: 'LRCLIB /api/v2/search',
-  mode: 'metadata_only_no_lyrics_download_no_database_writes', total_tracks: tracks.length, records: [] };
+  mode: 'metadata_only_no_lyrics_download_no_database_writes', total_tracks: tracks.length,
+  protected_catalog_count: protectedCatalog.length, records: [] };
 
 for (let i = 0; i < tracks.length; i++) {
   const track = tracks[i];
+  const protectedMatches = protectedMatch(track);
+  if (protectedMatches.length) {
+    report.records.push({ song_id: track.song_id, requested: { title: track.title, artist: track.artist },
+      candidates: [], result: 'blocked_existing_verified_lyrics', protected_matches: protectedMatches, errors: [] });
+    console.log((i + 1) + '/' + tracks.length + ' ' + track.artist + ' - ' + track.title + ': BLOQUEADA (já existe letra verificada)');
+    continue;
+  }
   const found = new Map();
   const errors = [];
   for (const variant of track.search_variants) {
