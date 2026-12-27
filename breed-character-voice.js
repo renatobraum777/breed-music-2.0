@@ -81,6 +81,68 @@
         sourceName: 'Anime Soundboard',
         sourceUrl: 'https://anime-soundboard.com/en/anime/demon-slayer/'
       }
+    ],
+    megumi: [
+      {
+        src: 'https://anime-soundboard.com/audio/anime-dub-next-500/3002-yeah-so-are-you-megumi-fushiguro.mp3',
+        title: 'Megumi · Yeah, so are you',
+        language: 'en',
+        kind: 'frase',
+        sourceName: 'Anime Soundboard',
+        sourceUrl: 'https://anime-soundboard.com/en/sound/yeah-so-are-you-megumi-fushiguro-3002/'
+      }
+    ],
+    aizen: [
+      {
+        src: 'https://anime-soundboard.com/audio/anime-dub-next-500/2599-aizen-039-s-zanpakuto-english-dub.mp3',
+        title: 'Aizen · Kyoka Suigetsu',
+        language: 'en',
+        kind: 'frase',
+        sourceName: 'Anime Soundboard',
+        sourceUrl: 'https://anime-soundboard.com/en/sound/aizen-039-s-zanpakuto-english-dub-2599/'
+      },
+      {
+        src: 'https://anime-soundboard.com/audio/imported/2122-aizen-hado-99.mp3',
+        title: 'Aizen · Hado 99',
+        language: 'en',
+        kind: 'combate',
+        sourceName: 'Anime Soundboard',
+        sourceUrl: 'https://anime-soundboard.com/en/anime/bleach/'
+      },
+      {
+        src: 'https://anime-soundboard.com/audio/imported/2123-aizen-reiatsu-de.mp3',
+        title: 'Aizen · Reiatsu',
+        language: 'en',
+        kind: 'frase',
+        sourceName: 'Anime Soundboard',
+        sourceUrl: 'https://anime-soundboard.com/en/anime/bleach/'
+      },
+      {
+        src: 'https://anime-soundboard.com/audio/imported/2125-aizen-yokoso-full.mp3',
+        title: 'Aizen · Yokoso',
+        language: 'en',
+        kind: 'frase',
+        sourceName: 'Anime Soundboard',
+        sourceUrl: 'https://anime-soundboard.com/en/anime/bleach/'
+      }
+    ],
+    ichigo: [
+      {
+        src: 'https://anime-soundboard.com/audio/imported/2171-ichigo-bankai.mp3',
+        title: 'Ichigo · Bankai',
+        language: 'en',
+        kind: 'combate',
+        sourceName: 'Anime Soundboard',
+        sourceUrl: 'https://anime-soundboard.com/en/anime/bleach/'
+      },
+      {
+        src: 'https://anime-soundboard.com/audio/imported/2172-ichigo-vasto-lord.mp3',
+        title: 'Ichigo · Vasto Lorde',
+        language: 'en',
+        kind: 'combate',
+        sourceName: 'Anime Soundboard',
+        sourceUrl: 'https://anime-soundboard.com/en/anime/bleach/'
+      }
     ]
   };
 })();
