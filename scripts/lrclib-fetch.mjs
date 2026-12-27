@@ -43,7 +43,7 @@ async function getLyrics(id) {
   const url = 'https://lrclib.net/api/get/' + encodeURIComponent(String(id));
   for (let attempt = 0; attempt < 4; attempt++) {
     const response = await fetch(url, {
-      headers: { accept: 'application/json', 'user-agent': USER_AGENT },
+    if (!/application\/(?:[a-z0-9.+-]*\+)?json/i.test(contentType)) {
       signal: AbortSignal.timeout(20000)
     });
     if (response.status === 429 || response.status === 503 || response.status >= 500) {
