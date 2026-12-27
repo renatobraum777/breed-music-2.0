@@ -3,6 +3,30 @@
   const API = 'https://graphql.anilist.co';
   const memoryCache = new Map();
   const voiceLibrary = window.BREED_CHARACTER_VOICE || {};
+  const soundtrackCatalog = {
+    'Jujutsu Kaisen': [
+      {id:'6y4GYuZszeXNOXuBFsJlos',title:'Kaikai Kitan',artist:'Eve',kind:'Opening'},
+      {id:'0GWNtMohuYUEHVZ40tcnHF',title:'SPECIALZ',artist:'King Gnu',kind:'Opening'},
+      {id:'7tL8VoLHJJy58DEwt5AaH7',title:'more than words',artist:'Hitsujibungaku',kind:'Ending'}
+    ],
+    'Attack on Titan': [
+      {id:'70p3HYq9iHZisJqpDmWd1U',title:'Guren no Yumiya',artist:'Linked Horizon',kind:'Opening'},
+      {id:'5uraJqtCBvLpwt3VeomZdq',title:'Shinzo wo Sasageyo!',artist:'Linked Horizon',kind:'Opening'}
+    ],
+    'Berserk': [
+      {id:'0cE2BdA7i9KjeRmIFr7JbX',title:'BERSERK -Forces-',artist:'Susumu Hirasawa',kind:'Soundtrack'},
+      {id:'47th36sjXeLqtP4XYDZ512',title:'Waiting so long (TV version)',artist:'Silver Fins',kind:'Ending'}
+    ],
+    'Chainsaw Man': [
+      {id:'5ktOhXvLj7mdQmAVdEA7OJ',title:'KICK BACK -ANIME edit',artist:'Kenshi Yonezu',kind:'Opening'}
+    ],
+    'Demon Slayer': [
+      {id:'2tsLlVimy76AMvExz49PmL',title:'Gurenge -TV ver.-',artist:'LiSA',kind:'Opening'}
+    ],
+    'Bleach': [
+      {id:'5Gd0Ge0KuIDF34HF0X2CYX',title:'D-tecnoLife',artist:'UVERworld',kind:'Opening'}
+    ]
+  };
   const escape = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const query = 'query ($search: String) { Character(search: $search) { id name { full native } image { large } description(asHtml: false) gender age dateOfBirth { year month day } bloodType siteUrl media(perPage: 5, sort: POPULARITY_DESC, type: ANIME) { nodes { title { romaji english } siteUrl } } } }';
 
@@ -50,8 +74,11 @@
       return '<section class="breed-profile-section"><h3>VOICE · Biblioteca de falas</h3>'+(clips.length?'<p class="breed-profile-note">Áudio independente do player principal.</p><div class="breed-voice-list">'+clips.map((clip,index)=>'<div class="breed-voice-row"><div><b>'+escape(clip.title||'Gravação '+(index+1))+'</b><small>'+escape(clip.language||'Idioma não identificado')+' · '+escape(clip.kind||'Fala')+'</small></div><audio controls preload="none" src="'+escape(clip.src)+'"></audio></div>').join('')+'</div>':'<p class="breed-profile-empty">Ainda não há gravações verificadas cadastradas para este personagem.</p>')+'</section>';
     }
     if(tab==='soundtrack') {
-      const terms=[{label:'Aberturas (Opening)',term:person.anime+' anime opening'},{label:'Encerramentos (Ending)',term:person.anime+' anime ending'},{label:'Trilha sonora (OST)',term:person.anime+' original soundtrack'}];
-      return '<section class="breed-profile-section"><h3>SOUNDTRACK · '+escape(person.anime)+'</h3><p class="breed-profile-note">Atalhos de pesquisa para encontrar as faixas oficiais no Spotify. A seleção final e a reprodução integrada dependem de IDs de faixas confirmados.</p><div class="breed-soundtrack-list">'+terms.map(item=>'<div class="breed-soundtrack-row"><div><b>'+escape(item.label)+'</b><small>'+escape(item.term)+'</small></div><a class="breed-anilist-link" href="https://open.spotify.com/search/'+encodeURIComponent(item.term)+'" target="_blank" rel="noopener noreferrer">Buscar ↗</a></div>').join('')+'</div></section>';
+      const tracks=soundtrackCatalog[person.anime]||[];
+      const first=tracks[0];
+      const player=first?'<div class="breed-soundtrack-player" data-soundtrack-player data-soundtrack-anime="'+escape(person.anime)+'" data-soundtrack-index="0"><iframe title="Spotify · '+escape(first.title)+'" src="https://open.spotify.com/embed/track/'+escape(first.id)+'?utm_source=generator&theme=0" width="100%" height="152" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe><div class="breed-soundtrack-controls"><button type="button" data-soundtrack-step="-1" aria-label="Faixa anterior" '+(tracks.length<2?'disabled':'')+'>⏮</button><span data-soundtrack-current>'+escape(first.title)+' · '+escape(first.artist)+' ('+escape(first.kind)+')</span><button type="button" data-soundtrack-step="1" aria-label="Próxima faixa" '+(tracks.length<2?'disabled':'')+'>⏭</button></div></div>':'<p class="breed-profile-empty">Ainda não há IDs de faixas Spotify confirmados para este anime.</p>';
+      const terms=[{label:'Buscar openings',term:person.anime+' anime opening'},{label:'Buscar endings',term:person.anime+' anime ending'},{label:'Buscar OST',term:person.anime+' original soundtrack'}];
+      return '<section class="breed-profile-section"><h3>SOUNDTRACK · '+escape(person.anime)+'</h3><p class="breed-profile-note">Player oficial Spotify incorporado quando há faixas verificadas. A reprodução é independente do player principal do BREED.</p>'+player+'<div class="breed-soundtrack-list">'+terms.map(item=>'<div class="breed-soundtrack-row"><div><b>'+escape(item.label)+'</b><small>'+escape(item.term)+'</small></div><a class="breed-anilist-link" href="https://open.spotify.com/search/'+encodeURIComponent(item.term)+'" target="_blank" rel="noopener noreferrer">Buscar ↗</a></div>').join('')+'</div></section>';
     }
     return '';
   }
@@ -100,6 +127,18 @@
     }
     const dialogBackdrop = event.target.closest('#breed-multiverso-dialog');
     if(event.target.closest('.breed-multiverse-dialog-close') || (dialogBackdrop && event.target===dialogBackdrop)) document.querySelectorAll('.breed-voice-row audio').forEach(item=>item.pause());
+    const soundtrackStep=event.target.closest('[data-soundtrack-step]');
+    if(soundtrackStep) {
+      const player=soundtrackStep.closest('[data-soundtrack-player]');
+      const anime=player?.dataset.soundtrackAnime,tracks=soundtrackCatalog[anime]||[];
+      if(player&&tracks.length>1) {
+        const next=(Number(player.dataset.soundtrackIndex||0)+Number(soundtrackStep.dataset.soundtrackStep)+tracks.length)%tracks.length;
+        player.dataset.soundtrackIndex=String(next);
+        const track=tracks[next],frame=player.querySelector('iframe'),label=player.querySelector('[data-soundtrack-current]');
+        if(frame)frame.src='https://open.spotify.com/embed/track/'+encodeURIComponent(track.id)+'?utm_source=generator&theme=0';
+        if(label)label.textContent=track.title+' · '+track.artist+' ('+track.kind+')';
+      }
+    }
     const voice=event.target.closest('.breed-voice-row audio');
     if(voice)document.querySelectorAll('.breed-voice-row audio').forEach(item=>{if(item!==voice)item.pause();});
   });
