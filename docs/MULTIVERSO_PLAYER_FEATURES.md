@@ -19,23 +19,9 @@ Equipamentos e relações iniciais foram cadastrados editorialmente para os 18 p
 
 ## VOICE
 
-A biblioteca fica em `breed-character-voice.js`, no objeto global `BREED_CHARACTER_VOICE`. A interface limita a oito gravações por personagem e usa elementos de áudio independentes do player musical. Cada registro contém:
+A aba VOICE permanece visível em todos os dossiês, mas a biblioteca está intencionalmente vazia nesta etapa. Nenhum áudio externo ou URL provisória é carregado. O estado vazio informa que ainda não há gravações verificadas cadastradas.
 
-- `src`: URL HTTPS direta do MP3;
-- `title`: nome descritivo mostrado no dossiê;
-- `language`: idioma identificado na página de origem;
-- `kind`: frase, reação, risada ou combate;
-- `sourceName` e `sourceUrl`: origem registrada para rastreabilidade.
-
-Clipes incorporados nesta atualização:
-- Gojo: fala marcante, Expansão de Domínio, Yowai Mo e Hollow Purple.
-- Denji: quatro reações/falas curtas, incluindo um clipe em japonês.
-- Inosuke: risada.
-- Megumi: fala curta.
-- Aizen: Kyoka Suigetsu, Hado 99, Reiatsu e Yokoso.
-- Ichigo: Bankai e Vasto Lorde.
-
-Os arquivos são reproduzidos por URLs diretas da plataforma de origem; não foram copiados para o repositório nem para o bucket musical do Supabase. A disponibilidade depende da origem manter os arquivos públicos e permitir a reprodução incorporada. As páginas identificam os clipes como conteúdo pertencente aos respectivos titulares e oferecem canal de remoção. A inclusão técnica não representa declaração de licença ou autorização do BREED; a situação de direitos deve ser confirmada antes de uma publicação pública. Fontes e URLs de origem ficam registradas em cada item.
+Quando a curadoria for retomada, os clipes serão adicionados em `breed-character-voice.js` após conferência de idioma, conteúdo e reprodução. A prioridade será áudio original em japonês e, quando disponível, português brasileiro. A interface continuará limitada a oito gravações por personagem e usará elementos de áudio independentes do player musical.
 
 
 ## SOUNDTRACK
