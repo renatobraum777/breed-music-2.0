@@ -924,7 +924,7 @@ async function backfillCoverImages(request: Request, env: Env): Promise<Response
         part: 'snippet,contentDetails,status',
         id: videoIds.slice(0, 50).join(',')
       });
-      validVideos = new Map((result.items || []).filter(validGeekVideo).map(video => [video.id, video]));
+      validVideos = new Map<string, YTVideo>((result.items || []).filter(validGeekVideo).map(video => [video.id, video] as const));
     } catch (error) {
       validationError = String(error).slice(0, 300);
     }
