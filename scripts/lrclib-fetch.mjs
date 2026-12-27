@@ -43,9 +43,13 @@ async function getLyrics(id) {
   const url = 'https://lrclib.net/api/get/' + encodeURIComponent(String(id));
   for (let attempt = 0; attempt < 4; attempt++) {
     const response = await fetch(url, {
-    if (!contentType.toLowerCase().includes('json')) {
+      headers: {
+        accept: 'application/json',
+        'user-agent': USER_AGENT
+      },
       signal: AbortSignal.timeout(20000)
     });
+
     if (response.status === 429 || response.status === 503 || response.status >= 500) {
       if (attempt === 3) throw new Error('LRCLIB HTTP ' + response.status + ' after retries');
       const headerDelay = retryAfterMs(response.headers.get('retry-after'));
@@ -53,11 +57,8 @@ async function getLyrics(id) {
       await sleep(Math.ceil(baseDelay + Math.random() * baseDelay * 0.3));
       continue;
     }
+
     if (!response.ok) throw new Error('LRCLIB HTTP ' + response.status);
-    const contentType = response.headers.get('content-type') || '';
-    if (!/application\\/(?:[a-z0-9.+-]*\\+)?json/i.test(contentType)) {
-      throw new Error('LRCLIB returned a non-JSON content type');
-    }
     return response.json();
   }
   throw new Error('LRCLIB retry limit reached');
