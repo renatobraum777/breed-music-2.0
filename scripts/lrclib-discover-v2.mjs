@@ -23,11 +23,12 @@ if (!Number.isInteger(delayMs) || delayMs < 700 || delayMs > 1500) throw new Err
 if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw new Error('--limit deve ficar entre 1 e 500.');
 
 const parsed = JSON.parse(await readFile(inputPath, 'utf8'));
-const rows = Array.isArray(parsed) ? parsed : parsed.records;
-const protectedCatalog = Array.isArray(parsed?.protected_catalog) ? parsed.protected_catalog : [];
-if (!Array.isArray(rows)) throw new Error('Entrada deve ser array ou conter records[].');
-if (!Array.isArray(parsed) && !Array.isArray(parsed?.protected_catalog)) {
-  throw new Error('Entrada precisa conter protected_catalog[] com as músicas que já possuem letras verificadas.');
+const rows = parsed && !Array.isArray(parsed) ? parsed.records : null;
+const protectedCatalog = parsed && !Array.isArray(parsed) && Array.isArray(parsed.protected_catalog)
+  ? parsed.protected_catalog : [];
+if (!Array.isArray(rows)) throw new Error('Entrada deve ser um objeto JSON com records[].');
+if (protectedCatalog.length === 0) {
+  throw new Error('Catálogo de proteção ausente/vazio. Não vou pesquisar sem a lista de letras verificadas.');
 }
 
 function normalize(s) {
