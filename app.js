@@ -584,16 +584,7 @@
         <div class="stat-card"><span class="stat-icon">♙</span><div><strong>${artists.length}</strong><span>artistas identificados</span></div></div>
         <div class="stat-card"><span class="stat-icon">▤</span><div><strong>${state.playlists.length}</strong><span>playlists criadas</span></div></div>
       </div>
-      <section class="section-block anime-gallery-section" aria-label="Galeria de personagens geek">
-        ${sectionHeading('Artes do multiverso','Uma galeria visual de personagens do universo geek.')}
-        <div class="anime-gallery-grid">
-          <article class="anime-gallery-card character-gojo" aria-label="Satoru Gojo, Jujutsu Kaisen"><div class="anime-gallery-caption"><span>JUJUTSU KAISEN</span><strong>Satoru Gojo</strong></div></article>
-          <article class="anime-gallery-card character-zoro" aria-label="Roronoa Zoro, One Piece"><div class="anime-gallery-caption"><span>ONE PIECE</span><strong>Roronoa Zoro</strong></div></article>
-          <article class="anime-gallery-card character-denji" aria-label="Denji, Chainsaw Man"><div class="anime-gallery-caption"><span>CHAINSAW MAN</span><strong>Denji</strong></div></article>
-          <article class="anime-gallery-card character-aizen" aria-label="Sosuke Aizen, Bleach"><div class="anime-gallery-caption"><span>BLEACH</span><strong>Sosuke Aizen</strong></div></article>
-          <article class="anime-gallery-card character-zaraki" aria-label="Kenpachi Zaraki, Bleach"><div class="anime-gallery-caption"><span>BLEACH</span><strong>Kenpachi Zaraki</strong></div></article>
-        </div>
-      </section>
+      ${window.BREED_MULTIVERSO_RENDER ? window.BREED_MULTIVERSO_RENDER() : ''}
       <section class="section-block breed-most-played-section">
         ${sectionHeading('Mais tocadas no BREED MUSIC','Uma música por artista, escolhida apenas entre as faixas do nosso catálogo e ordenada pelas reproduções registradas no site.')}
         ${ranking}
