@@ -1,11 +1,11 @@
 const normalize = value => String(value || '')
   .normalize('NFKD')
-  .replace(/\s+/g, ' ');
+  .replace(/[\u0300-\u036f]/g, '')
   .toLowerCase()
   .replace(/&/g, ' and ')
   .replace(/[^a-z0-9]+/g, ' ')
   .trim()
-  .replace(/\\s+/g, ' ');
+  .replace(/\s+/g, ' ');
 
 export function chooseExactCandidate(record) {
   const requested = record?.requested || {};
