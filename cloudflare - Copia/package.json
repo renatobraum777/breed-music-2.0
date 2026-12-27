@@ -1,0 +1,12 @@
+{
+  "name": "breed-music-api",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Cloudflare Worker API for BREED MUSIC 2.0",
+  "scripts": {
+    "dev": "npx --yes wrangler@4.177.0 dev",
+    "build": "npx --yes wrangler@4.177.0 deploy --dry-run --outdir=dist",
+    "deploy": "npx --yes wrangler@4.177.0 deploy",
+    "types": "npx --yes wrangler@4.177.0 types"
+  }
+}
