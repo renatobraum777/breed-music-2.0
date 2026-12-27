@@ -132,13 +132,15 @@
   });
   const appView = document.getElementById('app-view');
   if (appView) {
-    const observer = new MutationObserver(() => {
+    const attachVibes = () => {
       const home = appView.querySelector('.breed-most-played-section');
       if (home && !home.parentNode.querySelector('.breed-vibe-section')) {
         home.before(vibeSection);
         renderVibes();
       }
-    });
+    };
+    attachVibes();
+    const observer = new MutationObserver(attachVibes);
     observer.observe(appView, {childList:true,subtree:true});
   }
 })();
