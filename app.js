@@ -2026,7 +2026,7 @@ if (state.sort === 'plays') {
     }
   }
 
-  function updateMediaSessionPosition() {
+  function updateMediaSessionPlaybackState() {
     const session = typeof navigator !== 'undefined' ? navigator.mediaSession : null;
     if (!session) return;
     // Não publicamos posição/linha do tempo: o planejamento aprovado não inclui busca.
@@ -2689,7 +2689,7 @@ if (state.sort === 'plays') {
     if (expandedCurrentTime) expandedCurrentTime.textContent = formatTime(audio.currentTime);
     if (expandedDuration) expandedDuration.textContent = formatTime(audio.duration);
     updateActiveLyric(false);
-    updateMediaSessionPosition();
+    updateMediaSessionPlaybackState();
   });
 
   audio.addEventListener('loadedmetadata', () => {
@@ -2697,19 +2697,19 @@ if (state.sort === 'plays') {
     const expandedDuration = $('#expanded-duration');
     if (duration) duration.textContent = formatTime(audio.duration);
     if (expandedDuration) expandedDuration.textContent = formatTime(audio.duration);
-    updateMediaSessionPosition();
+    updateMediaSessionPlaybackState();
   });
 
   audio.addEventListener('play', () => {
     lastPlaybackPosition = audio.currentTime;
     updatePlayer();
-    updateMediaSessionPosition();
+    updateMediaSessionPlaybackState();
     startLyricsAnimation();
   });
   audio.addEventListener('pause', () => {
     lastPlaybackPosition = null;
     updatePlayer();
-    updateMediaSessionPosition();
+    updateMediaSessionPlaybackState();
     stopLyricsAnimation();
   });
 
