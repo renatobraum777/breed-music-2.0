@@ -83,3 +83,22 @@
 }
 .breed-multiverse-card.character-megumi .breed-multiverse-card-monogram,.breed-profile-art.character-megumi .breed-profile-art-mark{font-family:inherit;letter-spacing:.04em;color:#d6c7ff}
 .breed-profile-art:has(.breed-profile-art-image):before{display:none}
+
+
+/* BREED MUSIC · arte especial dos cards e dossiês */
+.breed-multiverse-card.character-doflamingo:before,.breed-profile-art.character-doflamingo:before,
+.breed-multiverse-card.character-aki:before,.breed-profile-art.character-aki:before,
+.breed-multiverse-card.character-aizen:before,.breed-profile-art.character-aizen:before,
+.breed-multiverse-card.character-megumi:before,.breed-profile-art.character-megumi:before{
+  background-image:url("assets/multiverso/special-atlas.webp");
+  background-size:200% 200%;
+  background-repeat:no-repeat;
+  opacity:1;
+}
+.breed-multiverse-card.character-doflamingo:before,.breed-profile-art.character-doflamingo:before{background-position:0% 0%}
+.breed-multiverse-card.character-aki:before,.breed-profile-art.character-aki:before{background-position:100% 0%}
+.breed-multiverse-card.character-aizen:before,.breed-profile-art.character-aizen:before{background-position:0% 100%}
+.breed-multiverse-card.character-megumi:before,.breed-profile-art.character-megumi:before{background-position:100% 100%}
+.breed-multiverse-card.character-megumi .breed-multiverse-card-monogram,.breed-profile-art.character-megumi .breed-profile-art-mark{
+  display:none;
+}
