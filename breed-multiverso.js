@@ -96,13 +96,22 @@
   async function applyCharacterImage(person, dialog) {
     const url = await characterImage(person);
     if (!url) return;
+
     const cardImage = document.querySelector('[data-character-image="' + CSS.escape(person.id) + '"]');
-    if (cardImage) {
-      cardImage.src = url;
-      cardImage.closest('.breed-multiverse-card')?.classList.add('has-art');
-    }
     const profileImage = dialog?.querySelector('[data-profile-image="' + CSS.escape(person.id) + '"]');
-    if (profileImage) profileImage.src = url;
+    const preload = new Image();
+
+    preload.onload = () => {
+      if (cardImage) {
+        cardImage.src = url;
+        cardImage.closest('.breed-multiverse-card')?.classList.add('has-art');
+      }
+      if (profileImage) profileImage.src = url;
+    };
+    preload.onerror = () => {
+      // Mantém o monograma visível quando a imagem externa falhar.
+    };
+    preload.src = url;
   }
 
   function observeCardImages() {
