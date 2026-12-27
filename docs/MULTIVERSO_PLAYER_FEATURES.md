@@ -15,7 +15,7 @@ Esta etapa foi adicionada à PR #21 sem substituir os módulos anteriores.
 
 O modal atual ganhou as categorias OVERVIEW, PROFILE, ABILITIES, EQUIPMENT, STATUS, RELATIONSHIPS, QUOTES e SOUNDTRACK. VOICE aparece somente quando há pelo menos uma gravação cadastrada para o personagem.
 
-Os campos editoriais ainda não cadastrados mostram um estado vazio, em vez de inventar equipamento, relações, atributos ou frases. Qualquer futuro ranking de STATUS deve ser identificado como avaliação editorial BREED, nunca como estatística oficial.
+Equipamentos e relações iniciais foram cadastrados editorialmente para os 18 personagens existentes. Campos ainda sem dados mostram um estado vazio, em vez de inventar atributos ou frases. Qualquer futuro ranking de STATUS deve ser identificado como avaliação editorial BREED, nunca como estatística oficial.
 
 ## VOICE
 
@@ -62,4 +62,4 @@ A classificação atual é heurística de metadados, não análise acústica do 
 
 - VOICE: estrutura e player independente implementados, mas sem arquivos de áudio reais no repositório.
 - SOUNDTRACK: embeds Spotify e navegação entre faixas implementados para os animes com IDs confirmados; os demais ainda exibem links de pesquisa.
-- Dossiês: categorias implementadas; equipamentos, status, relações e citações que não estejam nos dados locais permanecem com estado vazio.
+- Dossiês: categorias implementadas; status e citações permanecem vazios até revisão editorial específica.
