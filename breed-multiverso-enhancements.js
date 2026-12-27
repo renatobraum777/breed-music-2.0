@@ -128,12 +128,19 @@
     loadAni();
   }
 
+  document.getElementById('breed-multiverso-dialog')?.addEventListener('close',()=>{
+    if (activeSoundtrackAudio) { activeSoundtrackAudio.pause(); activeSoundtrackAudio = null; }
+    document.querySelectorAll('.breed-voice-row audio').forEach(item=>item.pause());
+  });
+
   document.addEventListener('click',event=>{
     const card = event.target.closest('[data-breed-character]');
     if (card) {
       const person = (window.BREED_MULTIVERSO_DATA||[]).find(item=>item.id===card.dataset.breedCharacter);
       if (!person) return;
       window.__breedActiveCharacter = person;
+      if (activeSoundtrackAudio) { activeSoundtrackAudio.pause(); activeSoundtrackAudio = null; }
+      activeSoundtrackTracks = [];
       const dialog = document.getElementById('breed-multiverso-dialog');
       if (!dialog) return;
       const observer = new MutationObserver(()=>{
