@@ -10,6 +10,18 @@
 6. Coletores e ferramentas de descoberta ficam fora do player e executam em lotes pequenos.
 7. O conteúdo de uma fonte não herda automaticamente direitos concedidos para outra fonte.
 
+## Configuração do Cloudflare Workers Builds
+
+O Worker da API usa `cloudflare/wrangler.toml`, cujo nome é `breed-music-api`. O Worker estático do site usa o `wrangler.toml` da raiz, cujo nome é `breed-music-2-0`. No Cloudflare, cada projeto precisa usar a raiz correspondente ao seu Wrangler; o nome do Worker no painel deve coincidir com o campo `name` da configuração encontrada nessa raiz.
+
+Para o projeto **breed-music-api**, em Workers & Pages → breed-music-api → Settings → Builds, configure:
+- Root directory: `/cloudflare`
+- Build command: `npm run build`
+- Deploy command: `npm run deploy`
+- Preview command: `npm run preview`
+
+O projeto da API não deve usar a raiz `/`, pois ela contém o Wrangler do site estático (`breed-music-2-0`). O diretório `cloudflare - Copia` é apenas um espelho de compatibilidade; a raiz canônica é `/cloudflare`. Essas opções de Git/CI são armazenadas pelo Cloudflare Workers Builds e não podem ser corrigidas apenas editando o Wrangler ou o código do repositório.
+
 ## Componentes
 
 ### 1. Diagnóstico de Letras.mus.br
