@@ -1,0 +1,50 @@
+
+/* BREED MUSIC · Sleep Timer, vibe shuffle e dossiês ampliados */
+.player-tools{position:relative}
+.breed-sleep-trigger{display:grid;place-items:center;width:30px;height:30px;border:1px solid rgba(195,154,230,.22);border-radius:50%;background:rgba(166,112,210,.08);color:#d8b8f3;font-size:17px;cursor:pointer}
+.breed-sleep-trigger.is-active{background:#8f4ac4;color:#fff;box-shadow:0 0 16px rgba(166,112,210,.35)}
+.breed-sleep-panel{position:absolute;right:18px;bottom:54px;z-index:80;width:min(290px,calc(100vw - 30px));padding:16px;border:1px solid rgba(190,145,224,.3);border-radius:15px;background:#15101d;color:#fff;box-shadow:0 16px 48px rgba(0,0,0,.5)}
+.breed-sleep-panel[hidden]{display:none}
+.breed-sleep-panel>strong{font-size:14px}.breed-sleep-panel p{margin:7px 0;color:#aa9bb8;font-size:11px}
+.breed-sleep-options{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.breed-sleep-options button,.breed-sleep-cancel{padding:9px 6px;border:1px solid rgba(190,145,224,.25);border-radius:9px;background:#24182f;color:#eee;font-size:11px;cursor:pointer}
+.breed-sleep-options button:hover{background:#70409a}
+.breed-sleep-cancel{width:100%;margin-top:9px;background:transparent}
+.breed-sleep-cancel:disabled{opacity:.35;cursor:not-allowed}
+.breed-vibe-section{padding:22px;border:1px solid rgba(177,126,218,.18);border-radius:18px;background:linear-gradient(135deg,rgba(102,55,139,.12),rgba(16,12,22,.3))}
+.breed-vibe-heading h2{margin:5px 0;color:#fff;font-size:22px}.breed-vibe-heading p{margin:0 0 16px;color:#a99bb4;font-size:12px}
+.breed-vibe-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}
+.breed-vibe-card{display:grid;gap:6px;min-height:112px;padding:13px;border:1px solid rgba(190,145,224,.22);border-radius:13px;background:rgba(255,255,255,.035);color:#fff;text-align:left;cursor:pointer;transition:transform .2s,border-color .2s}
+.breed-vibe-card:hover{transform:translateY(-3px);border-color:#b987df}
+.breed-vibe-card>span{font-size:19px}.breed-vibe-card strong{font-size:13px}.breed-vibe-card small{color:#a99bb4;font-size:10px}.breed-vibe-card b{margin-top:4px;color:#c89be9;font-size:8px;letter-spacing:1px}
+.breed-vibe-empty{color:#a99bb4;font-size:12px}
+.breed-profile-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:7px 0 2px;padding-bottom:9px;border-bottom:1px solid rgba(255,255,255,.1)}
+.breed-profile-tab{padding:8px 10px;border:1px solid rgba(190,145,224,.18);border-radius:8px;background:rgba(255,255,255,.035);color:#a99bb4;font-size:9px;font-weight:850;letter-spacing:.7px;cursor:pointer}
+.breed-profile-tab.is-active{border-color:rgba(190,145,224,.65);background:rgba(139,82,184,.2);color:#e3c4ff}
+.breed-profile-tab-content{min-height:180px;max-height:420px;overflow:auto;padding:5px 5px 8px 0}
+.breed-profile-empty,.breed-profile-note{color:#a99bb4;font-size:11px;line-height:1.65}
+.breed-profile-note{margin:10px 0 0;padding:9px 11px;border-left:2px solid #9564bd;background:rgba(149,100,189,.08)}
+.breed-profile-list{display:grid;gap:7px;margin:0;padding-left:18px;color:#c9bdcf;font-size:12px;line-height:1.55}
+.breed-profile-list li::marker{color:#b78bd9}
+.breed-anilist-reference{display:flex;align-items:center;gap:12px;margin:12px 0}
+.breed-anilist-reference img{width:64px;height:82px;object-fit:cover;border-radius:8px}
+.breed-anilist-reference figcaption{color:#9f91aa;font-size:10px}
+.breed-anilist-link{display:inline-block;margin-top:12px;color:#d3aaf2;font-size:11px;text-decoration:none}
+.breed-voice-list,.breed-soundtrack-list{display:grid;gap:8px}
+.breed-voice-row,.breed-soundtrack-row{display:flex;align-items:center;gap:10px;padding:9px;border:1px solid rgba(255,255,255,.09);border-radius:10px;background:rgba(255,255,255,.025)}
+.breed-voice-row>div,.breed-soundtrack-row>div{display:grid;gap:4px;min-width:0;flex:1}
+.breed-voice-row b,.breed-soundtrack-row b{overflow:hidden;color:#eee;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.breed-voice-row small,.breed-soundtrack-row small{color:#a99bb4;font-size:9px}
+.breed-voice-row audio{width:min(190px,48%);height:30px}
+.breed-soundtrack-row img{width:40px;height:40px;border-radius:6px;object-fit:cover}
+.breed-soundtrack-row button,.breed-soundtrack-controls button{display:grid;place-items:center;width:31px;height:31px;border:1px solid rgba(190,145,224,.24);border-radius:50%;background:rgba(139,82,184,.13);color:#e3c4ff;cursor:pointer}
+.breed-soundtrack-controls{display:flex;align-items:center;gap:8px;margin-top:11px}
+.breed-soundtrack-controls span{margin-left:5px;color:#a99bb4;font-size:9px}
+@media(max-width:760px){
+ .breed-sleep-panel{right:0;bottom:45px}
+ .breed-vibe-section{padding:15px}
+ .breed-profile-tab-content{max-height:none;overflow:visible}
+ .breed-voice-row{align-items:flex-start;flex-direction:column}
+ .breed-voice-row audio{width:100%}
+}
+@media(prefers-reduced-motion:reduce){.breed-vibe-card{transition:none}}
