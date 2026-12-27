@@ -133,6 +133,7 @@
     if (card) {
       const person = (window.BREED_MULTIVERSO_DATA||[]).find(item=>item.id===card.dataset.breedCharacter);
       if (!person) return;
+      window.__breedActiveCharacter = person;
       const dialog = document.getElementById('breed-multiverso-dialog');
       if (!dialog) return;
       const observer = new MutationObserver(()=>{
@@ -145,8 +146,7 @@
     const tab = event.target.closest('[data-profile-tab]');
     if (tab) {
       const root = tab.closest('.breed-profile-content');
-      const personId = document.querySelector('#breed-multiverso-dialog [data-breed-character-id]')?.dataset.breedCharacterId;
-      const person = (window.BREED_MULTIVERSO_DATA||[]).find(item=>item.id===personId) || window.__breedActiveCharacter;
+      const person = window.__breedActiveCharacter;
       if (!root || !person) return;
       root.querySelectorAll('[data-profile-tab]').forEach(button=>{const active=button===tab;button.classList.toggle('is-active',active);button.setAttribute('aria-selected',String(active));});
       const panel = root.querySelector('[data-profile-content]');
