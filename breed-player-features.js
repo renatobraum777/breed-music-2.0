@@ -100,16 +100,16 @@
     return matches.length ? matches : ['geral'];
   }
   const vibeArtwork = {
-    batalha: 'assets/multiverso/zaraki-card.webp',
-    sombria: 'assets/multiverso/guts-card.webp',
-    sad: 'assets/multiverso/ichigo-card.webp',
-    epica: 'assets/multiverso/ace-card.webp',
-    motivacional: 'assets/multiverso/meliodas-card.webp',
-    romance: 'assets/multiverso/orihime-card.webp',
-    relax: 'assets/multiverso/levi-card.webp',
-    humor: 'assets/multiverso/denji-card.webp',
-    funk: 'assets/multiverso/inosuke-card.webp',
-    geral: 'assets/multiverso/luffy-card.webp'
+    batalha: 'assets/multiverso/zaraki-bg.webp',
+    sombria: 'assets/multiverso/guts-bg.webp',
+    sad: 'assets/multiverso/ichigo-bg.webp',
+    epica: 'assets/multiverso/ace-bg.webp',
+    motivacional: 'assets/multiverso/meliodas-bg.webp',
+    romance: 'assets/multiverso/orihime-bg.webp',
+    relax: 'assets/multiverso/levi-bg.webp',
+    humor: 'assets/multiverso/denji-bg.webp',
+    funk: 'assets/multiverso/inosuke-bg.webp',
+    geral: 'assets/multiverso/luffy-bg.webp'
   };
   const vibeSection = document.createElement('section');
   vibeSection.className = 'section-block breed-vibe-section';

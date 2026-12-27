@@ -682,14 +682,14 @@ function coverRetryAt(status: string): string | null {
 
 async function backfillCoverImages(request: Request, env: Env): Promise<Response> {
   if (!isAdmin(request,env)) return json({error:'Não autorizado.'},401);
-  const limit=Math.min(20,Math.max(1,Number(new URL(request.url).searchParams.get('limit')||'20')));
+  const limit=Math.min(8,Math.max(1,Number(new URL(request.url).searchParams.get('limit')||'8')));
   const songsResponse=await dbRequest(env,'songs?select=id,title,cover_url,artist:artists(name)&cover_url=is.null&status=in.(approved,published)&rights_approved=eq.true&order=created_at.asc&limit=500');
   if(!songsResponse.ok)return json({error:'Não foi possível carregar as músicas sem capa.'},502);
   const songs=await songsResponse.json() as Array<{id:string;title:string;cover_url:string|null;artist?:{name?:string}|null}>;
   const stateResponse=await dbRequest(env,'cover_search_state?select=song_id,status,attempts,next_retry_at');
   if(!stateResponse.ok)return json({error:'A tabela de controle de capas não está pronta. Aplique a migração de capas primeiro.'},503);
   const states=await stateResponse.json() as Array<{song_id:string;status:string;attempts:number;next_retry_at:string|null}>;
-  const stateBySong=new Map(states.map(row=>[row.song_id,row]));
+  const stateBySong = new Map<string, { song_id: string; status: string; attempts: number; next_retry_at: string | null }>(states.map(row => [row.song_id, row] as const));
   const now=Date.now();
   const due=songs.filter(song=>{
     const previous=stateBySong.get(song.id);
@@ -2274,7 +2274,7 @@ async function discoverGeekArtist(env: Env, artist: GeekArtistConfig, channel: Y
 
 async function searchCover(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
-  const title = String(url.searchParams.get('title') || '').trim().slice(0, 120);
+  const title = String(url.searchParams.get('title') || '').trim().replace(/\.mp3\b/gi, ' ').replace(/\b(?:mp3|song|audio)\b/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
   const artistName = String(url.searchParams.get('artist') || '').trim().slice(0, 80);
   const normalizedTitle = normalizeTrackTitle(title);
 
@@ -2324,7 +2324,7 @@ async function searchCover(request: Request, env: Env): Promise<Response> {
   // Sem aspas para permitir títulos longos com personagem, anime e separadores extras.
   const queryVariants = [`${title} ${artist.name}`];
 
-  const ignoredWords = new Set(['a', 'o', 'as', 'os', 'de', 'da', 'do', 'das', 'dos', 'e', 'um', 'uma']);
+  const ignoredWords = new Set(['a', 'o', 'as', 'os', 'de', 'da', 'do', 'das', 'dos', 'e', 'um', 'uma', 'mp3', 'song', 'audio', 'official', 'video', 'lyrics', 'lyric']);
   const titleTokens = normalizedTitle.split(' ').filter(token => !ignoredWords.has(token));
 
   let match: { videoId: string; title: string; thumbnail: string; score: number } | null = null;

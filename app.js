@@ -269,7 +269,7 @@
 
   function artistAvatarMarkup(artist, className = 'artist-avatar-photo') {
     const name = String(artist?.name || 'Artista');
-    const avatarUrl = safeExternalUrl(artist?.imageUrl || artist?.avatarUrl);
+    const avatarUrl = safeExternalUrl(artist?.imageUrl) || safeExternalUrl(artist?.avatarUrl);
 
     if (avatarUrl) {
       return `<img class="${html(className)}" src="${html(avatarUrl)}" alt="Imagem de ${html(name)}" loading="lazy" referrerpolicy="no-referrer">`;
@@ -388,7 +388,7 @@
   }
 
   function getCoverImage(song) {
-    const direct = safeExternalUrl(song?.cover_url || song?.thumbnail_url || song?.artwork_url);
+    const direct = safeExternalUrl(song?.cover_url) || safeExternalUrl(song?.thumbnail_url) || safeExternalUrl(song?.artwork_url);
     if (direct) return direct;
     const artist = state.artistDirectory.find(profile => coverArtistMatches(profile, song?.artist));
     const matched = findMatchingYoutubeTrack(song);
@@ -1024,7 +1024,7 @@ if (state.sort === 'plays') {
       <div class="admin-toolbar">
         <button class="secondary-button" type="button" data-admin-action="refresh" ${state.adminLoading ? 'disabled' : ''}>Atualizar dados</button>
         <button class="button-primary" type="button" data-admin-action="sync" ${state.adminLoading ? 'disabled' : ''}>Sincronizar canais agora</button>
-        <button class="secondary-button" type="button" data-admin-action="backfill-covers">Buscar e salvar capas + fotos</button>
+        <button class="secondary-button" type="button" data-admin-action="backfill-covers">Buscar e salvar capas + fotos (8 por lote)</button>
         <button class="text-link" type="button" data-admin-action="disconnect">Desconectar</button>
       </div>
 
@@ -2333,7 +2333,7 @@ if (state.sort === 'plays') {
       } else if (adminAction === 'backfill-covers') {
         try {
           adminBtn.disabled = true;
-          const result = await adminRequest('/api/admin/covers/backfill?limit=20', { method: 'POST' });
+          const result = await adminRequest('/api/admin/covers/backfill?limit=8', { method: 'POST' });
           toast(`Lote concluído: ${result.songs_found || 0} capas salvas, ${result.artist_photos_saved || 0} fotos de artistas salvas. Restam ${result.remaining_without_cover || 0} músicas sem capa.`);
           await Promise.all([loadRemoteCatalog(), loadRemoteArtistProfiles()]);
           await loadSavedArtistImages();
