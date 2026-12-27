@@ -40,9 +40,9 @@ A interface limita a oito gravações por personagem e usa elementos de áudio i
 
 ## SOUNDTRACK
 
-A categoria fornece três atalhos de descoberta no Spotify: openings, endings e OST do anime do personagem. Não usa YouTube IFrame e não interfere no player principal.
+A categoria usa embeds oficiais do Spotify quando há IDs de faixas confirmadas, com controles anterior/próxima entre as seleções e play/pause dentro do próprio embed. Há seleções verificadas para Jujutsu Kaisen, Attack on Titan, Berserk, Chainsaw Man, Demon Slayer e Bleach. Para One Piece e Nanatsu no Taizai, e para ampliar a seleção dos demais animes, permanecem atalhos de busca Spotify até a confirmação de IDs adequados. O embed é visível e compacto; não usa YouTube IFrame e não interfere no player principal.
 
-A integração ainda não tem IDs Spotify de faixas confirmadas para montar embeds com controles anterior/play/próxima. A busca externa é deliberadamente identificada como busca, não como reprodução integrada. Pré-visualizações do iTunes não foram usadas: a documentação da Apple restringe os previews promocionais ao contexto de promoção de conteúdo da loja, não ao uso como entretenimento independente.
+A integração usa o embed oficial de 152 px recomendado pelo Spotify. Pré-visualizações do iTunes não foram usadas: a documentação da Apple restringe os previews promocionais ao contexto de promoção de conteúdo da loja, não ao uso como entretenimento independente.
 
 ## Sleep Timer
 
@@ -61,5 +61,5 @@ A classificação atual é heurística de metadados, não análise acústica do 
 ## Limitações desta entrega
 
 - VOICE: estrutura e player independente implementados, mas sem arquivos de áudio reais no repositório.
-- SOUNDTRACK: descoberta por links de pesquisa Spotify implementada; embeds e controles integrados aguardam IDs de faixas confirmadas.
+- SOUNDTRACK: embeds Spotify e navegação entre faixas implementados para os animes com IDs confirmados; os demais ainda exibem links de pesquisa.
 - Dossiês: categorias implementadas; equipamentos, status, relações e citações que não estejam nos dados locais permanecem com estado vazio.
