@@ -61,11 +61,13 @@
   sleepPanel.addEventListener('click', event => {
     const minutes = event.target.closest('[data-sleep-minutes]');
     if (minutes) {
+      if (!audio.src) { api.notify('Escolha uma faixa publicada antes de ativar o Sleep Timer.'); return; }
       startTimer(Number(minutes.dataset.sleepMinutes));
       sleepPanel.hidden = false;
       return;
     }
     if (event.target.closest('[data-sleep-end]')) {
+      if (!audio.src) { api.notify('Escolha uma faixa publicada antes de ativar o Sleep Timer.'); return; }
       stopTimer();
       endOfTrack = true;
       const status = sleepPanel.querySelector('.breed-sleep-status');
