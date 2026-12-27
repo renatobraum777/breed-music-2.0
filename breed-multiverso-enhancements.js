@@ -98,7 +98,8 @@
       const panel=root.querySelector('[data-profile-content]');
       if(panel)panel.innerHTML=renderTab(person,tab.dataset.profileTab,root._breedAni||null);
     }
-    if(event.target.closest('.breed-multiverse-dialog-close') || (event.target.id==='breed-multiverso-dialog' && event.target===event.currentTarget)) document.querySelectorAll('.breed-voice-row audio').forEach(item=>item.pause());
+    const dialogBackdrop = event.target.closest('#breed-multiverso-dialog');
+    if(event.target.closest('.breed-multiverse-dialog-close') || (dialogBackdrop && event.target===dialogBackdrop)) document.querySelectorAll('.breed-voice-row audio').forEach(item=>item.pause());
     const voice=event.target.closest('.breed-voice-row audio');
     if(voice)document.querySelectorAll('.breed-voice-row audio').forEach(item=>{if(item!==voice)item.pause();});
   });
