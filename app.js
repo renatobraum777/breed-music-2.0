@@ -1304,7 +1304,7 @@
       toast('O ajuste precisa ser um número inteiro entre -30000 e 30000 ms.');
       return;
     }
-    if (format === 'lrc' && !/\\[\\d{1,2}:\\d{2}(?:[.]\\d{1,3})?\\]/.test(content)) {
+    if (format === 'lrc' && !/\[\d{1,2}:\d{2}(?:[.]\d{1,3})?\]/.test(content)) {
       toast('Esse conteúdo não parece estar em formato LRC com marcações de tempo.');
       return;
     }
