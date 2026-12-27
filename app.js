@@ -889,7 +889,7 @@
         <div class="section-heading">
           <div>
             <h2>Painel de gestão</h2>
-            <p>Configure os canais oficiais, sincronize os lançamentos e publique arquivos de áudio autorizados.</p>
+            <p>Administre os canais oficiais, revise faixas e letras e publique masters de áudio autorizados.</p>
           </div>
         </div>
         <div class="empty-state">
@@ -1112,7 +1112,7 @@
       <div class="admin-heading">
         <span class="eyebrow">ÁREA RESTRITA</span>
         <h2>Gestão do BREED MUSIC</h2>
-        <p>Cadastre os canais oficiais, descubra lançamentos e publique os áudios autorizados no catálogo.</p>
+        <p>Administre os canais oficiais, revise faixas e letras importadas e publique masters de áudio autorizados.</p>
       </div>
 
       <form id="admin-add-artist-form" class="admin-add-artist-form">
@@ -1679,7 +1679,7 @@
       playlists: 'Suas músicas, suas coleções.',
       favorites: 'As faixas que você curte.',
       history: 'Continue de onde parou.',
-      admin: 'Gestão do catálogo e dos áudios.',
+      admin: 'Administração do catálogo, áudios e letras.',
       live: 'Seu navegador pessoal de anime.'
     };
 
