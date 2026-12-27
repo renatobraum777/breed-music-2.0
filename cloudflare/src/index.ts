@@ -639,26 +639,379 @@ async function syncChannels(env: Env) {
    CATÁLOGO PÚBLICO
    ========================================================= */
 
-async function getCatalog(request:Request,env:Env){
- const withCount='songs?select=id,title,release_date,view_count,play_count,is_new_release,status,audio_object_key,source_video_id,rights_approved,artist:artists(name)&status=in.(approved,published)&rights_approved=eq.true&order=release_date.desc.nullslast,view_count.desc.nullslast';
- const legacy='songs?select=id,title,release_date,view_count,is_new_release,status,audio_object_key,source_video_id,rights_approved,artist:artists(name)&status=in.(approved,published)&rights_approved=eq.true&order=release_date.desc.nullslast,view_count.desc.nullslast';
- let response=await dbRequest(env,withCount);const hasPlayCounts=response.ok;if(!response.ok)response=await dbRequest(env,legacy);
- if(!response.ok){const details=await response.text();console.error('Erro Supabase catalog:',response.status,details);return json({error:'Não foi possível carregar o catálogo.',diagnostic:details.slice(0,1500)},502);}
- const rows=await response.json() as Array<{id:string;title:string;release_date:string|null;view_count:number|null;play_count?:number|null;is_new_release:boolean;status:string;audio_object_key:string|null;source_video_id:string|null;rights_approved:boolean;artist?:{name:string}|null;}>;
- return json(rows.map(row=>{const hasAudio=Boolean(row.audio_object_key);return{id:row.id,title:row.title,release_date:row.release_date,view_count:row.view_count,play_count:hasPlayCounts?Number(row.play_count||0):0,artist:{name:row.artist?.name||'Artista'},status:row.status,is_new_release:row.is_new_release,playable:hasAudio&&row.status==='published',audio_url:hasAudio?new URL(`/audio/${encodeStorageKey(row.audio_object_key!)}`,request.url).toString():null,thumbnail_url:row.source_video_id?`https://i.ytimg.com/vi/${encodeURIComponent(row.source_video_id)}/hqdefault.jpg`:null};}));
-}
-async function recordPlay(request:Request,env:Env){
- let body:{song_id?:string;event_id?:string};try{body=await request.json() as typeof body;}catch{return json({error:'JSON inválido.'},400);}
- const songId=String(body.song_id||''),eventId=String(body.event_id||'');const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
- if(!uuid.test(songId)||!uuid.test(eventId))return json({error:'Identificadores inválidos.'},400);
- const response=await dbRequest(env,'rpc/record_song_play',{method:'POST',body:JSON.stringify({p_event_id:eventId,p_song_id:songId})});
- if(!response.ok){console.warn('BREED play counter is not ready:',response.status);return json({error:'A contagem de reproduções ainda não foi ativada.',code:'play_tracking_not_ready'},503);}
- const count=Number(await response.json());return json({ok:true,play_count:Number.isFinite(count)?count:0});
+async function getCatalog(request: Request, env: Env) {
+  const withCount = 'songs?select=id,title,release_date,view_count,play_count,is_new_release,status,audio_object_key,source_video_id,cover_url,rights_approved,artist:artists(name,image_url)&status=in.(approved,published)&rights_approved=eq.true&order=release_date.desc.nullslast,view_count.desc.nullslast';
+  const legacy = 'songs?select=id,title,release_date,view_count,is_new_release,status,audio_object_key,source_video_id,cover_url,rights_approved,artist:artists(name,image_url)&status=in.(approved,published)&rights_approved=eq.true&order=release_date.desc.nullslast,view_count.desc.nullslast';
+  let response = await dbRequest(env, withCount);
+  const hasPlayCounts = response.ok;
+  if (!response.ok) response = await dbRequest(env, legacy);
+  if (!response.ok) {
+    const details = await response.text();
+    console.error('Erro Supabase catalog:', response.status, details);
+    return json({ error: 'Não foi possível carregar o catálogo.', diagnostic: details.slice(0, 1500) }, 502);
+  }
+  const rows = await response.json() as Array<{
+    id:string;title:string;release_date:string|null;view_count:number|null;play_count?:number|null;
+    is_new_release:boolean;status:string;audio_object_key:string|null;source_video_id:string|null;
+    cover_url:string|null;rights_approved:boolean;artist?:{name:string;image_url?:string|null}|null;
+  }>;
+  return json(rows.map(row => {
+    const hasAudio = Boolean(row.audio_object_key);
+    return {
+      id:row.id,title:row.title,release_date:row.release_date,view_count:row.view_count,
+      play_count:hasPlayCounts?Number(row.play_count||0):0,
+      artist:{name:row.artist?.name||'Artista',image_url:row.artist?.image_url||null},
+      status:row.status,is_new_release:row.is_new_release,playable:hasAudio&&row.status==='published',
+      audio_url:hasAudio?new URL(`/audio/${encodeStorageKey(row.audio_object_key!)}`,request.url).toString():null,
+      cover_url:row.cover_url||null,
+      thumbnail_url:row.source_video_id?`https://i.ytimg.com/vi/${encodeURIComponent(row.source_video_id)}/hqdefault.jpg`:null
+    };
+  }));
 }
 
-/* =========================================================
-   ADMINISTRAÇÃO DE ARTISTAS
-   ========================================================= */
+async function getArtistImages(_request: Request, env: Env): Promise<Response> {
+  const response = await dbRequest(env,'artists?select=id,name,image_url&order=name.asc');
+  if (!response.ok) return json({error:'Não foi possível carregar as fotos dos artistas.'},502);
+  return json(await response.json(),200,{'cache-control':'no-store'});
+}
+
+function coverRetryAt(status: string): string | null {
+  const delay = status === 'not_found' ? 30 * 24 * 60 * 60 * 1000
+    : status === 'temporary_error' ? 12 * 60 * 60 * 1000 : 0;
+  return delay ? new Date(Date.now() + delay).toISOString() : null;
+}
+
+function findGeekArtistConfig(name: string, slug?: string | null): GeekArtistConfig | undefined {
+  const wanted = normalizeTrackTitle(name).replace(/\s+/g, '');
+  return GEEK_ARTISTS.find(config =>
+    (slug && config.slug === slug) ||
+    [config.name, config.slug, ...config.aliases].some(value =>
+      normalizeTrackTitle(value).replace(/\s+/g, '') === wanted
+    )
+  );
+}
+
+type OfficialUpload = { videoId: string; title: string; thumbnail: string };
+
+async function getOfficialUploads(
+  env: Env,
+  channelId: string,
+  uploadsPlaylistId: string
+): Promise<OfficialUpload[]> {
+  const cacheKey = new Request(
+    `https://breed-music-cache.local/api/official-uploads?channel=${encodeURIComponent(channelId)}`,
+    { method: 'GET' }
+  );
+  const cached = await caches.default.match(cacheKey);
+  if (cached) return await cached.json() as OfficialUpload[];
+
+  const videos: OfficialUpload[] = [];
+  let pageToken = '';
+  const pageLimit = Math.min(10, Math.max(1, Number(env.MAX_PAGES_PER_CHANNEL || '5')));
+
+  for (let page = 0; page < pageLimit; page++) {
+    const params: Record<string, string> = {
+      part: 'snippet,contentDetails',
+      playlistId: uploadsPlaylistId,
+      maxResults: '50'
+    };
+    if (pageToken) params.pageToken = pageToken;
+
+    const result = await youtube<{
+      items?: Array<{
+        snippet?: {
+          title?: string;
+          thumbnails?: Record<string, { url: string }>;
+          resourceId?: { videoId?: string };
+        };
+        contentDetails?: { videoId?: string };
+      }>;
+      nextPageToken?: string;
+    }>(env, 'playlistItems', params);
+
+    for (const item of result.items || []) {
+      const videoId = item.contentDetails?.videoId || item.snippet?.resourceId?.videoId || '';
+      const title = String(item.snippet?.title || '').trim();
+      if (!videoId || !title || /^(deleted|private) video$/i.test(title)) continue;
+      videos.push({
+        videoId,
+        title,
+        thumbnail: youtubeThumb({ snippet: item.snippet })
+      });
+    }
+
+    pageToken = result.nextPageToken || '';
+    if (!pageToken) break;
+  }
+
+  const response = new Response(JSON.stringify(videos), {
+    headers: {
+      'content-type': 'application/json',
+      'cache-control': 'public, max-age=43200'
+    }
+  });
+  await caches.default.put(cacheKey, response);
+  return videos;
+}
+
+function matchOfficialUpload(songTitle: string, uploads: OfficialUpload[]) {
+  const ignored = new Set([
+    'a','o','as','os','de','da','do','das','dos','e','um','uma',
+    'mp3','song','audio','official','video','lyrics','lyric','feat','ft','music'
+  ]);
+  const tokens = normalizeTrackTitle(songTitle).split(' ').filter(token => token.length > 1 && !ignored.has(token));
+  if (!tokens.length) return { kind: 'not_found' as const };
+
+  const excluded = /\b(shorts?|live|ao vivo|react|reaction|cover|instrumental|karaoke|trailer|teaser|bastidores|making of|podcast|vlog|gameplay|an[uú]ncio|announcement|stream|prévia|preview|pre-save|pré-save)\b/i;
+  const matches = uploads.map(upload => {
+    if (excluded.test(upload.title)) return { upload, score: 0 };
+    const normalized = normalizeTrackTitle(upload.title);
+    const videoTokens = new Set(normalized.split(' ').filter(token => !ignored.has(token)));
+    const phrase = tokens.join(' ');
+    const score = normalized.includes(phrase) ? 100
+      : tokens.every(token => videoTokens.has(token)) ? 95
+      : tokens.length === 1 && tokens[0].length >= 4 && videoTokens.has(tokens[0]) ? 85
+      : 0;
+    return { upload, score };
+  }).filter(item => item.score >= 85).sort((a, b) => b.score - a.score);
+
+  if (!matches.length) return { kind: 'not_found' as const };
+  if (matches.length > 1 && matches[0].score === matches[1].score && matches[0].upload.videoId !== matches[1].upload.videoId) {
+    return { kind: 'ambiguous' as const };
+  }
+  return { kind: 'found' as const, upload: matches[0].upload };
+}
+
+async function resolveArtistChannel(
+  env: Env,
+  artist: { name: string; slug?: string | null; youtube_channel_id?: string | null }
+): Promise<YTChannel | null> {
+  const config = findGeekArtistConfig(artist.name, artist.slug);
+  const ids = [...new Set([artist.youtube_channel_id, config?.channelId].filter((value): value is string => Boolean(value)))];
+
+  for (const id of ids) {
+    const result = await youtube<{ items?: YTChannel[] }>(env, 'channels', {
+      part: 'snippet,brandingSettings,contentDetails',
+      id
+    });
+    if (result.items?.[0]) return result.items[0];
+  }
+
+  if (config?.handle) return getChannelForGeekArtist(env, config);
+  return null;
+}
+
+async function backfillArtistPhotos(env: Env): Promise<{ checked: number; saved: number }> {
+  const response = await dbRequest(env,
+    'artists?select=id,name,slug,youtube_channel_id,image_url,audio_permission_status&image_url=is.null&limit=100'
+  );
+  if (!response.ok) throw new Error(`Supabase artists photo query ${response.status}`);
+  const artists = (await response.json()) as Array<{
+    id: string; name: string; slug?: string | null; youtube_channel_id?: string | null;
+    image_url: string | null; audio_permission_status?: string | null;
+  }>;
+  const pending = artists.filter(artist => artist.audio_permission_status !== 'excluded');
+  const ids = [...new Set(pending.map(artist => {
+    const config = findGeekArtistConfig(artist.name, artist.slug);
+    return artist.youtube_channel_id || config?.channelId || '';
+  }).filter(Boolean))];
+
+  const channelById = new Map<string, YTChannel>();
+  if (ids.length) {
+    const result = await youtube<{ items?: YTChannel[] }>(env, 'channels', {
+      part: 'snippet,brandingSettings,contentDetails',
+      id: ids.slice(0, 50).join(',')
+    });
+    for (const channel of result.items || []) channelById.set(channel.id, channel);
+  }
+
+  let saved = 0;
+  for (const artist of pending) {
+    const config = findGeekArtistConfig(artist.name, artist.slug);
+    const channelId = artist.youtube_channel_id || config?.channelId || '';
+    let channel = channelId ? channelById.get(channelId) || null : null;
+    if (!channel && config?.handle) channel = await getChannelForGeekArtist(env, config);
+    const imageUrl = channel ? youtubeThumb({ snippet: channel.snippet }) : '';
+    if (!imageUrl) continue;
+
+    const update = await dbRequest(env, `artists?id=eq.${encodeURIComponent(artist.id)}&image_url=is.null`, {
+      method: 'PATCH',
+      headers: { prefer: 'return=minimal' },
+      body: JSON.stringify({ image_url: imageUrl })
+    });
+    if (update.ok) saved++;
+  }
+  return { checked: pending.length, saved };
+}
+
+async function backfillCoverImages(request: Request, env: Env): Promise<Response> {
+  if (!isAdmin(request, env)) return json({ error: 'Não autorizado.' }, 401);
+
+  const limit = Math.min(8, Math.max(1, Number(new URL(request.url).searchParams.get('limit') || '8')));
+  const songsResponse = await dbRequest(env,
+    'songs?select=id,title,cover_url,artist:artists(id,name,slug,youtube_channel_id)&cover_url=is.null&status=in.(approved,published)&rights_approved=eq.true&order=created_at.asc&limit=500'
+  );
+  if (!songsResponse.ok) return json({ error: 'Não foi possível carregar as músicas sem capa.' }, 502);
+  const songs = await songsResponse.json() as Array<{
+    id: string; title: string; cover_url: string | null;
+    artist?: { id: string; name: string; slug?: string | null; youtube_channel_id?: string | null } | null;
+  }>;
+
+  const stateResponse = await dbRequest(env, 'cover_search_state?select=song_id,status,attempts,next_retry_at');
+  if (!stateResponse.ok) return json({ error: 'A tabela de controle de capas não está pronta. Aplique a migração de capas primeiro.' }, 503);
+  const states = await stateResponse.json() as Array<{
+    song_id: string; status: string; attempts: number; next_retry_at: string | null;
+  }>;
+  const stateBySong = new Map<string, { song_id: string; status: string; attempts: number; next_retry_at: string | null }>(
+    states.map(row => [row.song_id, row] as const)
+  );
+  const now = Date.now();
+  const due = songs.filter(song => {
+    const previous = stateBySong.get(song.id);
+    if (!previous) return true;
+    if (previous.status === 'found' || previous.status === 'needs_review') return false;
+    return !previous.next_retry_at || Date.parse(previous.next_retry_at) <= now;
+  }).slice(0, limit);
+
+  type Outcome = { status: string; sourceVideoId: string | null; error: string | null };
+  const outcomes = new Map<string, Outcome>();
+  const groups = new Map<string, typeof due>();
+  for (const song of due) {
+    const key = song.artist?.id || song.artist?.name || song.id;
+    const group = groups.get(key) || [];
+    group.push(song);
+    groups.set(key, group);
+  }
+
+  const candidateMatches: Array<{ song: typeof due[number]; upload: OfficialUpload }> = [];
+  for (const group of groups.values()) {
+    const artist = group[0].artist;
+    if (!artist) {
+      for (const song of group) outcomes.set(song.id, { status: 'needs_review', sourceVideoId: null, error: 'artista_nao_vinculado' });
+      continue;
+    }
+
+    try {
+      const channel = await resolveArtistChannel(env, artist);
+      const uploadsPlaylistId = channel?.contentDetails?.relatedPlaylists?.uploads;
+      if (!channel || !uploadsPlaylistId) {
+        for (const song of group) outcomes.set(song.id, { status: 'needs_review', sourceVideoId: null, error: 'canal_oficial_ou_playlist_de_uploads_nao_configurada' });
+        continue;
+      }
+
+      const uploads = await getOfficialUploads(env, channel.id, uploadsPlaylistId);
+      for (const song of group) {
+        const match = matchOfficialUpload(song.title, uploads);
+        if (match.kind === 'found') {
+          candidateMatches.push({ song, upload: match.upload });
+        } else if (match.kind === 'ambiguous') {
+          outcomes.set(song.id, { status: 'needs_review', sourceVideoId: null, error: 'correspondencia_ambigua_no_canal_oficial' });
+        } else {
+          outcomes.set(song.id, { status: 'not_found', sourceVideoId: null, error: 'faixa_nao_encontrada_nos_uploads_recentes' });
+        }
+      }
+    } catch (error) {
+      for (const song of group) outcomes.set(song.id, { status: 'temporary_error', sourceVideoId: null, error: String(error).slice(0, 300) });
+    }
+  }
+
+  let validVideos = new Map<string, YTVideo>();
+  let validationError: string | null = null;
+  const videoIds = [...new Set(candidateMatches.map(item => item.upload.videoId))];
+  if (videoIds.length) {
+    try {
+      const result = await youtube<{ items?: YTVideo[] }>(env, 'videos', {
+        part: 'snippet,contentDetails,status',
+        id: videoIds.slice(0, 50).join(',')
+      });
+      validVideos = new Map<string, YTVideo>((result.items || []).filter(validGeekVideo).map(video => [video.id, video] as const));
+    } catch (error) {
+      validationError = String(error).slice(0, 300);
+    }
+  }
+
+  let songsFound = 0;
+  let songsNotFound = 0;
+  let songsNeedsReview = 0;
+  for (const item of candidateMatches) {
+    if (validationError) {
+      outcomes.set(item.song.id, { status: 'temporary_error', sourceVideoId: null, error: validationError });
+      continue;
+    }
+    const video = validVideos.get(item.upload.videoId);
+    const thumbnail = video ? youtubeThumb(video) || item.upload.thumbnail : '';
+    if (!video || !thumbnail) {
+      outcomes.set(item.song.id, { status: 'not_found', sourceVideoId: null, error: 'video_privado_indisponivel_ou_nao_embeddable' });
+      continue;
+    }
+
+    try {
+      const update = await dbRequest(env, `songs?id=eq.${encodeURIComponent(item.song.id)}&cover_url=is.null`, {
+        method: 'PATCH',
+        headers: { prefer: 'return=minimal' },
+        body: JSON.stringify({ cover_url: thumbnail })
+      });
+      if (!update.ok) throw new Error(`Supabase cover update ${update.status}: ${await update.text()}`);
+      outcomes.set(item.song.id, { status: 'found', sourceVideoId: item.upload.videoId, error: null });
+      songsFound++;
+    } catch (error) {
+      outcomes.set(item.song.id, { status: 'temporary_error', sourceVideoId: null, error: String(error).slice(0, 300) });
+    }
+  }
+
+  const stateRows = due.map(song => {
+    const outcome = outcomes.get(song.id) || { status: 'temporary_error', sourceVideoId: null, error: 'tentativa_nao_concluida' };
+    if (outcome.status === 'not_found') songsNotFound++;
+    if (outcome.status === 'needs_review') songsNeedsReview++;
+    const previous = stateBySong.get(song.id);
+    return {
+      song_id: song.id,
+      status: outcome.status,
+      attempts: Number(previous?.attempts || 0) + 1,
+      last_attempt_at: new Date().toISOString(),
+      next_retry_at: coverRetryAt(outcome.status),
+      source: 'youtube_official_uploads_playlist',
+      source_video_id: outcome.sourceVideoId,
+      error: outcome.error
+    };
+  });
+
+  if (stateRows.length) {
+    const savedStates = await dbRequest(env, 'cover_search_state?on_conflict=song_id', {
+      method: 'POST',
+      headers: { prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(stateRows)
+    });
+    if (!savedStates.ok) return json({ error: 'Não foi possível salvar o estado das tentativas de capa.' }, 502);
+  }
+
+  let artistPhotosChecked = 0;
+  let artistPhotosSaved = 0;
+  try {
+    const photos = await backfillArtistPhotos(env);
+    artistPhotosChecked = photos.checked;
+    artistPhotosSaved = photos.saved;
+  } catch (error) {
+    console.warn('Artist photo backfill temporarily unavailable:', error);
+  }
+
+  const remainingResponse = await dbRequest(env,
+    'songs?select=id&cover_url=is.null&status=in.(approved,published)&rights_approved=eq.true&limit=1000'
+  );
+  const remaining = remainingResponse.ok ? (await remainingResponse.json() as unknown[]).length : null;
+
+  return json({
+    ok: true,
+    songs_checked: due.length,
+    songs_found: songsFound,
+    songs_not_found: songsNotFound,
+    songs_needs_review: songsNeedsReview,
+    artist_photos_checked: artistPhotosChecked,
+    artist_photos_saved: artistPhotosSaved,
+    remaining_without_cover: remaining,
+    note: 'As capas vêm da playlist oficial de uploads de cada canal; somente URLs de miniaturas de vídeos públicos e incorporáveis são salvas no Supabase. Nenhum arquivo é copiado para o Storage.'
+  });
+}
 
 async function adminArtists(
   request: Request,
@@ -1873,6 +2226,9 @@ type YTChannel = {
   brandingSettings?: {
     image?: { bannerExternalUrl?: string };
   };
+  contentDetails?: {
+    relatedPlaylists?: { uploads?: string };
+  };
 };
 
 type YTSearchItem = {
@@ -1975,9 +2331,9 @@ const GEEK_ARTISTS: GeekArtistConfig[] = [
   },
   {
     slug: 'jhonald',
-    name: 'Jhonald',
+    name: 'Johnald',
     handle: 'JohnaldMusic',
-    aliases: [],
+    aliases: ['Jhonald'],
     description: 'Artista do catálogo BREED MUSIC.'
   },
   {
@@ -2100,7 +2456,7 @@ async function getChannelForGeekArtist(
     env,
     'channels',
     {
-      part: 'snippet,brandingSettings',
+      part: 'snippet,brandingSettings,contentDetails',
       forHandle: artist.handle
     }
   );
@@ -2132,69 +2488,30 @@ async function searchGeekVideos(
   return result.items || [];
 }
 
-async function discoverGeekArtist(
-  env: Env,
-  artist: GeekArtistConfig,
-  channel: YTChannel | null
-) {
-  if (!channel) {
-    return {
-      ...artist,
-      avatarUrl: '',
-      bannerUrl: '',
-      tracks: [],
-      catalogStatus: 'channel_not_found'
-    };
-  }
-
-  // O YouTube fornece apenas imagens e metadados de referência.
-  // Uma busca por canal basta; os MP3 continuam vindo do Supabase.
-  const search = await searchGeekVideos(env, channel.id, 'viewCount');
-  const tracks = search
-    .slice(0, 25)
-    .map(item => {
+async function discoverGeekArtist(env: Env, artist: GeekArtistConfig, channel: YTChannel | null) {
+  if (!channel) return { ...artist, avatarUrl: '', bannerUrl: '', tracks: [], catalogStatus: 'channel_not_found' };
+  const avatarUrl = youtubeThumb({ snippet: channel.snippet });
+  const bannerUrl = channel.brandingSettings?.image?.bannerExternalUrl || '';
+  let tracks: Array<{id:string;videoId:string;title:string;subtitle:string;artist:string;anime:string;views:number;date:string;kind:string;thumbnail:string}> = [];
+  let catalogStatus = 'partial';
+  try {
+    const search = await searchGeekVideos(env, channel.id, 'viewCount');
+    tracks = (search || []).slice(0,25).map(item => {
       const videoId = item.id?.videoId;
       if (!videoId) return null;
-
-      return {
-        id: `yt-${videoId}`,
-        videoId,
-        title: item.snippet?.title || '',
-        subtitle: artist.name,
-        artist: artist.name,
-        anime: '',
-        views: 0,
-        date: item.snippet?.publishedAt?.slice(0, 10) || '',
-        kind: 'Miniatura oficial do canal',
-        thumbnail: youtubeThumb({ snippet: item.snippet })
-      };
-    })
-    .filter((track): track is NonNullable<typeof track> => Boolean(track));
-
-  return {
-    slug: artist.slug,
-    name: channel.snippet?.title || artist.name,
-    handle: artist.handle,
-    aliases: artist.aliases,
-    channelUrl: artist.handle
-      ? `https://www.youtube.com/@${artist.handle}`
-      : '',
-    description: artist.description,
-    avatarUrl: youtubeThumb({
-      snippet: channel.snippet
-    }),
-    bannerUrl:
-      channel.brandingSettings?.image?.bannerExternalUrl || '',
-    channelTitle: channel.snippet?.title || artist.name,
-    catalogStatus: tracks.length ? 'ready' : 'partial',
-    tracks
-  };
+      return {id:`yt-${videoId}`,videoId,title:item.snippet?.title||'',subtitle:artist.name,artist:artist.name,anime:'',views:0,date:item.snippet?.publishedAt?.slice(0,10)||'',kind:'Miniatura oficial do canal',thumbnail:youtubeThumb({snippet:item.snippet})};
+    }).filter((track): track is NonNullable<typeof track> => Boolean(track));
+    catalogStatus = tracks.length ? 'ready' : 'partial';
+  } catch (error) {
+    console.warn('Geek video discovery temporarily unavailable:', artist.slug, error);
+    catalogStatus = 'temporarily_unavailable';
+  }
+  return {slug:artist.slug,name:artist.name,handle:artist.handle,aliases:artist.aliases,channelUrl:artist.handle?`https://www.youtube.com/@${artist.handle}`:'',description:artist.description,avatarUrl,bannerUrl,channelTitle:channel.snippet?.title||artist.name,catalogStatus,tracks};
 }
-
 
 async function searchCover(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
-  const title = String(url.searchParams.get('title') || '').trim().slice(0, 120);
+  const title = String(url.searchParams.get('title') || '').trim().replace(/\.mp3\b/gi, ' ').replace(/\b(?:mp3|song|audio)\b/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
   const artistName = String(url.searchParams.get('artist') || '').trim().slice(0, 80);
   const normalizedTitle = normalizeTrackTitle(title);
 
@@ -2242,12 +2559,9 @@ async function searchCover(request: Request, env: Env): Promise<Response> {
 
   // O título curto do catálogo é pesquisado sempre junto do nome oficial do artista.
   // Sem aspas para permitir títulos longos com personagem, anime e separadores extras.
-  const queryVariants = [...new Set([
-    `${title} ${artist.name}`,
-    `${artist.name} ${title}`
-  ])];
+  const queryVariants = [`${title} ${artist.name}`];
 
-  const ignoredWords = new Set(['a', 'o', 'as', 'os', 'de', 'da', 'do', 'das', 'dos', 'e', 'um', 'uma']);
+  const ignoredWords = new Set(['a', 'o', 'as', 'os', 'de', 'da', 'do', 'das', 'dos', 'e', 'um', 'uma', 'mp3', 'song', 'audio', 'official', 'video', 'lyrics', 'lyric']);
   const titleTokens = normalizedTitle.split(' ').filter(token => !ignoredWords.has(token));
 
   let match: { videoId: string; title: string; thumbnail: string; score: number } | null = null;
@@ -2348,7 +2662,7 @@ async function getGeekCatalog(
   env: Env
 ): Promise<Response> {
   const cacheKey = new Request(
-    new URL('/api/geek-catalog-v2', request.url).toString(),
+    new URL('/api/geek-catalog-v3', request.url).toString(),
     { method: 'GET' }
   );
 
@@ -2914,6 +3228,14 @@ async function route(
     request.method === 'GET'
   ) {
     return getCatalog(request, env);
+  }
+
+  if (url.pathname === '/api/artists' && request.method === 'GET') {
+    return getArtistImages(request, env);
+  }
+
+  if (url.pathname === '/api/admin/covers/backfill' && request.method === 'POST') {
+    return backfillCoverImages(request, env);
   }
 
   if (

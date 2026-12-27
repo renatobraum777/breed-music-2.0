@@ -64,7 +64,7 @@
       'nova troope': 'Nova Troop', 'nova troop': 'Nova Troop',
       'nova trupe': 'Nova Troop', 'novatroop': 'Nova Troop',
       'lex clash': 'Lex Clash', 'lexclash': 'Lex Clash',
-      'jhonald': 'Jhonald', 'johnald': 'Jhonald', 'the johnald': 'Jhonald',
+      'jhonald': 'Johnald', 'johnald': 'Johnald', 'the johnald': 'Johnald',
       'darui': 'DAARUI', 'daarui': 'DAARUI',
       'tk raps': 'TK RAPS', 'mhrap': 'MHRAP', 'vmz': 'VMZ',
       'kaito': 'Kaito', 'okabe': 'Okabe', 'blxck': 'BLXCK'
@@ -269,7 +269,7 @@
 
   function artistAvatarMarkup(artist, className = 'artist-avatar-photo') {
     const name = String(artist?.name || 'Artista');
-    const avatarUrl = safeExternalUrl(artist?.avatarUrl || artist?.imageUrl);
+    const avatarUrl = safeExternalUrl(artist?.imageUrl) || safeExternalUrl(artist?.avatarUrl);
 
     if (avatarUrl) {
       return `<img class="${html(className)}" src="${html(avatarUrl)}" alt="Imagem de ${html(name)}" loading="lazy" referrerpolicy="no-referrer">`;
@@ -388,58 +388,11 @@
   }
 
   function getCoverImage(song) {
-    const direct = safeExternalUrl(song?.thumbnail_url || song?.cover_url || song?.artwork_url);
+    const direct = safeExternalUrl(song?.cover_url) || safeExternalUrl(song?.thumbnail_url) || safeExternalUrl(song?.artwork_url);
     if (direct) return direct;
     const artist = state.artistDirectory.find(profile => coverArtistMatches(profile, song?.artist));
     const matched = findMatchingYoutubeTrack(song);
-    return safeExternalUrl(matched?.thumbnail || artist?.avatarUrl || artist?.bannerUrl);
-  }
-
-  const searchedCoverSongIds = new Set();
-  let coverSearchInProgress = false;
-
-  async function resolveMissingCoverImages(base) {
-    if (coverSearchInProgress) return;
-    coverSearchInProgress = true;
-
-    const candidates = state.catalog
-      .filter(song => song && !song.thumbnail_url &&
-        !findMatchingYoutubeTrack(song) &&
-        !searchedCoverSongIds.has(String(song.id)))
-      .slice(0, 8);
-
-    try {
-      for (const song of candidates) {
-        const songId = String(song.id);
-        searchedCoverSongIds.add(songId);
-        try {
-          const params = new URLSearchParams({
-            title: String(song.title || ''),
-            artist: String(song.artist || '')
-          });
-          const response = await fetch(`${base}/api/cover-search?${params.toString()}`, {
-            headers: { 'Accept': 'application/json' }
-          });
-          if (!response.ok) continue;
-          const result = await response.json().catch(() => null);
-          const thumbnail = safeExternalUrl(result?.thumbnail);
-          if (!thumbnail) continue;
-          song.thumbnail_url = thumbnail;
-          render();
-        } catch (error) {
-          console.warn('BREED MUSIC: não foi possível buscar uma capa adicional.', error);
-        }
-      }
-    } finally {
-      coverSearchInProgress = false;
-    }
-
-    const hasMore = state.catalog.some(song => song && !song.thumbnail_url &&
-      !findMatchingYoutubeTrack(song) &&
-      !searchedCoverSongIds.has(String(song.id)));
-    if (hasMore) {
-      window.setTimeout(() => resolveMissingCoverImages(base), 1800);
-    }
+    return safeExternalUrl(matched?.thumbnail);
   }
 
   function cover(song) {
@@ -1071,6 +1024,7 @@ if (state.sort === 'plays') {
       <div class="admin-toolbar">
         <button class="secondary-button" type="button" data-admin-action="refresh" ${state.adminLoading ? 'disabled' : ''}>Atualizar dados</button>
         <button class="button-primary" type="button" data-admin-action="sync" ${state.adminLoading ? 'disabled' : ''}>Sincronizar canais agora</button>
+        <button class="secondary-button" type="button" data-admin-action="backfill-covers">Buscar e salvar capas + fotos (8 por lote)</button>
         <button class="text-link" type="button" data-admin-action="disconnect">Desconectar</button>
       </div>
 
@@ -1154,12 +1108,12 @@ if (state.sort === 'plays') {
         <button class="live-tab-remove" data-live-remove="${html(site.id)}" aria-label="Remover ${html(site.name)}">×</button>
       </div>`).join('');
     const art = [
-      ['character-gojo','SATORU GOJO','JUJUTSU KAISEN'],
-      ['character-zoro','RORONOA ZORO','ONE PIECE'],
-      ['character-denji','DENJI','CHAINSAW MAN'],
-      ['character-aizen','SOSUKE AIZEN','BLEACH'],
-      ['character-zaraki','KENPACHI','BLEACH']
-    ].map(([cls,name,series]) => `<div class="live-character ${cls}"><span>${series}</span><strong>${name}</strong></div>`).join('');
+      ['character-gojo','SATORU GOJO','JUJUTSU KAISEN','assets/multiverso/gojo-front.webp'],
+      ['character-zoro','RORONOA ZORO','ONE PIECE','assets/multiverso/zoro-front.webp'],
+      ['character-denji','DENJI','CHAINSAW MAN','assets/multiverso/denji-front.webp'],
+      ['character-ichigo','ICHIGO KUROSAKI','BLEACH','assets/multiverso/ichigo-front.webp'],
+      ['character-zaraki','KENPACHI','BLEACH','assets/multiverso/zaraki-front.webp']
+    ].map(([cls,name,series,image]) => `<div class="live-character ${cls}"><img class="live-character-image" src="${image}" alt="${name}" loading="lazy" decoding="async"><span>${series}</span><strong>${name}</strong></div>`).join('');
     return `
       <section class="live-world">
         <div class="live-world-rail"><img src="assets/brand/breed-logo.webp" alt="BREED MUSIC"><span>BREED MUSIC</span><i>LIVE</i></div>
@@ -2376,6 +2330,18 @@ if (state.sort === 'plays') {
         render();
       } else if (adminAction === 'refresh') {
         await loadAdminData();
+      } else if (adminAction === 'backfill-covers') {
+        try {
+          adminBtn.disabled = true;
+          const result = await adminRequest('/api/admin/covers/backfill?limit=8', { method: 'POST' });
+          toast(`Lote concluído: ${result.songs_found || 0} capas salvas, ${result.artist_photos_saved || 0} fotos de artistas salvas. Restam ${result.remaining_without_cover || 0} músicas sem capa.`);
+          await Promise.all([loadRemoteCatalog(), loadRemoteArtistProfiles()]);
+          await loadSavedArtistImages();
+        } catch (error) {
+          toast(error.message || 'Não foi possível buscar as capas.');
+        } finally {
+          if (adminBtn.isConnected) adminBtn.disabled = false;
+        }
       } else if (adminAction === 'sync') {
         try {
           const result = await adminRequest('/api/admin/sync', { method: 'POST' });
@@ -2789,7 +2755,8 @@ if (state.sort === 'plays') {
           view_count: record.view_count == null ? null : Number(record.view_count),
           play_count: Math.max(0, Number(record.play_count) || 0),
           audio_url: typeof record.audio_url === 'string' ? record.audio_url : null,
-          thumbnail_url: safeExternalUrl(record.thumbnail_url || record.cover_url),
+          thumbnail_url: safeExternalUrl(record.thumbnail_url),
+          cover_url: safeExternalUrl(record.cover_url),
           is_new_release: Boolean(record.is_new_release),
           status: record.status || 'metadata_seed',
           source: 'api'
@@ -2835,18 +2802,6 @@ if (state.sort === 'plays') {
         if (artwork) song.thumbnail_url = artwork;
       }
 
-      // Se o canal não entregar avatar, usa a miniatura de uma faixa publicada
-      // como imagem temática do artista, sem substituir um avatar oficial.
-      for (const song of remote) {
-        if (!song.thumbnail_url) continue;
-        const artist = state.artistDirectory.find(
-          item => canonicalArtistName(item.name) === canonicalArtistName(song.artist)
-        );
-        if (artist && !artist.avatarUrl) {
-          artist.avatarUrl = song.thumbnail_url;
-        }
-      }
-
       const remoteArtists = [
         ...new Set(remote.map(song => canonicalArtistName(song.artist)))
       ];
@@ -2875,7 +2830,6 @@ if (state.sort === 'plays') {
       if (mode) mode.textContent = 'ONLINE';
 
       render();
-      resolveMissingCoverImages(base);
     } catch (error) {
       const connection = $('#connection-label');
       const mode = $('#mode-chip');
@@ -2885,6 +2839,35 @@ if (state.sort === 'plays') {
 
       console.warn('BREED API não conectada:', error);
       toast('A API não respondeu. O catálogo de demonstração continua disponível.');
+    }
+  }
+
+  async function loadSavedArtistImages() {
+    const base = getApiBase();
+    if (!base) return;
+    try {
+      const response = await fetch(`${base}/api/artists`, {
+        headers: { 'Accept': 'application/json' },
+        cache: 'no-store'
+      });
+      if (!response.ok) throw new Error(`API de fotos ${response.status}`);
+      const records = await response.json();
+      if (!Array.isArray(records)) return;
+      for (const record of records) {
+        const imageUrl = safeExternalUrl(record?.image_url);
+        const rawName = String(record?.name || '').trim();
+        if (!imageUrl || !rawName) continue;
+        const name = canonicalArtistName(rawName);
+        let profile = state.artistDirectory.find(item => canonicalArtistName(item.name) === name);
+        if (!profile) {
+          profile = { name, slug: normalize(name).replace(/\s+/g, '-'), description: 'Artista do catálogo BREED MUSIC.', count: 0 };
+          state.artistDirectory.push(profile);
+        }
+        profile.imageUrl = imageUrl;
+      }
+      render();
+    } catch (error) {
+      console.warn('BREED: fotos salvas de artistas indisponíveis:', error);
     }
   }
 
@@ -2930,14 +2913,9 @@ if (state.sort === 'plays') {
         }
 
         const avatar = safeExternalUrl(profile.avatarUrl || profile.thumbnail);
-        const representativeArt = safeExternalUrl(
-          profileTracks.find(track => track?.thumbnail)?.thumbnail
-        );
         if (avatar) {
           local.avatarUrl = avatar;
           local.verified = true;
-        } else if (!local.avatarUrl && representativeArt) {
-          local.avatarUrl = representativeArt;
         }
         if (!local.description && profile.description) {
           local.description = String(profile.description);
@@ -2956,5 +2934,5 @@ if (state.sort === 'plays') {
   window.addEventListener('hashchange', openAdminFromHash);
   openAdminFromHash();
   loadRemoteCatalog();
-  loadRemoteArtistProfiles();
+  loadRemoteArtistProfiles().finally(loadSavedArtistImages);
 })();

@@ -10,7 +10,7 @@ window.BREED_ARTISTS = [
   {name:'ENYGMA',slug:'enygma',channelId:'UCLF8_zKbdb5plxlpZV2KS2Q',verified:true,description:'Rap geek autoral e narrativas de personagens.'},
   {name:'FabVL',slug:'fabvl',channelId:'UCcp1BdbmWa9xEXujKtgQ-VQ',verified:true,description:'Anime, games e nerdcore.'},
   {name:'Henrique Mendonça',slug:'henrique-mendonca',channelId:'UCEUyKlyA1ePwt0cqr24B4iw',verified:true,description:'Rap geek, anime, games e narrativas originais.'},
-  {name:'Jhonald',slug:'jhonald',channelId:'',verified:false,description:'Artista do catálogo BREED MUSIC.'},
+  {name:'Johnald',slug:'jhonald',channelId:'',verified:false,description:'Artista do catálogo BREED MUSIC.'},
   {name:'Kaito',slug:'kaito',channelId:'UCV1F-Pmha31LMq5T7E5VeEA',verified:true,description:'Rap geek de anime, jogos e cultura pop.'},
   {name:'Lex Clash',slug:'lexclash',channelId:'UCnWsKBYR7HHFOWCgLPlUVGA',verified:true,description:'Música geek, anime e games.'},
   {name:'M4RKIM',slug:'m4rkim',channelId:'UC8F_XIeG-FYJ8ezSB352MYg',verified:true,description:'Rap geek e personagens de anime, séries e games.'},

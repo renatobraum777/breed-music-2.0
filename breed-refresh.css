@@ -688,9 +688,11 @@ body.expanded-player-open { overflow: hidden; }
 .live-world-stamp{display:grid;place-content:center;width:64px;height:64px;flex:0 0 64px;border:1px solid #724b8c;border-radius:50%;background:#160d20;color:#d4a4f8;text-align:center;font-size:17px;line-height:1.1;box-shadow:0 0 35px #8d42ba22}
 .live-world-stamp b{color:#8f54bd}
 .live-character-strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;margin-bottom:20px}
-.live-character{position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-width:0;aspect-ratio:3/4;overflow:hidden;padding:9px;border:1px solid #3a2a46;border-radius:11px;background-image:linear-gradient(0deg,#050408 0%,transparent 58%),url("assets/anime/anime-gallery.webp");background-size:100% 100%,400% 200%;background-repeat:no-repeat;box-shadow:0 8px 22px #0008}
-.live-character.character-gojo{background-position:center,0 0}.live-character.character-zoro{background-position:center,33.333% 0}.live-character.character-goku{background-position:center,66.666% 0}.live-character.character-denji{background-position:center,100% 0}.live-character.character-aizen{background-position:center,0 100%}.live-character.character-zaraki{background-position:center,33.333% 100%}
-.live-character span{position:relative;color:#d3a4f4;font-size:7px;font-weight:900;letter-spacing:1px}.live-character strong{position:relative;margin-top:3px;color:#fff;font-size:clamp(8px,1.1vw,12px);letter-spacing:.2px;text-shadow:0 2px 8px #000}
+.live-character{position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-width:0;aspect-ratio:3/4;overflow:hidden;padding:10px;border:1px solid #3a2a46;border-radius:12px;background:radial-gradient(ellipse at 50% 20%,#59346e 0%,#1b1025 58%,#08060b 100%);box-shadow:0 8px 22px #0008;isolation:isolate}
+.live-character:after{content:"";position:absolute;inset:35% 0 0;z-index:1;background:linear-gradient(0deg,#050408 0%,#050408d9 22%,transparent 100%);pointer-events:none}
+.live-character-image{position:absolute;inset:0;width:100%;height:100%;z-index:0;object-fit:contain;object-position:center bottom;padding:2px 2px 0;filter:drop-shadow(0 8px 12px #0009)}
+.live-character.character-gojo,.live-character.character-zoro,.live-character.character-denji,.live-character.character-ichigo,.live-character.character-zaraki{background:radial-gradient(ellipse at 50% 20%,#59346e 0%,#1b1025 58%,#08060b 100%)}
+.live-character span{position:relative;z-index:2;color:#d3a4f4;font-size:7px;font-weight:900;letter-spacing:1px}.live-character strong{position:relative;z-index:2;margin-top:3px;color:#fff;font-size:clamp(8px,1.1vw,12px);letter-spacing:.2px;text-shadow:0 2px 8px #000}
 .live-browser{overflow:hidden;border:1px solid #493454;border-radius:14px;background:#0b090e;box-shadow:0 18px 48px #0009}
 .live-browser-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid #302238;background:linear-gradient(90deg,#17101e,#0b090e)}
 .live-browser-heading{display:flex;align-items:center;gap:9px;color:#f3eafa}.live-browser-heading strong{font-size:10px;letter-spacing:1.5px}.live-browser-heading small{color:#7f708b;font-size:8px;letter-spacing:1px}
@@ -1031,3 +1033,11 @@ body.expanded-player-open { overflow: hidden; }
 
 /* BREED MUSIC · carrosséis horizontais na página inicial */
 .row-scroll{display:flex!important;overflow-x:auto;gap:16px;padding:0 2px 12px;scroll-snap-type:x proximity;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#70408f transparent}.row-scroll>*{flex:0 0 180px;min-width:0;scroll-snap-align:start}.breed-artist-strip>.artist-card{flex-basis:180px}.breed-top-tracks>.breed-top-track{flex-basis:190px}.breed-top-track>small{display:block;margin:7px 2px 0;color:#b7a3c5;font-size:10px}.breed-play-count-empty{border:1px solid rgba(174,127,210,.18)}.breed-home-artists .section-heading{margin-bottom:14px}
+
+
+/* Tipografia da home e das seções principais */
+#page-heading{font-family:Inter,"Segoe UI",system-ui,sans-serif;font-size:clamp(18px,2.2vw,25px);font-weight:820;letter-spacing:-.045em;line-height:1.12;color:#fff;text-wrap:balance}
+.live-character-strip{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.live-character{aspect-ratio:3/4}
+@media(max-width:900px){.live-character-strip{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.live-character-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -99,6 +99,18 @@
     const matches = vibeRules.filter(rule => rule.test.test(source)).map(rule => rule.id);
     return matches.length ? matches : ['geral'];
   }
+  const vibeArtwork = {
+    batalha: 'assets/multiverso/zaraki-bg.webp',
+    sombria: 'assets/multiverso/guts-bg.webp',
+    sad: 'assets/multiverso/ichigo-bg.webp',
+    epica: 'assets/multiverso/ace-bg.webp',
+    motivacional: 'assets/multiverso/meliodas-bg.webp',
+    romance: 'assets/multiverso/orihime-bg.webp',
+    relax: 'assets/multiverso/levi-bg.webp',
+    humor: 'assets/multiverso/denji-bg.webp',
+    funk: 'assets/multiverso/inosuke-bg.webp',
+    geral: 'assets/multiverso/luffy-bg.webp'
+  };
   const vibeSection = document.createElement('section');
   vibeSection.className = 'section-block breed-vibe-section';
   vibeSection.innerHTML = '<div class="breed-vibe-heading"><div><span class="breed-section-kicker">BREED MUSIC · SMART SHUFFLE</span><h2>Shuffle por vibe</h2><p>Escolha o clima e deixe o BREED selecionar a próxima sequência.</p></div></div><div class="breed-vibe-grid"></div>';
@@ -115,7 +127,8 @@
     if (grouped.has('geral')) visibleRules.push({id:'geral',name:'Geral',emoji:'♫'});
     grid.innerHTML = visibleRules.length ? visibleRules.map(rule => {
       const count = grouped.get(rule.id).length;
-      return '<button type="button" class="breed-vibe-card" data-vibe-play="' + rule.id + '"><span>' + rule.emoji + '</span><strong>' + rule.name + '</strong><small>' + count + ' faixa(s)</small><b>TOCAR VIBE ↗</b></button>';
+      const artwork = vibeArtwork[rule.id] || vibeArtwork.geral;
+      return '<button type="button" class="breed-vibe-card" data-vibe-play="' + rule.id + '" style="--vibe-art:url(\'' + artwork + '\')"><span>' + rule.emoji + '</span><strong>' + rule.name + '</strong><small>' + count + ' faixa(s)</small><b>TOCAR VIBE ↗</b></button>';
     }).join('') : '<p class="breed-vibe-empty">As vibes aparecem aqui quando houver faixas publicadas com áudio no catálogo.</p>';
   }
   vibeSection.addEventListener('click', event => {

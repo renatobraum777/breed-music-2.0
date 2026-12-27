@@ -60,3 +60,18 @@
 .breed-soundtrack-row>span{display:grid;place-items:center;width:30px;height:30px;border:1px solid rgba(190,145,224,.24);border-radius:50%;color:#e3c4ff;flex:0 0 auto}
 .breed-soundtrack-row.is-active{border-color:rgba(190,145,224,.55);background:rgba(139,82,184,.16)}
 .breed-soundtrack-row.is-active>span{background:rgba(139,82,184,.24)}
+
+
+/* SHUFFLE POR VIBE · cards ilustrados */
+.breed-vibe-section{padding:24px;background:linear-gradient(135deg,rgba(102,55,139,.16),rgba(16,12,22,.42))}
+.breed-vibe-heading h2{font-family:Inter,"Segoe UI",system-ui,sans-serif;font-size:clamp(24px,2.5vw,30px);font-weight:850;letter-spacing:-.045em;line-height:1.08}
+.breed-vibe-heading p{font-size:13px;line-height:1.55}
+.breed-vibe-grid{grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px}
+.breed-vibe-card{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:7px;min-height:174px;padding:15px;overflow:hidden;border:1px solid rgba(224,192,255,.2);border-radius:15px;background:linear-gradient(180deg,rgba(8,6,12,.04) 0%,rgba(8,6,12,.18) 34%,rgba(8,6,12,.94) 100%),var(--vibe-art) center 28%/cover no-repeat;box-shadow:0 10px 26px rgba(0,0,0,.2);text-align:left;transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease}
+.breed-vibe-card:hover{transform:translateY(-4px);border-color:#c99aef;box-shadow:0 15px 32px rgba(0,0,0,.35)}
+.breed-vibe-card>span,.breed-vibe-card strong,.breed-vibe-card small,.breed-vibe-card b{position:relative;z-index:1}
+.breed-vibe-card>span{display:grid;place-items:center;width:29px;height:29px;margin-bottom:auto;border:1px solid rgba(255,255,255,.25);border-radius:9px;background:rgba(8,6,12,.55);color:#f4dfff;font-size:16px;backdrop-filter:blur(8px)}
+.breed-vibe-card strong{font-family:Inter,"Segoe UI",system-ui,sans-serif;font-size:16px;font-weight:850;letter-spacing:-.025em;text-shadow:0 2px 10px #000}
+.breed-vibe-card small{color:#e1d5e9;font-size:10px;text-shadow:0 1px 7px #000}
+.breed-vibe-card b{margin-top:2px;font-size:8px;letter-spacing:1.2px}
+@media(max-width:620px){.breed-vibe-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.breed-vibe-card{min-height:150px;padding:12px}}
