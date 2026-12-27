@@ -15,12 +15,16 @@
 O Worker da API usa `cloudflare/wrangler.toml`, cujo nome é `breed-music-api`. O Worker estático do site usa o `wrangler.toml` da raiz, cujo nome é `breed-music-2-0`. No Cloudflare, cada projeto precisa usar a raiz correspondente ao seu Wrangler; o nome do Worker no painel deve coincidir com o campo `name` da configuração encontrada nessa raiz.
 
 Para o projeto **breed-music-api**, em Workers & Pages → breed-music-api → Settings → Builds, configure:
-- Root directory: `/cloudflare`
+- Root directory: `/cloudflare/`
 - Build command: `npm run build`
 - Deploy command: `npm run deploy`
 - Preview command: `npm run preview`
 
 O projeto da API não deve usar a raiz `/`, pois ela contém o Wrangler do site estático (`breed-music-2-0`). O diretório `cloudflare - Copia` é apenas um espelho de compatibilidade; a raiz canônica é `/cloudflare`. Essas opções de Git/CI são armazenadas pelo Cloudflare Workers Builds e não podem ser corrigidas apenas editando o Wrangler ou o código do repositório.
+
+### Token administrativo compartilhado
+
+O segredo `INGEST_TOKEN` do Worker Cloudflare e o segredo `BREED_INGEST_TOKEN` do GitHub Actions precisam ter exatamente o mesmo valor e pelo menos 24 caracteres. O pipeline de áudio existente já valida esse tamanho mínimo; o fluxo de letras e o Worker agora também o exigem. Ao trocar o token, atualize os dois segredos, sem publicar o valor no repositório, em comentários ou no chat.
 
 ## Componentes
 

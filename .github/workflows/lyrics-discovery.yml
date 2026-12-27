@@ -37,7 +37,7 @@ jobs:
           import { writeFile } from 'node:fs/promises';
           const base = (process.env.BREED_API_URL || '').replace(/\/$/, '');
           const token = process.env.BREED_INGEST_TOKEN || '';
-          if (!base || !token) throw new Error('Configure BREED_API_URL e BREED_INGEST_TOKEN nos segredos do repositório.');
+          if (!base || token.length < 24) throw new Error('Configure BREED_API_URL e BREED_INGEST_TOKEN nos segredos do repositório; o token precisa ter pelo menos 24 caracteres.');
           let response;
           let lastError = '';
           for (let attempt = 1; attempt <= 12; attempt++) {

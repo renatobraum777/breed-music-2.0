@@ -95,8 +95,9 @@ function withCors(response: Response, env: Env) {
 }
 
 function isAdmin(request: Request, env: Env) {
-  return Boolean(env.INGEST_TOKEN) &&
-    request.headers.get('authorization') === `Bearer ${env.INGEST_TOKEN}`;
+  const token = env.INGEST_TOKEN || '';
+  return token.length >= 24 &&
+    request.headers.get('authorization') === `Bearer ${token}`;
 }
 
 async function dbRequest(

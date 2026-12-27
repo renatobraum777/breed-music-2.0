@@ -112,12 +112,12 @@ function env() {
     SUPABASE_URL: SUPABASE_ORIGIN,
     SUPABASE_SERVICE_ROLE_KEY: 'test-service-role',
     YOUTUBE_API_KEY: 'test-youtube',
-    INGEST_TOKEN: 'test-ingest-token',
+    INGEST_TOKEN: 'breed-test-admin-token-2026-safe',
     PUBLIC_ORIGIN: 'https://breed.test'
   };
 }
 
-function adminRequest(path, body, token = 'test-ingest-token') {
+function adminRequest(path, body, token = 'breed-test-admin-token-2026-safe') {
   return new Request('https://worker.test' + path, {
     method: 'POST',
     headers: {
@@ -140,9 +140,16 @@ test('lyrics discovery catalog is admin-only and returns metadata without touchi
   );
   assert.equal(unauthorized.status, 401);
 
+  const shortTokenEnv = { ...env(), INGEST_TOKEN: 'short-token' };
+  const shortTokenRequest = new Request('https://worker.test/api/admin/lyrics/catalog', {
+    headers: { authorization: 'Bearer short-token' }
+  });
+  const shortTokenResponse = await worker.fetch(shortTokenRequest, shortTokenEnv);
+  assert.equal(shortTokenResponse.status, 401);
+
   const authorized = await worker.fetch(
     new Request('https://worker.test/api/admin/lyrics/catalog', {
-      headers: { authorization: 'Bearer test-ingest-token' }
+      headers: { authorization: 'Bearer breed-test-admin-token-2026-safe' }
     }),
     env()
   );
@@ -189,7 +196,7 @@ test('source-read imports an authorized Letras page as a persistent draft, then 
 
   const draftsResponse = await worker.fetch(
     new Request('https://worker.test/api/admin/lyrics/drafts', {
-      headers: { authorization: 'Bearer test-ingest-token' }
+      headers: { authorization: 'Bearer breed-test-admin-token-2026-safe' }
     }),
     env()
   );

@@ -41,8 +41,8 @@ if (!apply) {
   console.log('Simulação concluída. Nenhuma requisição foi enviada. Adicione --apply para importar.');
   process.exit(0);
 }
-if (!apiBase || !token) {
-  throw new Error('Defina BREED_API_URL e BREED_INGEST_TOKEN no ambiente.');
+if (!apiBase || token.length < 24) {
+  throw new Error('Defina BREED_API_URL e BREED_INGEST_TOKEN; o token precisa ter pelo menos 24 caracteres.');
 }
 for (let index = 0; index < batches.length; index++) {
   const response = await fetch(apiBase + '/api/admin/lyrics/import', {
