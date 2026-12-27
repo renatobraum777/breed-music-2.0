@@ -80,6 +80,7 @@
       const person=(window.BREED_MULTIVERSO_DATA||[]).find(item=>item.id===card.dataset.breedCharacter);
       if(!person)return;
       window.__breedActiveCharacter=person;
+      document.querySelectorAll('.breed-voice-row audio').forEach(item=>item.pause());
       const dialog=document.getElementById('breed-multiverso-dialog');
       if(!dialog)return;
       const observer=new MutationObserver(()=>{
@@ -97,6 +98,7 @@
       const panel=root.querySelector('[data-profile-content]');
       if(panel)panel.innerHTML=renderTab(person,tab.dataset.profileTab,root._breedAni||null);
     }
+    if(event.target.closest('.breed-multiverse-dialog-close') || (event.target.id==='breed-multiverso-dialog' && event.target===event.currentTarget)) document.querySelectorAll('.breed-voice-row audio').forEach(item=>item.pause());
     const voice=event.target.closest('.breed-voice-row audio');
     if(voice)document.querySelectorAll('.breed-voice-row audio').forEach(item=>{if(item!==voice)item.pause();});
   });
