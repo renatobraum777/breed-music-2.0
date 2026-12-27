@@ -19,30 +19,29 @@ Equipamentos e relações iniciais foram cadastrados editorialmente para os 18 p
 
 ## VOICE
 
-O registro está em \`breed-character-voice.js\`, no objeto global \`BREED_CHARACTER_VOICE\`. Cada item pode conter:
+A biblioteca fica em `breed-character-voice.js`, no objeto global `BREED_CHARACTER_VOICE`. A interface limita a oito gravações por personagem e usa elementos de áudio independentes do player musical. Cada registro contém:
 
-- \`src\`: URL HTTPS do áudio;
-- \`title\`: nome curto da gravação;
-- \`language\`: por exemplo, \`ja\` ou \`pt-BR\`;
-- \`kind\`: por exemplo, \`frase\`, \`risada\`, \`combate\` ou \`reação\`.
+- `src`: URL HTTPS direta do MP3;
+- `title`: nome descritivo mostrado no dossiê;
+- `language`: idioma identificado na página de origem;
+- `kind`: frase, reação, risada ou combate;
+- `sourceName` e `sourceUrl`: origem registrada para rastreabilidade.
 
-Exemplo de estrutura (não é um áudio real):
+Clipes incorporados nesta atualização:
+- Gojo: fala marcante, Expansão de Domínio, Yowai Mo e Hollow Purple.
+- Denji: quatro reações/falas curtas, incluindo um clipe em japonês.
+- Inosuke: risada.
 
-\`\`\`js
-window.BREED_CHARACTER_VOICE = {
-  gojo: [
-    { src: "https://exemplo.invalid/gojo-01.mp3", title: "Reação", language: "ja", kind: "reação" }
-  ]
-};
-\`\`\`
+Os arquivos são reproduzidos por URLs diretas da plataforma de origem; não foram copiados para o repositório nem para o bucket musical do Supabase. A disponibilidade depende da origem manter os arquivos públicos e permitir a reprodução incorporada. As páginas identificam os clipes como conteúdo pertencente aos respectivos titulares e oferecem canal de remoção. A inclusão técnica não representa declaração de licença ou autorização do BREED; a situação de direitos deve ser confirmada antes de uma publicação pública. Fontes e URLs de origem ficam registradas em cada item.
 
-A interface limita a oito gravações por personagem e usa elementos de áudio independentes do player musical. O repositório ainda não contém gravações de personagens: por isso, VOICE permanece oculto até que arquivos verificáveis e apropriados sejam adicionados. Nenhum áudio foi inventado ou copiado de soundboards.
 
 ## SOUNDTRACK
 
-A categoria usa embeds oficiais do Spotify quando há IDs de faixas confirmadas, com controles anterior/próxima entre as seleções e play/pause dentro do próprio embed. Há seleções verificadas para Jujutsu Kaisen, Attack on Titan, Berserk, Chainsaw Man, Demon Slayer e Bleach. Para One Piece e Nanatsu no Taizai, e para ampliar a seleção dos demais animes, permanecem atalhos de busca Spotify até a confirmação de IDs adequados. O embed é visível e compacto; não usa YouTube IFrame e não interfere no player principal.
+A seção usa embeds oficiais do Spotify dentro do dossiê, sem abrir uma janela separada do serviço. O usuário escolhe uma faixa na lista do próprio card; o embed carrega essa música e mantém seus controles de reprodução. Os botões anterior/próxima percorrem a seleção, e o player não assume nem interrompe a sessão musical principal do BREED.
 
-A integração usa o embed oficial de 152 px recomendado pelo Spotify. Pré-visualizações do iTunes não foram usadas: a documentação da Apple restringe os previews promocionais ao contexto de promoção de conteúdo da loja, não ao uso como entretenimento independente.
+O catálogo atual tem seleções para os oito animes dos personagens cadastrados: Jujutsu Kaisen, Attack on Titan, Berserk, Chainsaw Man, Demon Slayer, Bleach, One Piece e Nanatsu no Taizai. A lista tem até três faixas por anime; algumas franquias ainda têm menos de três enquanto a curadoria é ampliada. Cada ID foi conferido por título e artista nas páginas públicas do Spotify antes de entrar no catálogo. Algumas seleções estão identificadas explicitamente como cover/versão alternativa.
+
+O Spotify pode exigir interação do usuário e/ou uma conta compatível para reprodução integral. Não há promessa de autoplay ao abrir o dossiê. A seleção inicial é carregada no embed, mas a reprodução começa quando o usuário aperta play.
 
 ## Sleep Timer
 
@@ -60,6 +59,6 @@ A classificação atual é heurística de metadados, não análise acústica do 
 
 ## Limitações desta entrega
 
-- VOICE: estrutura e player independente implementados, mas sem arquivos de áudio reais no repositório.
-- SOUNDTRACK: embeds Spotify e navegação entre faixas implementados para os animes com IDs confirmados; os demais ainda exibem links de pesquisa.
+- VOICE: player independente e primeiros clipes diretos cadastrados para Gojo, Denji e Inosuke; ampliar a biblioteca e validar a estabilidade das fontes.
+- SOUNDTRACK: embeds Spotify e seleção de faixas dentro do dossiê para os oito animes; parte dos animes ainda tem menos de três seleções.
 - Dossiês: categorias implementadas; status e citações permanecem vazios até revisão editorial específica.
