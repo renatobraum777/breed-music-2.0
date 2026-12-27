@@ -59,13 +59,13 @@
       'henrique mendonca': 'Henrique Mendonça', 'rick mendonca': 'Henrique Mendonça',
       'sete minutos': '7 MINUTOZ', '7 minutoz': '7 MINUTOZ',
       'fabvl': 'FabVL', 'fable': 'FabVL', 'fab vl': 'FabVL',
-      'basara': 'Basara', 'enygma': 'ENYGMA', 'enigma': 'ENYGMA',
-      'neko': 'Neko', 'chrono': 'Crono', 'crono': 'Crono',
+      'basara': 'BASARA', 'enygma': 'ENYGMA', 'enigma': 'ENYGMA',
+      'neko': 'NEKO', 'chrono': 'Chrono', 'crono': 'Chrono',
       'nova troope': 'Nova Troop', 'nova troop': 'Nova Troop',
       'nova trupe': 'Nova Troop', 'novatroop': 'Nova Troop',
       'lex clash': 'Lex Clash', 'lexclash': 'Lex Clash',
       'jhonald': 'Jhonald', 'johnald': 'Jhonald', 'the johnald': 'Jhonald',
-      'darui': 'Daarui', 'daarui': 'Daarui',
+      'darui': 'DAARUI', 'daarui': 'DAARUI',
       'tk raps': 'TK RAPS', 'mhrap': 'MHRAP', 'vmz': 'VMZ',
       'kaito': 'Kaito', 'okabe': 'Okabe', 'blxck': 'BLXCK'
     };
@@ -114,6 +114,7 @@
       artist: canonicalArtistName(t.artist),
       release_date: t.release_date || null,
       view_count: t.view_count ?? null,
+      play_count: Math.max(0, Number(t.play_count) || 0),
       audio_url: t.audio_url || null,
       status: t.status || 'metadata_seed',
       is_new_release: Boolean(t.is_new_release),
@@ -132,7 +133,6 @@
     playlist: null,
     search: '',
     artistFilter: 'all',
-    yearFilter: 'all',
     sort: 'recent',
     catalog: seed,
     artistDirectory: (Array.isArray(window.BREED_ARTISTS) ? window.BREED_ARTISTS : [])
@@ -164,6 +164,21 @@
   let adminLyricsTiming = null;
 
   const audio = new Audio();
+  let playbackProgressSeconds = 0, lastPlaybackPosition = null, playEventSent = false, currentPlayEventId = '';
+  function createPlayEventId() {
+    if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,char=>{const r=Math.random()*16|0;return(char==='x'?r:(r&0x3|0x8)).toString(16);});
+  }
+  async function recordQualifiedPlay(songId,eventId) {
+    const base=getApiBase(); if(!base||!songId||!eventId)return;
+    try{
+      const response=await fetch(`${base}/api/plays`,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({song_id:songId,event_id:eventId}),keepalive:true});
+      if(!response.ok)return;
+      const payload=await response.json().catch(()=>null);
+      const song=state.catalog.find(item=>item.id===String(songId));
+      if(song&&Number.isFinite(Number(payload?.play_count))){song.play_count=Number(payload.play_count);if(state.page==='home')render();}
+    }catch(error){console.warn('BREED MUSIC: não foi possível registrar esta reprodução.',error);}
+  }
   audio.preload = 'metadata';
   audio.volume = 0.8;
 
@@ -554,93 +569,31 @@
 
   function homePage() {
     const artists = getArtists();
-
-    const sorted = [...state.catalog].sort(
-      (a, b) => (b.view_count ?? -1) - (a.view_count ?? -1)
-    );
-
-    const top = sorted.slice(0, 6);
-    const hasViews = state.catalog.some(
-      s => s.view_count !== null && s.view_count !== undefined
-    );
-
+    const bestByArtist = new Map();
+    [...state.catalog].filter(song=>hasPlayableAudio(song)&&Number(song.play_count)>0)
+      .sort((a,b)=>Number(b.play_count)-Number(a.play_count))
+      .forEach(song=>{const key=normalize(canonicalArtistName(song.artist));if(!bestByArtist.has(key))bestByArtist.set(key,song);});
+    const topTracks=[...bestByArtist.values()];
+    const ranking=topTracks.length
+      ? `<div class="track-grid row-scroll breed-top-tracks">${topTracks.map(song=>`<div class="breed-top-track">${card(song)}<small>${Number(song.play_count).toLocaleString('pt-BR')} reprodução(ões) no BREED</small></div>`).join('')}</div>`
+      : `<div class="empty-state breed-play-count-empty"><strong>O ranking está começando a ser construído</strong>As reproduções só entram na contagem depois de 30 segundos de áudio realmente tocado. Quando os primeiros dados chegarem, cada artista terá sua faixa mais ouvida dentro do catálogo do BREED MUSIC.</div>`;
     return `
-      <section class="home-banner" aria-label="Banner principal BREED MUSIC">
-        <img
-          class="home-banner-image"
-          src="assets/brand/home-banner.webp"
-          alt="BREED MUSIC, seu universo geek"
-          fetchpriority="high">
-      </section>
-
+      <section class="home-banner" aria-label="Banner principal BREED MUSIC"><img class="home-banner-image" src="assets/brand/home-banner.webp" alt="BREED MUSIC, seu universo geek" fetchpriority="high"></section>
       <div class="home-stats">
-        <div class="stat-card">
-          <span class="stat-icon">♫</span>
-          <div><strong>${state.catalog.length}</strong><span>faixas identificadas</span></div>
-        </div>
-        <div class="stat-card">
-          <span class="stat-icon">♙</span>
-          <div><strong>${artists.length}</strong><span>artistas identificados</span></div>
-        </div>
-        <div class="stat-card">
-          <span class="stat-icon">▤</span>
-          <div><strong>${state.playlists.length}</strong><span>playlists criadas</span></div>
-        </div>
+        <div class="stat-card"><span class="stat-icon">♫</span><div><strong>${state.catalog.length}</strong><span>faixas identificadas</span></div></div>
+        <div class="stat-card"><span class="stat-icon">♙</span><div><strong>${artists.length}</strong><span>artistas identificados</span></div></div>
+        <div class="stat-card"><span class="stat-icon">▤</span><div><strong>${state.playlists.length}</strong><span>playlists criadas</span></div></div>
       </div>
-
-      <section class="section-block anime-gallery-section" aria-label="Galeria de personagens geek">
-        ${sectionHeading('Artes do multiverso', 'Uma galeria visual de personagens do universo geek.')}
-        <div class="anime-gallery-grid">
-          <article class="anime-gallery-card character-gojo" aria-label="Gojo Satoru, Jujutsu Kaisen">
-            <div class="anime-gallery-caption"><span>JUJUTSU KAISEN</span><strong>Gojo Satoru</strong></div>
-          </article>
-          <article class="anime-gallery-card character-zoro" aria-label="Roronoa Zoro, One Piece">
-            <div class="anime-gallery-caption"><span>ONE PIECE</span><strong>Roronoa Zoro</strong></div>
-          </article>
-          <article class="anime-gallery-card character-goku" aria-label="Son Goku, Dragon Ball">
-            <div class="anime-gallery-caption"><span>DRAGON BALL</span><strong>Son Goku</strong></div>
-          </article>
-          <article class="anime-gallery-card character-denji" aria-label="Denji, Chainsaw Man">
-            <div class="anime-gallery-caption"><span>CHAINSAW MAN</span><strong>Denji</strong></div>
-          </article>
-          <article class="anime-gallery-card character-aizen" aria-label="Sosuke Aizen, Bleach">
-            <div class="anime-gallery-caption"><span>BLEACH</span><strong>Sosuke Aizen</strong></div>
-          </article>
-          <article class="anime-gallery-card character-zaraki" aria-label="Zaraki Kenpachi, Bleach">
-            <div class="anime-gallery-caption"><span>BLEACH</span><strong>Zaraki Kenpachi</strong></div>
-          </article>
-        </div>
+      ${window.BREED_MULTIVERSO_RENDER ? window.BREED_MULTIVERSO_RENDER() : ''}
+      <section class="section-block breed-most-played-section">
+        ${sectionHeading('Mais tocadas no BREED MUSIC','Uma música por artista, escolhida apenas entre as faixas do nosso catálogo e ordenada pelas reproduções registradas no site.')}
+        ${ranking}
       </section>
-
-      <section class="section-block">
-        ${sectionHeading(
-          hasViews ? 'Mais ouvidas' : 'Primeiras faixas em preparação',
-          hasViews
-            ? 'Faixas ordenadas pelas visualizações informadas pelo canal.'
-            : 'Metadados iniciais organizados; a sincronização confirma títulos, datas e números oficiais.',
-          'Ver catálogo',
-          'catalog'
-        )}
-        ${top.length
-          ? `<div class="track-grid">${top.map(card).join('')}</div>`
-          : `<div class="empty-state">
-              <strong>O catálogo está sendo conectado</strong>
-              As primeiras faixas serão disponibilizadas após a revisão e o envio dos arquivos de áudio autorizados.
-            </div>`}
+      <section class="section-block breed-home-artists">
+        ${sectionHeading('Artistas da comunidade','Deslize para o lado e explore os artistas.')}
+        <div class="artist-grid row-scroll breed-artist-strip">${artists.map(artistCard).join('')}</div>
       </section>
-
-      <section class="section-block">
-        ${sectionHeading('Artistas da comunidade', 'Acesse a biblioteca individual de cada artista.', 'Ver todos', 'artists')}
-        <div class="artist-grid">${artists.slice(0, 8).map(artistCard).join('')}</div>
-      </section>
-
-      <div class="notice">
-        <span>ⓘ</span>
-        <div>
-          <strong>Catálogo limpo do BREED MUSIC 2.0.</strong>
-          Os títulos são organizados como metadados e só ficam disponíveis para reprodução depois da aprovação e publicação do áudio autorizado.
-        </div>
-      </div>`;
+      <div class="notice"><span>ⓘ</span><div><strong>Catálogo limpo do BREED MUSIC 2.0.</strong>As músicas só ficam disponíveis para reprodução depois da aprovação e publicação do áudio autorizado.</div></div>`;
   }
 
   function releaseRow(song) {
@@ -679,7 +632,7 @@
     return `<div class="page-intro">
         <div>
           <h2>Catálogo musical</h2>
-          <p>Encontre faixas por artista, período e popularidade. Sem número mínimo de visualizações.</p>
+          <p>Encontre faixas por título ou artista, sem filtro artificial por ano.</p>
         </div>
         <div class="page-tools"></div>
       </div>
@@ -692,16 +645,9 @@
 
         <select id="artist-filter" class="filter-control" aria-label="Filtrar por artista">
           ${artistOptions}
-        </select>
-
-        <select id="year-filter" class="filter-control" aria-label="Filtrar por período">
-          <option value="all">Todos os anos</option>
-          <option value="unknown" ${state.yearFilter === 'unknown' ? 'selected' : ''}>Ano a confirmar</option>
-        </select>
-
-        <select id="sort-filter" class="filter-control" aria-label="Ordenar catálogo">
+        </select><select id="sort-filter" class="filter-control" aria-label="Ordenar catálogo">
           <option value="recent" ${state.sort === 'recent' ? 'selected' : ''}>Mais recentes</option>
-          <option value="views" ${state.sort === 'views' ? 'selected' : ''}>Mais ouvidas</option>
+          <option value="plays" ${state.sort === 'plays' ? 'selected' : ''}>Mais tocadas no BREED</option>
           <option value="az" ${state.sort === 'az' ? 'selected' : ''}>A–Z</option>
         </select>
       </div>
@@ -709,7 +655,7 @@
       <div class="section-heading">
         <div>
           <h2>Faixas</h2>
-          <p>As mais ouvidas aparecem primeiro quando as visualizações estiverem disponíveis.</p>
+          <p>A ordenação por reproduções usa os dados registrados dentro do BREED MUSIC.</p>
         </div>
         <span class="result-count">${filtered.length} resultado(s)</span>
       </div>
@@ -728,13 +674,8 @@
     if (state.artistFilter !== 'all') {
       out = out.filter(s => s.artist === state.artistFilter);
     }
-
-    if (state.yearFilter === 'unknown') {
-      out = out.filter(s => !s.release_date);
-    }
-
-    if (state.sort === 'views') {
-      out.sort((a, b) => (b.view_count ?? -1) - (a.view_count ?? -1));
+if (state.sort === 'plays') {
+      out.sort((a,b) => Number(b.play_count || 0) - Number(a.play_count || 0));
     } else if (state.sort === 'az') {
       out.sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
     } else {
@@ -1215,7 +1156,6 @@
     const art = [
       ['character-gojo','SATORU GOJO','JUJUTSU KAISEN'],
       ['character-zoro','RORONOA ZORO','ONE PIECE'],
-      ['character-goku','SON GOKU','DRAGON BALL'],
       ['character-denji','DENJI','CHAINSAW MAN'],
       ['character-aizen','SOSUKE AIZEN','BLEACH'],
       ['character-zaraki','KENPACHI','BLEACH']
@@ -1226,7 +1166,7 @@
         <div class="live-world-main">
           <header class="live-world-header">
             <div><span class="live-world-kicker">ANIME MULTIVERSE · PERSONAL SPACE</span><h2>LIVE <em>UNIVERSE</em></h2><p>Seu portal para outros mundos.</p></div>
-            <div class="live-world-stamp">黒<br><b>紫</b></div>
+            <div class="live-world-stamp"><strong>BM</strong><span>UNIVERSE</span></div>
           </header>
           <div class="live-character-strip">${art}</div>
           <div class="live-browser">
@@ -2073,10 +2013,11 @@
         return;
       }
       const coverUrl = safeExternalUrl(getCoverImage(current));
+      // Metadados simples conforme o planejamento: título, artista e capa.
+      // O álbum é omitido intencionalmente.
       navigator.mediaSession.metadata = new MediaMetadata({
         title: current.title,
         artist: current.artist,
-        album: 'BREED MUSIC',
         artwork: coverUrl ? [{ src: coverUrl, sizes: '512x512' }] : []
       });
       navigator.mediaSession.playbackState = audio.paused ? 'paused' : 'playing';
@@ -2085,49 +2026,36 @@
     }
   }
 
-  function updateMediaSessionPosition() {
-    if (typeof navigator === 'undefined' || !navigator.mediaSession) return;
-    if (typeof navigator.mediaSession.setPositionState !== 'function') return;
-    if (!Number.isFinite(audio.duration) || audio.duration <= 0 || !Number.isFinite(audio.currentTime)) return;
+  function updateMediaSessionPlaybackState() {
+    const session = typeof navigator !== 'undefined' ? navigator.mediaSession : null;
+    if (!session) return;
+    // Não publicamos posição/linha do tempo: o planejamento aprovado não inclui busca.
     try {
-      navigator.mediaSession.setPositionState({
-        duration: audio.duration,
-        playbackRate: audio.playbackRate || 1,
-        position: Math.min(audio.duration, Math.max(0, audio.currentTime))
-      });
-      navigator.mediaSession.playbackState = audio.paused ? 'paused' : 'playing';
+      session.playbackState = audio.paused ? 'paused' : 'playing';
     } catch (_) {}
   }
 
   function setupMediaSession() {
-    if (typeof navigator === 'undefined' || !navigator.mediaSession) return;
-    if (!navigator.mediaSession || typeof navigator.mediaSession.setActionHandler !== 'function') return;
+    const session = typeof navigator !== 'undefined' ? navigator.mediaSession : null;
+    if (!session || typeof session.setActionHandler !== 'function') return;
+
+    // A sessão representa exclusivamente o elemento de áudio do player principal.
+    // Remove ações de busca caso algum ambiente tenha handlers anteriores registrados.
+    ['seekto', 'seekbackward', 'seekforward'].forEach(action => {
+      try { session.setActionHandler(action, null); } catch (_) {}
+    });
+
     const handlers = {
       play: () => audio.play().catch(() => toast('Não foi possível retomar a reprodução.')),
       pause: () => audio.pause(),
       previoustrack: () => navigateTrack(-1),
-      nexttrack: () => navigateTrack(1),
-      seekto: details => {
-        if (Number.isFinite(details?.seekTime) && Number.isFinite(audio.duration)) {
-          audio.currentTime = Math.min(audio.duration, Math.max(0, details.seekTime));
-          updateActiveLyric(true);
-        }
-      },
-      seekbackward: details => {
-        if (Number.isFinite(audio.duration)) {
-          audio.currentTime = Math.max(0, audio.currentTime - (details?.seekOffset || 10));
-          updateActiveLyric(true);
-        }
-      },
-      seekforward: details => {
-        if (Number.isFinite(audio.duration)) {
-          audio.currentTime = Math.min(audio.duration, audio.currentTime + (details?.seekOffset || 10));
-          updateActiveLyric(true);
-        }
-      }
+      nexttrack: () => navigateTrack(1)
     };
+
     Object.entries(handlers).forEach(([action, handler]) => {
-      try { navigator.mediaSession.setActionHandler(action, handler); } catch (_) {}
+      try { session.setActionHandler(action, handler); } catch (_) {
+        // Ação indisponível neste navegador: o player interno continua funcionando.
+      }
     });
   }
 
@@ -2340,6 +2268,10 @@
       .map(item => item.id);
 
     state.current = song;
+    playbackProgressSeconds = 0;
+    lastPlaybackPosition = null;
+    playEventSent = false;
+    currentPlayEventId = createPlayEventId();
     loadTrackLyrics(song);
     state.queue = validQueue.includes(song.id)
       ? [...new Set(validQueue)]
@@ -2399,6 +2331,15 @@
     const nextSongId = queue[nextIndex];
     if (nextSongId) playTrack(nextSongId, queue);
   }
+
+  // API interna para recursos adicionais. Mantém o áudio principal sob controle do player existente.
+  window.BREED_MUSIC_API = {
+    audio,
+    getCatalog: () => state.catalog.map(song => ({ ...song })),
+    playTrack: (id, queue) => playTrack(id, queue),
+    getCurrent: () => state.current ? { ...state.current } : null,
+    notify: message => toast(message)
+  };
 
   appView.addEventListener('click', async event => {
     const adminBtn = event.target.closest('[data-admin-action]');
@@ -2500,7 +2441,6 @@
     } else if (action === 'category') {
       state.search = btn.dataset.query || '';
       state.artistFilter = 'all';
-      state.yearFilter = 'all';
       go('catalog');
     }
   });
@@ -2598,7 +2538,6 @@
   $('#global-search')?.addEventListener('input', event => {
     state.search = event.target.value;
     state.artistFilter = 'all';
-    state.yearFilter = 'all';
     state.artist = null;
     state.playlist = null;
 
@@ -2639,14 +2578,7 @@
     if (event.target.id === 'artist-filter') {
       state.artistFilter = event.target.value;
       render();
-    }
-
-    if (event.target.id === 'year-filter') {
-      state.yearFilter = event.target.value;
-      render();
-    }
-
-    if (event.target.id === 'sort-filter') {
+    }if (event.target.id === 'sort-filter') {
       state.sort = event.target.value;
       render();
     }
@@ -2743,6 +2675,12 @@
   $('#expanded-volume')?.addEventListener('input', updateAudioVolume);
 
   audio.addEventListener('timeupdate', () => {
+    if(!audio.paused&&state.current&&!playEventSent){
+      const pos=audio.currentTime;
+      if(lastPlaybackPosition!==null){const delta=pos-lastPlaybackPosition;if(delta>0&&delta<=2.5)playbackProgressSeconds+=delta;}
+      lastPlaybackPosition=pos;
+      if(playbackProgressSeconds>=30){playEventSent=true;void recordQualifiedPlay(state.current.id,currentPlayEventId);}
+    }else if(audio.paused)lastPlaybackPosition=null;
     if (!audio.duration) return;
 
     const seekValue = String(Math.round((audio.currentTime / audio.duration) * 1000));
@@ -2760,7 +2698,7 @@
     if (expandedCurrentTime) expandedCurrentTime.textContent = formatTime(audio.currentTime);
     if (expandedDuration) expandedDuration.textContent = formatTime(audio.duration);
     updateActiveLyric(false);
-    updateMediaSessionPosition();
+    updateMediaSessionPlaybackState();
   });
 
   audio.addEventListener('loadedmetadata', () => {
@@ -2768,17 +2706,19 @@
     const expandedDuration = $('#expanded-duration');
     if (duration) duration.textContent = formatTime(audio.duration);
     if (expandedDuration) expandedDuration.textContent = formatTime(audio.duration);
-    updateMediaSessionPosition();
+    updateMediaSessionPlaybackState();
   });
 
   audio.addEventListener('play', () => {
+    lastPlaybackPosition = audio.currentTime;
     updatePlayer();
-    updateMediaSessionPosition();
+    updateMediaSessionPlaybackState();
     startLyricsAnimation();
   });
   audio.addEventListener('pause', () => {
+    lastPlaybackPosition = null;
     updatePlayer();
-    updateMediaSessionPosition();
+    updateMediaSessionPlaybackState();
     stopLyricsAnimation();
   });
 
@@ -2847,6 +2787,7 @@
           ),
           release_date: record.release_date || null,
           view_count: record.view_count == null ? null : Number(record.view_count),
+          play_count: Math.max(0, Number(record.play_count) || 0),
           audio_url: typeof record.audio_url === 'string' ? record.audio_url : null,
           thumbnail_url: safeExternalUrl(record.thumbnail_url || record.cover_url),
           is_new_release: Boolean(record.is_new_release),

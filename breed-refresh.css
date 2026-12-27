@@ -1027,3 +1027,7 @@ body.expanded-player-open { overflow: hidden; }
   .admin-lyrics-timing-offset,
   .admin-lyrics-timing-offset input { width: 100%; }
 }
+
+
+/* BREED MUSIC · carrosséis horizontais na página inicial */
+.row-scroll{display:flex!important;overflow-x:auto;gap:16px;padding:0 2px 12px;scroll-snap-type:x proximity;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#70408f transparent}.row-scroll>*{flex:0 0 180px;min-width:0;scroll-snap-align:start}.breed-artist-strip>.artist-card{flex-basis:180px}.breed-top-tracks>.breed-top-track{flex-basis:190px}.breed-top-track>small{display:block;margin:7px 2px 0;color:#b7a3c5;font-size:10px}.breed-play-count-empty{border:1px solid rgba(174,127,210,.18)}.breed-home-artists .section-heading{margin-bottom:14px}
