@@ -132,3 +132,41 @@
 .breed-multiverse-card.character-aizen:before,.breed-profile-art.character-aizen:before{background-position:66.6667% 100%}
 .breed-multiverse-card.character-megumi:before,.breed-profile-art.character-megumi:before{background-position:100% 100%}
 .breed-multiverse-card.character-megumi .breed-multiverse-card-monogram,.breed-profile-art.character-megumi .breed-profile-art-mark{display:none}
+
+
+/* Asset safety fallback: use only image files already present in the official repository. */
+.breed-multiverse-card:before,
+.breed-profile-art:before {
+  background-image: none !important;
+  opacity: 0 !important;
+}
+.breed-multiverse-card.character-gojo:before,
+.breed-profile-art.character-gojo:before,
+.breed-multiverse-card.character-zoro:before,
+.breed-profile-art.character-zoro:before,
+.breed-multiverse-card.character-denji:before,
+.breed-profile-art.character-denji:before,
+.breed-multiverse-card.character-aizen:before,
+.breed-profile-art.character-aizen:before,
+.breed-multiverse-card.character-zaraki:before,
+.breed-profile-art.character-zaraki:before {
+  background-image: url("assets/anime/anime-gallery.webp") !important;
+  background-size: 400% 200% !important;
+  background-repeat: no-repeat;
+  opacity: 1 !important;
+}
+.breed-multiverse-card.character-gojo:before,
+.breed-profile-art.character-gojo:before { background-position: 0% 0%; }
+.breed-multiverse-card.character-zoro:before,
+.breed-profile-art.character-zoro:before { background-position: 33.3333% 0%; }
+.breed-multiverse-card.character-denji:before,
+.breed-profile-art.character-denji:before { background-position: 100% 0%; }
+.breed-multiverse-card.character-aizen:before,
+.breed-profile-art.character-aizen:before { background-position: 0% 100%; }
+.breed-multiverse-card.character-zaraki:before,
+.breed-profile-art.character-zaraki:before { background-position: 33.3333% 100%; }
+.breed-multiverse-card.character-doflamingo .breed-multiverse-card-monogram,
+.breed-multiverse-card.character-aki .breed-multiverse-card-monogram,
+.breed-multiverse-card.character-megumi .breed-multiverse-card-monogram {
+  opacity: .82;
+}
