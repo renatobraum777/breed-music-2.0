@@ -121,8 +121,7 @@
     const root=dialog.querySelector('.breed-profile-content');
     if(!root||root.dataset.enhanced==='true') return;
     root.dataset.enhanced='true';
-    const hasVoice=(voiceLibrary[person.id]||[]).some(item=>item?.src);
-    root.innerHTML='<span class="breed-section-kicker">'+escape(person.anime)+'</span><h2>'+escape(person.name)+'</h2><p class="breed-profile-group">'+escape(person.group)+'</p><div class="breed-profile-tabs" role="tablist" aria-label="Categorias do personagem">'+tabButton('overview','OVERVIEW',true)+tabButton('profile','PROFILE')+tabButton('abilities','ABILITIES')+tabButton('equipment','EQUIPMENT')+tabButton('status','STATUS')+tabButton('relationships','RELATIONSHIPS')+tabButton('quotes','QUOTES')+(hasVoice?tabButton('voice','VOICE'):'')+tabButton('soundtrack','SOUNDTRACK')+'</div><div class="breed-profile-tab-content" data-profile-content>'+renderTab(person,'overview',null)+'</div><div class="breed-profile-footer">DOSSIÊ EDITORIAL · BREED MULTIVERSO</div>';
+    root.innerHTML='<span class="breed-section-kicker">'+escape(person.anime)+'</span><h2>'+escape(person.name)+'</h2><p class="breed-profile-group">'+escape(person.group)+'</p><div class="breed-profile-tabs" role="tablist" aria-label="Categorias do personagem">'+tabButton('overview','OVERVIEW',true)+tabButton('profile','PROFILE')+tabButton('abilities','ABILITIES')+tabButton('equipment','EQUIPMENT')+tabButton('status','STATUS')+tabButton('relationships','RELATIONSHIPS')+tabButton('quotes','QUOTES')+tabButton('voice','VOICE')+tabButton('soundtrack','SOUNDTRACK')+'</div><div class="breed-profile-tab-content" data-profile-content>'+renderTab(person,'overview',null)+'</div><div class="breed-profile-footer">DOSSIÊ EDITORIAL · BREED MULTIVERSO</div>';
     const content=root.querySelector('[data-profile-content]');
     root.dataset.anilistLoading='true';
     const current=content.querySelector('.breed-profile-section');
