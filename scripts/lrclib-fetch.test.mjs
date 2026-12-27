@@ -58,6 +58,7 @@ test('validates LRCLIB detail metadata and duration before preparing lyrics', ()
   assert.equal(validateLyricsDetail(requested, candidate, detail), null);
   assert.equal(validateLyricsDetail(requested, candidate, { ...detail, artistName: 'Outro artista' }), 'returned_artist_mismatch');
   assert.equal(validateLyricsDetail(requested, candidate, { ...detail, duration: 220 }), 'returned_duration_mismatch');
+  assert.equal(validateLyricsDetail(requested, candidate, { ...detail, plainLyrics: null, syncedLyrics: null, instrumental: true }), 'lyrics_text_missing');
 });
 
 test('builds an LRCLIB import record without changing it from draft status', () => {
