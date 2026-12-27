@@ -19,6 +19,9 @@ on:
       - "cloudflare/src/worker-lyrics.integration.test.mjs"
       - "scripts/lyrics-import.mjs"
       - "scripts/lrclib-discover.mjs"
+      - "scripts/lrclib-fetch-core.mjs"
+      - "scripts/lrclib-fetch.mjs"
+      - "scripts/lrclib-fetch.test.mjs"
       - ".github/workflows/frontend-validation.yml"
   pull_request:
     branches:
@@ -63,6 +66,9 @@ jobs:
           node --check scripts/lyrics-import.mjs
           node --test scripts/letras-adapter.test.mjs
           node --check scripts/lrclib-discover.mjs
+          node --check scripts/lrclib-fetch-core.mjs
+          node --check scripts/lrclib-fetch.mjs
+          node --test scripts/lrclib-fetch.test.mjs
           node --check cloudflare/src/lyrics-core.mjs
           node --test cloudflare/src/lyrics-core.test.mjs
           node --experimental-strip-types --test cloudflare/src/worker-lyrics.integration.test.mjs
