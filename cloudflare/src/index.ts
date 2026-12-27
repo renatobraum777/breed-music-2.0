@@ -2960,7 +2960,9 @@ async function route(
       mode: 'catalog-and-metadata',
       audio_ingestion: 'supabase-storage',
       audio_bucket: storageBucket(env),
-      scheduled_discovery: 'github-actions-or-manual-sync'
+      scheduled_discovery: 'github-actions-or-manual-sync',
+      lyrics_delivery: 'verified-supabase-cache',
+      lyrics_discovery: 'admin-only-metadata-lrclib'
     });
   }
 
