@@ -75,7 +75,10 @@ function protectedMatch(track) {
     const protectedTitle = normalize(cleanTitle(row.title));
     const protectedArtist = normalize(row.artist);
     if (!title || !artist || !protectedTitle || !protectedArtist) return false;
-    return title === protectedTitle && artist === protectedArtist;
+    const titleScore = similarity(title, protectedTitle);
+    const artistScore = similarity(artist, protectedArtist);
+    return (title === protectedTitle && artist === protectedArtist) ||
+      (titleScore >= 0.82 && artistScore >= 0.80);
   }).map(row => ({ song_id: row.song_id || row.id || null, title: row.title, artist: row.artist }));
 }
 function evaluate(track, candidate) {
