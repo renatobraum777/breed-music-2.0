@@ -80,7 +80,6 @@
   audio.addEventListener('timeupdate', () => {
     if (endOfTrack && Number.isFinite(audio.duration) && audio.duration - audio.currentTime <= 0.35) pauseForTimer();
   });
-  audio.addEventListener('ended', () => { if (endOfTrack) pauseForTimer(); });
 
   const vibeRules = [
     {id:'batalha',name:'Batalha',emoji:'⚔',test:/batalha|guerra|luta|combate|guerreiro|assassino|kill|rage|berserk|madara|akatsuki|hashira|tit[aã]|sukuna|gojo|zoro|kenpachi|thor|kratos/i},
@@ -136,7 +135,7 @@
       if (home && !home.parentNode.querySelector('.breed-vibe-section')) {
         home.before(vibeSection);
         renderVibes();
-      } else if (home) renderVibes();
+      }
     });
     observer.observe(appView, {childList:true,subtree:true});
   }
