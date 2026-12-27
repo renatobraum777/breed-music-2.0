@@ -2746,6 +2746,9 @@ async function lyricsDiscoveryCatalog(request: Request, env: Env): Promise<Respo
 
   // Exporta somente metadados de faixas já publicadas e aprovadas.
   // Nenhum texto de letra é consultado, baixado ou gravado nesta rota.
+  // duration_seconds pode estar ausente em registros legados; nesse caso o
+  // coletor LRCLIB só aceita um candidato único com título/artista exatos e
+  // confirma a duração entre a busca e o endpoint de detalhe. Não inventamos duração.
   const response = await dbRequest(env,
     'songs?select=id,title,duration_seconds,artist:artists(name)&status=eq.published&rights_approved=eq.true&order=title.asc&limit=1000'
   );
