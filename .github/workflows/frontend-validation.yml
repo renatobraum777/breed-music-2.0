@@ -41,6 +41,9 @@ on:
       - "cloudflare/src/worker-lyrics.integration.test.mjs"
       - "scripts/lyrics-import.mjs"
       - "scripts/lrclib-discover.mjs"
+      - "scripts/lrclib-fetch-core.mjs"
+      - "scripts/lrclib-fetch.mjs"
+      - "scripts/lrclib-fetch.test.mjs"
       - ".github/workflows/frontend-validation.yml"
 
 permissions:
