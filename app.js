@@ -395,52 +395,7 @@
     return safeExternalUrl(matched?.thumbnail || artist?.avatarUrl || artist?.bannerUrl);
   }
 
-  const searchedCoverSongIds = new Set();
-  let coverSearchInProgress = false;
-
-  async function resolveMissingCoverImages(base) {
-    if (coverSearchInProgress) return;
-    coverSearchInProgress = true;
-
-    const candidates = state.catalog
-      .filter(song => song && !song.thumbnail_url &&
-        !findMatchingYoutubeTrack(song) &&
-        !searchedCoverSongIds.has(String(song.id)))
-      .slice(0, 8);
-
-    try {
-      for (const song of candidates) {
-        const songId = String(song.id);
-        searchedCoverSongIds.add(songId);
-        try {
-          const params = new URLSearchParams({
-            title: String(song.title || ''),
-            artist: String(song.artist || '')
-          });
-          const response = await fetch(`${base}/api/cover-search?${params.toString()}`, {
-            headers: { 'Accept': 'application/json' }
-          });
-          if (!response.ok) continue;
-          const result = await response.json().catch(() => null);
-          const thumbnail = safeExternalUrl(result?.thumbnail);
-          if (!thumbnail) continue;
-          song.thumbnail_url = thumbnail;
-          render();
-        } catch (error) {
-          console.warn('BREED MUSIC: não foi possível buscar uma capa adicional.', error);
-        }
-      }
-    } finally {
-      coverSearchInProgress = false;
-    }
-
-    const hasMore = state.catalog.some(song => song && !song.thumbnail_url &&
-      !findMatchingYoutubeTrack(song) &&
-      !searchedCoverSongIds.has(String(song.id)));
-    if (hasMore) {
-      window.setTimeout(() => resolveMissingCoverImages(base), 1800);
-    }
-  }
+  const savedArtistPhotos = new Map();
 
   function cover(song) {
     const c = coverMeta(song);
@@ -2792,6 +2747,7 @@ if (state.sort === 'plays') {
           thumbnail_url: safeExternalUrl(record.thumbnail_url || record.cover_url),
           is_new_release: Boolean(record.is_new_release),
           status: record.status || 'metadata_seed',
+          artist_image_url: safeExternalUrl(record.artist?.image_url),
           source: 'api'
         }));
 
@@ -2868,6 +2824,16 @@ if (state.sort === 'plays') {
         }
       }
 
+      // A foto salva no banco tem prioridade sobre qualquer imagem temporária.
+      for (const song of remote) {
+        if (!song.artist_image_url) continue;
+        savedArtistPhotos.set(song.artist, song.artist_image_url);
+        const artist = state.artistDirectory.find(
+          item => canonicalArtistName(item.name) === song.artist
+        );
+        if (artist) artist.avatarUrl = song.artist_image_url;
+      }
+
       const connection = $('#connection-label');
       const mode = $('#mode-chip');
 
@@ -2875,7 +2841,6 @@ if (state.sort === 'plays') {
       if (mode) mode.textContent = 'ONLINE';
 
       render();
-      resolveMissingCoverImages(base);
     } catch (error) {
       const connection = $('#connection-label');
       const mode = $('#mode-chip');
@@ -2933,7 +2898,9 @@ if (state.sort === 'plays') {
         const representativeArt = safeExternalUrl(
           profileTracks.find(track => track?.thumbnail)?.thumbnail
         );
-        if (avatar) {
+        if (savedArtistPhotos.has(name)) {
+          local.avatarUrl = savedArtistPhotos.get(name);
+        } else if (avatar) {
           local.avatarUrl = avatar;
           local.verified = true;
         } else if (!local.avatarUrl && representativeArt) {
