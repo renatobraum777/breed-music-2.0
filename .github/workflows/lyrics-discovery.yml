@@ -2,6 +2,9 @@ name: BREED MUSIC LRCLIB lyrics pipeline
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
   schedule:
     - cron: "30 6 * * 1"
 
@@ -35,11 +38,30 @@ jobs:
           const base = (process.env.BREED_API_URL || '').replace(/\/$/, '');
           const token = process.env.BREED_INGEST_TOKEN || '';
           if (!base || !token) throw new Error('Configure BREED_API_URL e BREED_INGEST_TOKEN nos segredos do repositório.');
-          const response = await fetch(base + '/api/admin/lyrics/catalog', {
-            headers: { authorization: 'Bearer ' + token, accept: 'application/json' },
-            signal: AbortSignal.timeout(20000)
-          });
-          if (!response.ok) throw new Error('BREED API respondeu HTTP ' + response.status + ': ' + (await response.text()).slice(0, 500));
+          let response;
+          let lastError = '';
+          for (let attempt = 1; attempt <= 12; attempt++) {
+            try {
+              response = await fetch(base + '/api/admin/lyrics/catalog', {
+                headers: { authorization: 'Bearer ' + token, accept: 'application/json' },
+                signal: AbortSignal.timeout(20000)
+              });
+              if (response.ok) break;
+              const details = (await response.text()).slice(0, 500);
+              if (response.status === 401 || response.status === 403) {
+                throw new Error('BREED API negou a autenticação (HTTP ' + response.status + '). Verifique BREED_INGEST_TOKEN.');
+              }
+              lastError = 'HTTP ' + response.status + ': ' + details;
+            } catch (error) {
+              if (/negou a autenticação/.test(String(error.message || error))) throw error;
+              lastError = String(error.message || error);
+            }
+            if (attempt < 12) {
+              console.log('API ainda não pronta (' + attempt + '/12): ' + lastError + '. Nova tentativa em 15 segundos.');
+              await new Promise(resolve => setTimeout(resolve, 15000));
+            }
+          }
+          if (!response?.ok) throw new Error('BREED API indisponível após 12 tentativas: ' + lastError);
           const payload = await response.json();
           if (!Array.isArray(payload.records)) throw new Error('Resposta inesperada do catálogo de letras.');
           await writeFile('lrclib-catalog.json', JSON.stringify({ records: payload.records }, null, 2) + '\n');
