@@ -47,126 +47,62 @@
 @media(max-width:420px){.breed-multiverse-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.breed-multiverse-card-copy small{font-size:7px}}
 
 
-/* BREED MUSIC · atlas 4x4 selecionado no pacote visual do Multiverso */
-.breed-multiverse-card:before,.breed-profile-art:before{
-  background-image:url("assets/multiverso/multiverse-atlas.webp");
-  background-size:400% 400%;
-  background-repeat:no-repeat;
-}
-.breed-multiverse-card:before{opacity:1}
-.breed-profile-art:before{opacity:1}
-.breed-multiverse-card.character-guts:before,.breed-profile-art.character-guts:before{background-position:0% 0%}
-.breed-multiverse-card.character-inosuke:before,.breed-profile-art.character-inosuke:before{background-position:33.3333% 0%}
-.breed-multiverse-card.character-shinji:before,.breed-profile-art.character-shinji:before{background-position:66.6667% 0%}
-.breed-multiverse-card.character-luffy:before,.breed-profile-art.character-luffy:before{background-position:100% 0%}
-.breed-multiverse-card.character-ace:before,.breed-profile-art.character-ace:before{background-position:0% 33.3333%}
-.breed-multiverse-card.character-zenitsu:before,.breed-profile-art.character-zenitsu:before{background-position:33.3333% 33.3333%}
-.breed-multiverse-card.character-ichigo:before,.breed-profile-art.character-ichigo:before{background-position:66.6667% 33.3333%}
-.breed-multiverse-card.character-meliodas:before,.breed-profile-art.character-meliodas:before{background-position:100% 33.3333%}
-.breed-multiverse-card.character-zaraki:before,.breed-profile-art.character-zaraki:before{background-position:0% 66.6667%}
-.breed-multiverse-card.character-grimmjow:before,.breed-profile-art.character-grimmjow:before{background-position:33.3333% 66.6667%}
-.breed-multiverse-card.character-denji:before,.breed-profile-art.character-denji:before{background-position:66.6667% 66.6667%}
-.breed-multiverse-card.character-zoro:before,.breed-profile-art.character-zoro:before{background-position:100% 66.6667%}
-.breed-multiverse-card.character-levi:before,.breed-profile-art.character-levi:before{background-position:0% 100%}
-.breed-multiverse-card.character-gojo:before,.breed-profile-art.character-gojo:before{background-position:33.3333% 100%}
-.breed-multiverse-card.character-orihime:before,.breed-profile-art.character-orihime:before{background-position:66.6667% 100%}
-.breed-multiverse-card.character-nami:before,.breed-profile-art.character-nami:before{background-position:100% 100%}
-.breed-multiverse-card-art-image,.breed-profile-art-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
-.breed-multiverse-card-art-image{transition:transform .45s ease}
-.breed-multiverse-card:hover .breed-multiverse-card-art-image{transform:scale(1.055)}
-.breed-multiverse-card:has(.breed-multiverse-card-art-image):before,.breed-profile-art:has(.breed-profile-art-image):before{opacity:0}
-.breed-multiverse-card:has(.breed-multiverse-card-art-image) .breed-multiverse-card-monogram{display:none}
-.breed-profile-art-image{object-position:center 35%}
-.breed-multiverse-card.character-megumi:before,.breed-profile-art.character-megumi:before{
-  background-image:radial-gradient(ellipse at 50% 26%,rgba(116,97,190,.52),transparent 55%),linear-gradient(145deg,#25203d,#0a0913 78%);
-  opacity:1;
-}
-.breed-multiverse-card.character-megumi .breed-multiverse-card-monogram,.breed-profile-art.character-megumi .breed-profile-art-mark{font-family:inherit;letter-spacing:.04em;color:#d6c7ff}
-.breed-profile-art:has(.breed-profile-art-image):before{display:none}
 
 
-/* BREED MUSIC · arte especial dos cards e dossiês */
+/* BREED MUSIC · arte selecionada para os 20 dossiês do Multiverso */
+.breed-multiverse-card:before,
+.breed-profile-art:before {
+  z-index: 0;
+  background-repeat: no-repeat;
+  opacity: 1;
+}
+.breed-multiverse-card:before {
+  background-image: url("assets/multiverso/multiverse-atlas.webp");
+  background-size: 400% 400%;
+}
+.breed-profile-art:before {
+  background-image: url("assets/multiverso/multiverse-atlas.webp");
+  background-size: 400% 400%;
+}
+.breed-multiverse-card-monogram,
+.breed-profile-art-mark { z-index: 1; }
+.breed-multiverse-card-copy { z-index: 2; }
+
+.breed-multiverse-card.character-guts:before,.breed-profile-art.character-guts:before {background-position:0% 0%}
+.breed-multiverse-card.character-inosuke:before,.breed-profile-art.character-inosuke:before {background-position:33.3333% 0%}
+.breed-multiverse-card.character-shinji:before,.breed-profile-art.character-shinji:before {background-position:66.6667% 0%}
+.breed-multiverse-card.character-luffy:before,.breed-profile-art.character-luffy:before {background-position:100% 0%}
+.breed-multiverse-card.character-ace:before,.breed-profile-art.character-ace:before {background-position:0% 33.3333%}
+.breed-multiverse-card.character-zenitsu:before,.breed-profile-art.character-zenitsu:before {background-position:33.3333% 33.3333%}
+.breed-multiverse-card.character-ichigo:before,.breed-profile-art.character-ichigo:before {background-position:66.6667% 33.3333%}
+.breed-multiverse-card.character-meliodas:before,.breed-profile-art.character-meliodas:before {background-position:100% 33.3333%}
+.breed-multiverse-card.character-zaraki:before,.breed-profile-art.character-zaraki:before {background-position:0% 66.6667%}
+.breed-multiverse-card.character-grimmjow:before,.breed-profile-art.character-grimmjow:before {background-position:33.3333% 66.6667%}
+.breed-multiverse-card.character-denji:before,.breed-profile-art.character-denji:before {background-position:66.6667% 66.6667%}
+.breed-multiverse-card.character-zoro:before,.breed-profile-art.character-zoro:before {background-position:100% 66.6667%}
+.breed-multiverse-card.character-levi:before,.breed-profile-art.character-levi:before {background-position:0% 100%}
+.breed-multiverse-card.character-gojo:before,.breed-profile-art.character-gojo:before {background-position:33.3333% 100%}
+.breed-multiverse-card.character-orihime:before,.breed-profile-art.character-orihime:before {background-position:66.6667% 100%}
+.breed-multiverse-card.character-nami:before,.breed-profile-art.character-nami:before {background-position:100% 100%}
+
+/* Quatro artes especiais em uma faixa horizontal, sem recortar atlas 2x2. */
 .breed-multiverse-card.character-doflamingo:before,.breed-profile-art.character-doflamingo:before,
 .breed-multiverse-card.character-aki:before,.breed-profile-art.character-aki:before,
 .breed-multiverse-card.character-aizen:before,.breed-profile-art.character-aizen:before,
-.breed-multiverse-card.character-megumi:before,.breed-profile-art.character-megumi:before{
-  background-image:url("assets/multiverso/special-atlas.webp");
-  background-size:200% 200%;
-  background-repeat:no-repeat;
-  opacity:1;
-}
-.breed-multiverse-card.character-doflamingo:before,.breed-profile-art.character-doflamingo:before{background-position:0% 0%}
-.breed-multiverse-card.character-aki:before,.breed-profile-art.character-aki:before{background-position:100% 0%}
-.breed-multiverse-card.character-aizen:before,.breed-profile-art.character-aizen:before{background-position:0% 100%}
-.breed-multiverse-card.character-megumi:before,.breed-profile-art.character-megumi:before{background-position:100% 100%}
-.breed-multiverse-card.character-megumi .breed-multiverse-card-monogram,.breed-profile-art.character-megumi .breed-profile-art-mark{
-  display:none;
-}
-
-
-/* BREED MUSIC · atlas 4x5 final: 16 artes selecionadas + Doflamingo, Aki, Aizen e Megumi */
-.breed-multiverse-card:before,.breed-profile-art:before{
-  background-image:url("assets/multiverso/multiverse-atlas.webp") !important;
-  background-size:400% 500% !important;
-  background-repeat:no-repeat;
-  opacity:1;
-}
-.breed-multiverse-card.character-guts:before,.breed-profile-art.character-guts:before{background-position:0% 0%}
-.breed-multiverse-card.character-inosuke:before,.breed-profile-art.character-inosuke:before{background-position:33.3333% 0%}
-.breed-multiverse-card.character-shinji:before,.breed-profile-art.character-shinji:before{background-position:66.6667% 0%}
-.breed-multiverse-card.character-luffy:before,.breed-profile-art.character-luffy:before{background-position:100% 0%}
-.breed-multiverse-card.character-ace:before,.breed-profile-art.character-ace:before{background-position:0% 25%}
-.breed-multiverse-card.character-zenitsu:before,.breed-profile-art.character-zenitsu:before{background-position:33.3333% 25%}
-.breed-multiverse-card.character-ichigo:before,.breed-profile-art.character-ichigo:before{background-position:66.6667% 25%}
-.breed-multiverse-card.character-meliodas:before,.breed-profile-art.character-meliodas:before{background-position:100% 25%}
-.breed-multiverse-card.character-zaraki:before,.breed-profile-art.character-zaraki:before{background-position:0% 50%}
-.breed-multiverse-card.character-grimmjow:before,.breed-profile-art.character-grimmjow:before{background-position:33.3333% 50%}
-.breed-multiverse-card.character-denji:before,.breed-profile-art.character-denji:before{background-position:66.6667% 50%}
-.breed-multiverse-card.character-zoro:before,.breed-profile-art.character-zoro:before{background-position:100% 50%}
-.breed-multiverse-card.character-levi:before,.breed-profile-art.character-levi:before{background-position:0% 75%}
-.breed-multiverse-card.character-gojo:before,.breed-profile-art.character-gojo:before{background-position:33.3333% 75%}
-.breed-multiverse-card.character-orihime:before,.breed-profile-art.character-orihime:before{background-position:66.6667% 75%}
-.breed-multiverse-card.character-nami:before,.breed-profile-art.character-nami:before{background-position:100% 75%}
-.breed-multiverse-card.character-doflamingo:before,.breed-profile-art.character-doflamingo:before{background-position:0% 100%}
-.breed-multiverse-card.character-aki:before,.breed-profile-art.character-aki:before{background-position:33.3333% 100%}
-.breed-multiverse-card.character-aizen:before,.breed-profile-art.character-aizen:before{background-position:66.6667% 100%}
-.breed-multiverse-card.character-megumi:before,.breed-profile-art.character-megumi:before{background-position:100% 100%}
-.breed-multiverse-card.character-megumi .breed-multiverse-card-monogram,.breed-profile-art.character-megumi .breed-profile-art-mark{display:none}
-
-
-/* Asset safety fallback: use only image files already present in the official repository. */
-.breed-multiverse-card:before,
-.breed-profile-art:before {
-  background-image: none !important;
-  opacity: 0 !important;
-}
-.breed-multiverse-card.character-gojo:before,
-.breed-profile-art.character-gojo:before,
-.breed-multiverse-card.character-zoro:before,
-.breed-profile-art.character-zoro:before,
-.breed-multiverse-card.character-denji:before,
-.breed-profile-art.character-denji:before,
-.breed-multiverse-card.character-aizen:before,
-.breed-profile-art.character-aizen:before,
-.breed-multiverse-card.character-zaraki:before,
-.breed-profile-art.character-zaraki:before {
-  background-image: url("assets/anime/anime-gallery.webp") !important;
-  background-size: 400% 200% !important;
+.breed-multiverse-card.character-megumi:before,.breed-profile-art.character-megumi:before {
+  background-image: url("assets/multiverso/special-atlas.webp");
+  background-size: 400% 100%;
   background-repeat: no-repeat;
-  opacity: 1 !important;
 }
-.breed-multiverse-card.character-gojo:before,
-.breed-profile-art.character-gojo:before { background-position: 0% 0%; }
-.breed-multiverse-card.character-zoro:before,
-.breed-profile-art.character-zoro:before { background-position: 33.3333% 0%; }
-.breed-multiverse-card.character-denji:before,
-.breed-profile-art.character-denji:before { background-position: 100% 0%; }
-.breed-multiverse-card.character-aizen:before,
-.breed-profile-art.character-aizen:before { background-position: 0% 100%; }
-.breed-multiverse-card.character-zaraki:before,
-.breed-profile-art.character-zaraki:before { background-position: 33.3333% 100%; }
-.breed-multiverse-card.character-doflamingo .breed-multiverse-card-monogram,
-.breed-multiverse-card.character-aki .breed-multiverse-card-monogram,
-.breed-multiverse-card.character-megumi .breed-multiverse-card-monogram {
-  opacity: .82;
+.breed-multiverse-card.character-doflamingo:before,.breed-profile-art.character-doflamingo:before {background-position:0% 50%}
+.breed-multiverse-card.character-aki:before,.breed-profile-art.character-aki:before {background-position:33.3333% 50%}
+.breed-multiverse-card.character-aizen:before,.breed-profile-art.character-aizen:before {background-position:66.6667% 50%}
+.breed-multiverse-card.character-megumi:before,.breed-profile-art.character-megumi:before {background-position:100% 50%}
+.breed-multiverse-card.character-megumi .breed-multiverse-card-monogram,
+.breed-profile-art.character-megumi .breed-profile-art-mark {display:none}
+
+@media (prefers-reduced-motion: reduce) {
+  .breed-multiverse-card,
+  .breed-multiverse-card:before,
+  .breed-multiverse-card-art-image { transition:none; }
 }
