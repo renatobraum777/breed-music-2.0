@@ -8,7 +8,11 @@
   function cardMarkup(person) {
     const style = `--character-accent:${person.accent}`;
     const art = person.artClass ? person.artClass : 'breed-art-placeholder';
+    const image = person.artUrl
+      ? `<img class="breed-multiverse-card-art-image" src="${escapeHtml(person.artUrl)}" alt="" loading="lazy" decoding="async">`
+      : '';
     return `<button type="button" class="breed-multiverse-card ${art}" data-breed-character="${person.id}" style="${style}" aria-haspopup="dialog">
+      ${image}
       <span class="breed-multiverse-card-monogram" aria-hidden="true">${escapeHtml(person.initials)}</span>
       <span class="breed-multiverse-card-copy">
         <small>${escapeHtml(person.anime)}</small>
@@ -42,7 +46,9 @@
     const skills = person.abilities.map(skill => `<span class="breed-profile-skill">${escapeHtml(skill)}</span>`).join('');
     return `<article class="breed-profile" style="--character-accent:${person.accent}">
       <div class="breed-profile-art ${person.artClass || 'breed-art-placeholder'}">
-        <span class="breed-profile-art-mark">${escapeHtml(person.initials)}</span>
+        ${person.artUrl
+          ? `<img class="breed-profile-art-image" src="${escapeHtml(person.artUrl)}" alt="${escapeHtml(person.name)}" decoding="async">`
+          : `<span class="breed-profile-art-mark">${escapeHtml(person.initials)}</span>`}
         <small>BREED MUSIC · CHARACTER FILE</small>
       </div>
       <div class="breed-profile-content">
