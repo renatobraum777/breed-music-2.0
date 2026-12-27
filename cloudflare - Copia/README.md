@@ -2,7 +2,7 @@
 
 This directory is retained for the legacy Cloudflare project configuration that may still point at this path.
 
-The active Worker implementation is maintained in `../cloudflare/`. Keep the Worker entry point, shared lyrics core, Wrangler config, and package scripts in sync. Both configurations intentionally use the same Worker name and deployment settings so the legacy project cannot deploy an older API implementation.
+The active Worker implementation is maintained in `../cloudflare/`. The Cloudflare Workers Builds project should use the `/cloudflare` root directory, not this mirror. This directory remains synchronized only as a compatibility copy for an older project configuration. Keep the Worker entry point, shared lyrics core, Wrangler config, and package scripts aligned.
 
 Build validation:
 
