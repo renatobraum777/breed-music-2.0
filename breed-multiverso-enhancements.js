@@ -3,6 +3,26 @@
   const API = 'https://graphql.anilist.co';
   const memoryCache = new Map();
   const voiceLibrary = window.BREED_CHARACTER_VOICE || {};
+  const editorialDetails = {
+    gojo:{equipment:['Venda ou óculos escuros','Uniforme do Colégio Técnico de Jujutsu'],relationships:['Yuji Itadori · aluno','Megumi Fushiguro · aluno','Suguru Geto · antigo amigo e rival','Shoko Ieiri · colega de escola']},
+    luffy:{equipment:['Chapéu de Palha','Sandálias e roupas de viagem'],relationships:['Roronoa Zoro · primeiro companheiro','Nami · navegadora','Portgas D. Ace · irmão','Sabo · irmão','Shanks · inspiração']},
+    zoro:{equipment:['Wado Ichimonji','Sandai Kitetsu','Enma'],relationships:['Monkey D. Luffy · capitão','Sanji · companheiro e rival','Dracule Mihawk · antigo mestre e referência','Kuina · amiga de infância']},
+    ichigo:{equipment:['Zangetsu','Uniforme de Shinigami'],relationships:['Rukia Kuchiki · amiga e aliada','Orihime Inoue · amiga','Uryu Ishida · aliado e rival','Yasutora Sado · melhor amigo','Renji Abarai · aliado']},
+    guts:{equipment:['Dragon Slayer','Braço mecânico com mecanismo de disparo','Armadura Berserker'],relationships:['Casca · companheira','Griffith · antigo aliado e antagonista','Puck · companheiro de viagem','Skull Knight · aliado enigmático']},
+    levi:{equipment:['Equipamento de Manobra Tridimensional','Lâminas de aço ultraduro','Lanças do Trovão'],relationships:['Erwin Smith · comandante e aliado','Hange Zoë · colega e comandante','Eren Yeager · subordinado','Mikasa Ackerman · colega de combate']},
+    zaraki:{equipment:['Nozarashi · Zanpakuto'],relationships:['Yachiru Kusajishi · tenente e companheira','Retsu Unohana · antiga referência de combate','Ichigo Kurosaki · rival de batalha']},
+    meliodas:{equipment:['Lostvayne · espada sagrada','Dragon Handle · cabo de espada'],relationships:['Elizabeth · companheira','Ban · melhor amigo e aliado','King · companheiro dos Pecados','Zeldris · irmão']},
+    denji:{equipment:['Pochita · coração e parceiro','Forma híbrida Chainsaw Man'],relationships:['Aki Hayakawa · parceiro de equipe','Power · parceira de equipe','Makima · superior na Segurança Pública','Pochita · companheiro']},
+    ace:{equipment:['Mera Mera no Mi','Adaga','Chapéu laranja'],relationships:['Monkey D. Luffy · irmão','Sabo · irmão','Edward Newgate · figura paterna','Marco · companheiro de tripulação']},
+    doflamingo:{equipment:['Ito Ito no Mi · fios','Óculos escuros característicos'],relationships:['Donquixote Rosinante (Corazon) · irmão','Trafalgar Law · antigo subordinado','Trebol · aliado próximo','Vergo · subordinado']},
+    grimmjow:{equipment:['Pantera · Resurrección','Zanpakuto'],relationships:['Ichigo Kurosaki · rival','Neliel Tu Odelschwanck · antiga aliada','Ulquiorra Cifer · rivalidade entre Espadas']},
+    shinji:{equipment:['Sakanade · Zanpakuto','Máscara Hollow'],relationships:['Hiyori Sarugaki · colega Visored','Ichigo Kurosaki · aliado e ex-subordinado','Aizen · antigo subordinado e antagonista']},
+    zenitsu:{equipment:['Espada Nichirin','Habilidade auditiva aguçada'],relationships:['Tanjiro Kamado · companheiro','Inosuke Hashibira · companheiro','Nezuko Kamado · interesse afetivo','Jigoro Kuwajima · mestre']},
+    inosuke:{equipment:['Duas espadas Nichirin serrilhadas','Máscara de javali'],relationships:['Tanjiro Kamado · companheiro','Zenitsu Agatsuma · companheiro','Kanao Tsuyuri · aliada']},
+    orihime:{equipment:['Shun Shun Rikka · seis espíritos','Presilhas de cabelo que abrigam seu poder'],relationships:['Ichigo Kurosaki · amigo e interesse afetivo','Tatsuki Arisawa · melhor amiga','Yasutora Sado · amigo','Uryu Ishida · aliado']},
+    nami:{equipment:['Clima-Tact','Sorcery Clima-Tact'],relationships:['Monkey D. Luffy · capitão','Roronoa Zoro · companheiro','Sanji · companheiro','Nojiko · irmã adotiva','Bellemere · mãe adotiva']},
+    aki:{equipment:['Contrato com o Demônio da Raposa','Contrato com o Demônio da Maldição','Contrato com o Demônio do Futuro'],relationships:['Denji · parceiro de equipe','Power · parceira de equipe','Himeno · antiga parceira','Makima · superior']}
+  };
   const soundtrackCatalog = {
     'Jujutsu Kaisen': [
       {id:'6y4GYuZszeXNOXuBFsJlos',title:'Kaikai Kitan',artist:'Eve',kind:'Opening'},
@@ -65,9 +85,9 @@
       return '<section class="breed-profile-section"><h3>Identidade</h3><p><b>Nome:</b> '+escape(ani?.name?.full||person.name)+'</p><p><b>Anime:</b> '+escape(person.anime)+'</p><p><b>Gênero:</b> '+escape(ani?.gender||'Não informado')+'</p><p><b>Idade:</b> '+escape(ani?.age||'Não informada')+'</p><p><b>Aniversário:</b> '+escape([ani?.dateOfBirth?.day,ani?.dateOfBirth?.month,ani?.dateOfBirth?.year].filter(Boolean).join('/')||'Não informado')+'</p><p><b>Tipo sanguíneo:</b> '+escape(ani?.bloodType||'Não informado')+'</p></section>'+(ani?.image?.large?'<figure class="breed-anilist-reference"><img src="'+escape(ani.image.large)+'" alt="Imagem complementar do AniList" loading="lazy"><figcaption>Imagem complementar · AniList. A arte principal do BREED foi preservada.</figcaption></figure>':'')+'<section class="breed-profile-section"><h3>Obras relacionadas</h3>'+infoList(media.map(item=>item.title?.english||item.title?.romaji).filter(Boolean),'Nenhuma obra relacionada retornada.')+'</section>'+(ani?.siteUrl?'<a class="breed-anilist-link" href="'+escape(ani.siteUrl)+'" target="_blank" rel="noopener noreferrer">Ver ficha no AniList ↗</a>':'');
     }
     if(tab==='abilities') return '<section class="breed-profile-section"><h3>Habilidades e técnicas</h3><div class="breed-profile-skills">'+(person.abilities||[]).map(skill=>'<span class="breed-profile-skill">'+escape(skill)+'</span>').join('')+'</div></section>';
-    if(tab==='equipment') return '<section class="breed-profile-section"><h3>Armas e equipamentos</h3>'+infoList(person.equipment,'Equipamentos específicos ainda não foram cadastrados para este personagem.')+'</section>';
+    if(tab==='equipment') return '<section class="breed-profile-section"><h3>Armas e equipamentos</h3>'+infoList(person.equipment||editorialDetails[person.id]?.equipment,'Equipamentos específicos ainda não foram cadastrados para este personagem.')+'</section>';
     if(tab==='status') return '<section class="breed-profile-section"><h3>Status de combate</h3>'+infoList(person.status,'Os atributos editoriais BREED ainda não foram revisados para este personagem.')+'<p class="breed-profile-note">Quando publicados, estes indicadores serão avaliações editoriais do BREED, não estatísticas oficiais do anime.</p></section>';
-    if(tab==='relationships') return '<section class="breed-profile-section"><h3>Relações</h3>'+infoList(person.relationships,'Relações de aliados, rivais e familiares ainda não foram cadastradas.')+'</section>';
+    if(tab==='relationships') return '<section class="breed-profile-section"><h3>Relações</h3>'+infoList(person.relationships||editorialDetails[person.id]?.relationships,'Relações de aliados, rivais e familiares ainda não foram cadastradas.')+'</section>';
     if(tab==='quotes') return '<section class="breed-profile-section"><h3>Frases marcantes</h3>'+infoList(person.quotes,'Ainda não há frases revisadas neste dossiê.')+'</section>';
     if(tab==='voice') {
       const clips=(voiceLibrary[person.id]||[]).filter(item=>item&&item.src).slice(0,8);
