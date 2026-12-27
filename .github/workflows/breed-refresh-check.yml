@@ -30,4 +30,4 @@ jobs:
           node-version: 22
       - name: Bundle Worker for validation only
         working-directory: cloudflare
-        run: npx --yes wrangler@4 deploy --dry-run --outdir=dist
+        run: npm run build
