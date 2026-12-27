@@ -1,0 +1,65 @@
+# Recursos do Multiverso e do player
+
+Esta etapa foi adicionada à PR #21 sem substituir os módulos anteriores.
+
+## AniList
+
+- Consulta GraphQL sob demanda ao abrir o dossiê de um personagem já presente nos cards do Multiverso.
+- A busca usa o nome do personagem e solicita somente dados de personagem e obras de anime relacionadas.
+- A resposta fica em memória durante a sessão; não há coleta em massa nem espelhamento do catálogo AniList.
+- A arte principal já aprovada pelo BREED permanece intacta. A imagem AniList, quando disponível, aparece apenas como referência complementar.
+- Dubladores não são consultados nem exibidos.
+- A API pode limitar ou ficar indisponível; nesses casos, o dossiê local continua funcional.
+
+## Dossiê expandido
+
+O modal atual ganhou as categorias OVERVIEW, PROFILE, ABILITIES, EQUIPMENT, STATUS, RELATIONSHIPS, QUOTES e SOUNDTRACK. VOICE aparece somente quando há pelo menos uma gravação cadastrada para o personagem.
+
+Os campos editoriais ainda não cadastrados mostram um estado vazio, em vez de inventar equipamento, relações, atributos ou frases. Qualquer futuro ranking de STATUS deve ser identificado como avaliação editorial BREED, nunca como estatística oficial.
+
+## VOICE
+
+O registro está em \`breed-character-voice.js\`, no objeto global \`BREED_CHARACTER_VOICE\`. Cada item pode conter:
+
+- \`src\`: URL HTTPS do áudio;
+- \`title\`: nome curto da gravação;
+- \`language\`: por exemplo, \`ja\` ou \`pt-BR\`;
+- \`kind\`: por exemplo, \`frase\`, \`risada\`, \`combate\` ou \`reação\`.
+
+Exemplo de estrutura (não é um áudio real):
+
+\`\`\`js
+window.BREED_CHARACTER_VOICE = {
+  gojo: [
+    { src: "https://exemplo.invalid/gojo-01.mp3", title: "Reação", language: "ja", kind: "reação" }
+  ]
+};
+\`\`\`
+
+A interface limita a oito gravações por personagem e usa elementos de áudio independentes do player musical. O repositório ainda não contém gravações de personagens: por isso, VOICE permanece oculto até que arquivos verificáveis e apropriados sejam adicionados. Nenhum áudio foi inventado ou copiado de soundboards.
+
+## SOUNDTRACK
+
+A categoria fornece três atalhos de descoberta no Spotify: openings, endings e OST do anime do personagem. Não usa YouTube IFrame e não interfere no player principal.
+
+A integração ainda não tem IDs Spotify de faixas confirmadas para montar embeds com controles anterior/play/próxima. A busca externa é deliberadamente identificada como busca, não como reprodução integrada. Pré-visualizações do iTunes não foram usadas: a documentação da Apple restringe os previews promocionais ao contexto de promoção de conteúdo da loja, não ao uso como entretenimento independente.
+
+## Sleep Timer
+
+- Presets de 15, 30, 45 e 60 minutos.
+- Opção de pausar ao fim da faixa atual.
+- Cancelamento do temporizador.
+- Atua somente sobre o áudio do player principal.
+- Não interfere em VOICE nem em outras fontes independentes.
+
+## Shuffle por vibe
+
+As categorias são inferidas automaticamente por palavras-chave do título e artista, com suporte a descrição/tags se esses campos forem fornecidos no futuro. Uma faixa pode pertencer a mais de uma vibe. A fila inclui somente faixas publicadas com áudio reproduzível; o shuffle cria uma ordem aleatória e entrega a reprodução ao player principal.
+
+A classificação atual é heurística de metadados, não análise acústica do arquivo. Categorias e regras podem ser refinadas depois.
+
+## Limitações desta entrega
+
+- VOICE: estrutura e player independente implementados, mas sem arquivos de áudio reais no repositório.
+- SOUNDTRACK: descoberta por links de pesquisa Spotify implementada; embeds e controles integrados aguardam IDs de faixas confirmadas.
+- Dossiês: categorias implementadas; equipamentos, status, relações e citações que não estejam nos dados locais permanecem com estado vazio.
