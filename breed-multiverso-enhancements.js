@@ -144,11 +144,9 @@
       document.querySelectorAll('.breed-voice-row audio').forEach(item=>item.pause());
       const dialog=document.getElementById('breed-multiverso-dialog');
       if(!dialog)return;
-      const observer=new MutationObserver(()=>{
-        const root=dialog.querySelector('.breed-profile-content');
-        if(root&&!root.dataset.enhanced){observer.disconnect();enhanceProfile(dialog,person);}
-      });
-      observer.observe(dialog,{childList:true,subtree:true});
+      // O renderizador principal já inseriu o conteúdo antes deste listener.
+      // Aprimora o dossiê imediatamente, sem depender de uma mutação futura.
+      enhanceProfile(dialog,person);
       return;
     }
     const tab=event.target.closest('[data-profile-tab]');
