@@ -36,6 +36,11 @@ function harness() {
           title: 'New Gen (Blue Lock)',
           duration_seconds: 214,
           artist: { name: 'M4rkim' }
+        }, {
+          id: '90a1e5af-8c45-4bb4-beb9-7f2f02c6e5e4',
+          title: 'Faixa sem duração cadastrada',
+          duration_seconds: null,
+          artist: { name: 'M4rkim' }
         }]);
       }
       if (url.pathname === '/rest/v1/songs' && path.includes('artist:artists(name)')) {
@@ -144,12 +149,18 @@ test('lyrics discovery catalog is admin-only and returns metadata without touchi
   assert.equal(authorized.status, 200);
   const payload = await authorized.json();
   assert.equal(payload.mode, 'metadata_only');
-  assert.equal(payload.records_count, 1);
+  assert.equal(payload.records_count, 2);
   assert.deepEqual(payload.records[0], {
     song_id: SONG_ID,
     title: 'New Gen (Blue Lock)',
     artist: 'M4rkim',
     duration_seconds: 214
+  });
+  assert.deepEqual(payload.records[1], {
+    song_id: '90a1e5af-8c45-4bb4-beb9-7f2f02c6e5e4',
+    title: 'Faixa sem duração cadastrada',
+    artist: 'M4rkim',
+    duration_seconds: null
   });
   assert.equal(state.dbWrites, 0);
   assert.equal(state.sourceReads, 0);
