@@ -129,3 +129,30 @@ export function extractLetrasOriginal(html) {
     .replace(/\n{3,}/g, '\n\n')
     .trim() || null;
 }
+
+
+/**
+ * Valida um redirect do Letras sem permitir saída do domínio autorizado,
+ * downgrade para HTTP, credenciais embutidas ou ciclos.
+ * @param {string} currentUrl
+ * @param {string} location
+ * @param {Iterable<string>} visitedUrls
+ * @returns {{url:string}|{error:string}}
+ */
+export function resolveLetrasRedirect(currentUrl, location, visitedUrls = []) {
+  let target;
+  try {
+    target = new URL(location, currentUrl);
+  } catch {
+    return { error: 'invalid_url' };
+  }
+  if (target.protocol !== 'https:' ||
+      !['letras.mus.br', 'www.letras.mus.br'].includes(target.hostname.toLowerCase()) ||
+      target.username || target.password) {
+    return { error: 'blocked_destination' };
+  }
+  if (new Set(visitedUrls).has(target.toString())) {
+    return { error: 'redirect_loop' };
+  }
+  return { url: target.toString() };
+}

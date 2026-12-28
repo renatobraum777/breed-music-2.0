@@ -3,7 +3,8 @@ import {
   parseLrcToLines,
   validateSyncedLines,
   extractLetrasOriginal,
-  normalizeLetrasArtistSlug
+  normalizeLetrasArtistSlug,
+  resolveLetrasRedirect
 } from './lyrics-core.mjs';
 import { findCoverVideo, normalizeText } from './covers-core.mjs';
 
@@ -2705,45 +2706,110 @@ async function readLetrasSourceToDraft(request: Request, env: Env): Promise<Resp
     return json({ error: 'O artista da URL não corresponde ao artista da faixa selecionada.' }, 409);
   }
 
-  let response: Response;
+  let response: Response | undefined;
+  let finalSourceUrl = sourceUrl;
+  let redirectCount = 0;
+  const visitedSourceUrls = new Set<string>([sourceUrl.toString()]);
   try {
-    response = await fetch(sourceUrl.toString(), {
-      method: 'GET',
-      redirect: 'manual',
-      headers: {
-        accept: 'text/html,application/xhtml+xml',
-        'user-agent': 'BREED MUSIC/2.0 (+https://github.com/renatobraum777/breed-music-2.0; authorized lyrics integration)'
-      },
-      signal: AbortSignal.timeout(12000)
-    });
+    // Segue a canonicalização apex -> www e outros redirects legítimos,
+    // validando cada salto para impedir SSRF ou saída do domínio autorizado.
+    const sourceTimeout = AbortSignal.timeout(20000);
+    const requestHeaders = {
+      accept: 'text/html,application/xhtml+xml',
+      'user-agent': 'BREED MUSIC/2.0 (+https://github.com/renatobraum777/breed-music-2.0; authorized lyrics integration)'
+    };
 
-    if ([301, 302, 303, 307, 308].includes(response.status)) {
-      const location = response.headers.get('location');
-      if (!location) return json({ error: 'A fonte redirecionou sem informar destino.' }, 502);
-      const redirected = new URL(location, sourceUrl);
-      if (redirected.protocol !== 'https:' ||
-          !['letras.mus.br', 'www.letras.mus.br'].includes(redirected.hostname.toLowerCase())) {
-        return json({ error: 'Redirecionamento para domínio não autorizado foi bloqueado.' }, 502);
-      }
-      response = await fetch(redirected.toString(), {
+    for (let hop = 0; hop <= 4; hop++) {
+      response = await fetch(finalSourceUrl.toString(), {
         method: 'GET',
         redirect: 'manual',
-        headers: {
-          accept: 'text/html,application/xhtml+xml',
-          'user-agent': 'BREED MUSIC/2.0 (+https://github.com/renatobraum777/breed-music-2.0; authorized lyrics integration)'
-        },
-        signal: AbortSignal.timeout(12000)
+        headers: requestHeaders,
+        signal: sourceTimeout
       });
+
+      if (![301, 302, 303, 307, 308].includes(response.status)) break;
+      if (hop === 4) {
+        return json({
+          error: 'A fonte excedeu o limite seguro de redirecionamentos.',
+          source_status: response.status,
+          redirect_count: redirectCount,
+          status: 'source_redirect_limit'
+        }, 502);
+      }
+
+      const location = response.headers.get('location');
+      if (!location) {
+        return json({
+          error: 'A fonte redirecionou sem informar o destino.',
+          source_status: response.status,
+          redirect_count: redirectCount,
+          status: 'source_redirect_without_location'
+        }, 502);
+      }
+
+      const redirect = resolveLetrasRedirect(
+        finalSourceUrl.toString(),
+        location,
+        visitedSourceUrls
+      );
+      if ('error' in redirect) {
+        const loop = redirect.error === 'redirect_loop';
+        return json({
+          error: loop
+            ? 'A fonte entrou em um ciclo de redirecionamentos.'
+            : 'Redirecionamento para destino não autorizado foi bloqueado.',
+          source_status: response.status,
+          redirect_count: redirectCount,
+          status: loop ? 'source_redirect_loop' : 'source_redirect_blocked'
+        }, 502);
+      }
+
+      const redirectedUrl = new URL(redirect.url);
+      let redirectedArtistSlug = '';
+      try {
+        redirectedArtistSlug = decodeURIComponent(
+          redirectedUrl.pathname.split('/').filter(Boolean)[0] || ''
+        );
+      } catch {
+        return json({
+          error: 'O redirecionamento contém um caminho inválido.',
+          source_status: response.status,
+          redirect_count: redirectCount,
+          status: 'source_redirect_invalid_path'
+        }, 502);
+      }
+      if (normalizeLetrasArtistSlug(redirectedArtistSlug) !==
+          normalizeLetrasArtistSlug(sourceArtistSlug)) {
+        return json({
+          error: 'O redirecionamento mudou o artista da página e foi bloqueado.',
+          source_status: response.status,
+          redirect_count: redirectCount,
+          status: 'source_redirect_artist_mismatch'
+        }, 502);
+      }
+
+      visitedSourceUrls.add(redirect.url);
+      finalSourceUrl = redirectedUrl;
+      redirectCount++;
     }
   } catch (error) {
     console.error('Letras source fetch failed:', error);
-    return json({ error: 'Não foi possível acessar a página do Letras.mus.br.', status: 'source_fetch_failed' }, 502);
+    return json({
+      error: 'Não foi possível acessar a página do Letras.mus.br.',
+      status: 'source_fetch_failed',
+      detail: error instanceof Error ? error.name : 'unknown'
+    }, 502);
   }
 
+  if (!response) {
+    return json({ error: 'A fonte não retornou uma resposta HTTP.', status: 'source_no_response' }, 502);
+  }
   if (!response.ok) {
     return json({
       error: 'Letras.mus.br respondeu com erro HTTP.',
       source_status: response.status,
+      redirect_count: redirectCount,
+      final_source_host: finalSourceUrl.hostname,
       status: 'source_http_error'
     }, 502);
   }
@@ -2776,8 +2842,8 @@ async function readLetrasSourceToDraft(request: Request, env: Env): Promise<Resp
         song_id: songId,
         lyrics_plain: lyrics,
         source_name: 'Letras.mus.br',
-        source_url: sourceUrl.toString(),
-        source_record_id: sourceUrl.pathname.replace(/\/+$/, ''),
+        source_url: finalSourceUrl.toString(),
+        source_record_id: finalSourceUrl.pathname.replace(/\/+$/, ''),
         language: 'pt'
       }]
     })
@@ -2789,6 +2855,8 @@ async function readLetrasSourceToDraft(request: Request, env: Env): Promise<Resp
     source_read: {
       provider: 'Letras.mus.br',
       selector: '.lyric-original',
+      final_url: finalSourceUrl.toString(),
+      redirect_count: redirectCount,
       extracted_characters: lyrics.length,
       review_status: 'draft'
     }
