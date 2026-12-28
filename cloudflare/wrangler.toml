@@ -8,6 +8,14 @@ CATALOG_START_DATE = "2020-01-01"
 MAX_PAGES_PER_CHANNEL = "5"
 INCREMENTAL_PAGES_PER_CHANNEL = "2"
 
+[[durable_objects.bindings]]
+name = "SECURITY_RATE_LIMITER"
+class_name = "SecurityRateLimiter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SecurityRateLimiter"]
+
 [triggers]
 crons = ["*/10 * * * *", "0 */12 * * *"]
 
