@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const API_BASE = (window.BREED_CONFIG && window.BREED_CONFIG.API_BASE) || '';
+  const API_BASE = (window.BREED_CONFIG && window.BREED_CONFIG.API_BASE_URL) || '';
   const PAGE_SIZE = 24;
 
   function escapeHtml(value) {
