@@ -106,3 +106,5 @@ A infraestrutura foi desenhada para começar sem serviço pago dedicado: GitHub 
 ## Testes
 
 Consulte `QA_REPORT.md` para os testes realizados e as integrações que ainda dependem de credenciais reais. Teste online end-to-end exige secrets reais, deploy do Worker, schema aplicado e um canal autorizado ativado. Não compartilhe suas chaves no chat; configure diretamente nos painéis dos serviços.
+
+

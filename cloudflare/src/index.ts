@@ -5,6 +5,7 @@ import {
   extractLetrasOriginal,
   normalizeLetrasArtistSlug
 } from './lyrics-core.mjs';
+import { findCoverVideo, normalizeText } from './covers-core.mjs';
 
 interface Env {
   SUPABASE_URL: string;
@@ -640,12 +641,12 @@ async function syncChannels(env: Env) {
    ========================================================= */
 
 async function getCatalog(request:Request,env:Env){
- const withCount='songs?select=id,title,release_date,view_count,play_count,is_new_release,status,audio_object_key,source_video_id,rights_approved,artist:artists(name)&status=in.(approved,published)&rights_approved=eq.true&order=release_date.desc.nullslast,view_count.desc.nullslast';
- const legacy='songs?select=id,title,release_date,view_count,is_new_release,status,audio_object_key,source_video_id,rights_approved,artist:artists(name)&status=in.(approved,published)&rights_approved=eq.true&order=release_date.desc.nullslast,view_count.desc.nullslast';
+ const withCount='songs?select=id,title,release_date,view_count,play_count,is_new_release,status,audio_object_key,source_video_id,rights_approved,cover_url,artist:artists(name,image_url)&status=in.(approved,published)&rights_approved=eq.true&order=release_date.desc.nullslast,view_count.desc.nullslast';
+ const legacy='songs?select=id,title,release_date,view_count,is_new_release,status,audio_object_key,source_video_id,rights_approved,cover_url,artist:artists(name,image_url)&status=in.(approved,published)&rights_approved=eq.true&order=release_date.desc.nullslast,view_count.desc.nullslast';
  let response=await dbRequest(env,withCount);const hasPlayCounts=response.ok;if(!response.ok)response=await dbRequest(env,legacy);
  if(!response.ok){const details=await response.text();console.error('Erro Supabase catalog:',response.status,details);return json({error:'Não foi possível carregar o catálogo.',diagnostic:details.slice(0,1500)},502);}
- const rows=await response.json() as Array<{id:string;title:string;release_date:string|null;view_count:number|null;play_count?:number|null;is_new_release:boolean;status:string;audio_object_key:string|null;source_video_id:string|null;rights_approved:boolean;artist?:{name:string}|null;}>;
- return json(rows.map(row=>{const hasAudio=Boolean(row.audio_object_key);return{id:row.id,title:row.title,release_date:row.release_date,view_count:row.view_count,play_count:hasPlayCounts?Number(row.play_count||0):0,artist:{name:row.artist?.name||'Artista'},status:row.status,is_new_release:row.is_new_release,playable:hasAudio&&row.status==='published',audio_url:hasAudio?new URL(`/audio/${encodeStorageKey(row.audio_object_key!)}`,request.url).toString():null,thumbnail_url:row.source_video_id?`https://i.ytimg.com/vi/${encodeURIComponent(row.source_video_id)}/hqdefault.jpg`:null};}));
+ const rows=await response.json() as Array<{id:string;title:string;release_date:string|null;view_count:number|null;play_count?:number|null;is_new_release:boolean;status:string;audio_object_key:string|null;source_video_id:string|null;rights_approved:boolean;cover_url:string|null;artist?:{name:string;image_url:string|null}|null;}>;
+ return json(rows.map(row=>{const hasAudio=Boolean(row.audio_object_key);return{id:row.id,title:row.title,release_date:row.release_date,view_count:row.view_count,play_count:hasPlayCounts?Number(row.play_count||0):0,artist:{name:row.artist?.name||'Artista',image_url:row.artist?.image_url||null},cover_url:row.cover_url,status:row.status,is_new_release:row.is_new_release,playable:hasAudio&&row.status==='published',audio_url:hasAudio?new URL(`/audio/${encodeStorageKey(row.audio_object_key!)}`,request.url).toString():null,thumbnail_url:row.cover_url?row.cover_url:row.source_video_id?`https://i.ytimg.com/vi/${encodeURIComponent(row.source_video_id)}/hqdefault.jpg`:null};}));
 }
 async function recordPlay(request:Request,env:Env){
  let body:{song_id?:string;event_id?:string};try{body=await request.json() as typeof body;}catch{return json({error:'JSON inválido.'},400);}
@@ -1975,9 +1976,9 @@ const GEEK_ARTISTS: GeekArtistConfig[] = [
   },
   {
     slug: 'jhonald',
-    name: 'Jhonald',
+    name: 'Johnald',
     handle: 'JohnaldMusic',
-    aliases: [],
+    aliases: ['Jhonald'],
     description: 'Artista do catálogo BREED MUSIC.'
   },
   {
@@ -2108,28 +2109,36 @@ async function getChannelForGeekArtist(
   return result.items?.[0] || null;
 }
 
-async function searchGeekVideos(
+async function channelUploads(
   env: Env,
   channelId: string,
-  order: 'viewCount' | 'date'
-): Promise<YTSearchItem[]> {
-  const result = await youtube<{
-    items?: YTSearchItem[];
-  }>(
-    env,
-    'search',
-    {
-      part: 'snippet',
-      channelId,
-      type: 'video',
-      order,
-      maxResults: '25',
-      videoEmbeddable: 'true',
-      videoSyndicated: 'true'
-    }
-  );
+  maxPages: number
+): Promise<Array<{ videoId: string; title: string; publishedAt: string; thumbnail: string }>> {
+  const info = await youtube<{
+    items?: Array<{ contentDetails?: { relatedPlaylists?: { uploads?: string } } }>;
+  }>(env, 'channels', { part: 'contentDetails', id: channelId });
+  const playlistId = info.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
+  if (!playlistId) return [];
 
-  return result.items || [];
+  const videos: Array<{ videoId: string; title: string; publishedAt: string; thumbnail: string }> = [];
+  let pageToken = '';
+  for (let page = 0; page < maxPages; page++) {
+    const result = await youtube<{ items?: any[]; nextPageToken?: string }>(
+      env,
+      'playlistItems',
+      { part: 'snippet', playlistId, maxResults: '50', ...(pageToken ? { pageToken } : {}) }
+    );
+    for (const item of (result.items || []) as any[]) {
+      const videoId = item.snippet?.resourceId?.videoId;
+      const thumbnail = youtubeThumb(item);
+      if (videoId && thumbnail) {
+        videos.push({ videoId, thumbnail, title: item.snippet.title || '', publishedAt: item.snippet.publishedAt || '' });
+      }
+    }
+    pageToken = result.nextPageToken || '';
+    if (!pageToken) break;
+  }
+  return videos;
 }
 
 async function discoverGeekArtist(
@@ -2149,27 +2158,20 @@ async function discoverGeekArtist(
 
   // O YouTube fornece apenas imagens e metadados de referência.
   // Uma busca por canal basta; os MP3 continuam vindo do Supabase.
-  const search = await searchGeekVideos(env, channel.id, 'viewCount');
-  const tracks = search
-    .slice(0, 25)
-    .map(item => {
-      const videoId = item.id?.videoId;
-      if (!videoId) return null;
-
-      return {
-        id: `yt-${videoId}`,
-        videoId,
-        title: item.snippet?.title || '',
-        subtitle: artist.name,
-        artist: artist.name,
-        anime: '',
-        views: 0,
-        date: item.snippet?.publishedAt?.slice(0, 10) || '',
-        kind: 'Miniatura oficial do canal',
-        thumbnail: youtubeThumb({ snippet: item.snippet })
-      };
-    })
-    .filter((track): track is NonNullable<typeof track> => Boolean(track));
+  // Uma página (50 vídeos) por canal; o primeiro request descobre a playlist.
+  const uploads = await channelUploads(env, channel.id, 1);
+  const tracks = uploads.map(video => ({
+    id: `yt-${video.videoId}`,
+    videoId: video.videoId,
+    title: video.title,
+    subtitle: artist.name,
+    artist: artist.name,
+    anime: '',
+    views: 0,
+    date: video.publishedAt.slice(0, 10),
+    kind: 'Miniatura oficial do canal',
+    thumbnail: video.thumbnail
+  }));
 
   return {
     slug: artist.slug,
@@ -2348,7 +2350,7 @@ async function getGeekCatalog(
   env: Env
 ): Promise<Response> {
   const cacheKey = new Request(
-    new URL('/api/geek-catalog-v2', request.url).toString(),
+    new URL('/api/geek-catalog-v3', request.url).toString(),
     { method: 'GET' }
   );
 
@@ -2442,6 +2444,106 @@ async function getGeekCatalog(
   );
 
   return response;
+}
+
+/* =========================================================
+   CAPAS E FOTOS (somente administrador)
+   Sem ?apply=true apenas simula. Só preenche campos vazios.
+   ========================================================= */
+
+type ImageArtist = { id: string; name: string; youtube_channel_id: string | null; image_url: string | null };
+
+async function dbJson<T>(env: Env, path: string, init: RequestInit = {}): Promise<T> {
+  const response = await dbRequest(env, path, init);
+  if (!response.ok) throw new Error(`Supabase ${response.status}: ${await response.text()}`);
+  return response.json() as Promise<T>;
+}
+
+function channelIdFor(artist: ImageArtist): { id: string; source: 'banco' | 'codigo' } | null {
+  if (artist.youtube_channel_id) return { id: artist.youtube_channel_id, source: 'banco' };
+  const key = normalizeText(artist.name).replace(/ /g, '');
+  const config = GEEK_ARTISTS.find(c =>
+    [c.name, c.slug, ...c.aliases].some(a => normalizeText(a).replace(/ /g, '') === key));
+  return config?.channelId ? { id: config.channelId, source: 'codigo' } : null;
+}
+
+async function backfillCovers(request: Request, env: Env): Promise<Response> {
+  if (!isAdmin(request, env)) return json({ error: 'Não autorizado.' }, 401);
+  const url = new URL(request.url);
+  const name = url.searchParams.get('artist') || '';
+  const apply = url.searchParams.get('apply') === 'true';
+
+  const artists = await dbJson<ImageArtist[]>(env, 'artists?select=id,name,youtube_channel_id,image_url&order=name.asc');
+  const artist = artists.find(a => normalizeText(a.name) === normalizeText(name));
+  if (!artist) return json({ error: 'Informe ?artist= com um destes nomes.', artists: artists.map(a => a.name) }, 400);
+  const channel = channelIdFor(artist);
+  if (!channel) return json({ artist: artist.name, error: 'Sem canal confirmado. Preencha youtube_channel_id.' }, 422);
+
+  const songs = await dbJson<Array<{ id: string; title: string }>>(
+    env, `songs?select=id,title&artist_id=eq.${artist.id}&cover_url=is.null&order=title.asc`);
+  const videos = await channelUploads(env, channel.id, 10);
+
+  const found: Array<{ id: string; song: string; video: string; cover_url: string }> = [];
+  const review: string[] = [];
+  for (const song of songs) {
+    const video = findCoverVideo(song.title, videos) as { title: string; thumbnail: string } | null;
+    if (video) found.push({ id: song.id, song: song.title, video: video.title, cover_url: video.thumbnail });
+    else review.push(song.title);
+  }
+
+  // No máximo 25 gravações por chamada (limite de subrequests do plano gratuito).
+  let saved = 0;
+  if (apply) {
+    for (const item of found.slice(0, 25)) {
+      const rows = await dbJson<unknown[]>(env, `songs?id=eq.${item.id}&cover_url=is.null`, {
+        method: 'PATCH',
+        headers: { prefer: 'return=representation' },
+        body: JSON.stringify({ cover_url: item.cover_url })
+      });
+      saved += rows.length;
+    }
+  }
+
+  return json({
+    artist: artist.name, channel, applied: apply, videos_lidos: videos.length,
+    encontradas: found.length, salvas: saved,
+    restantes: apply ? Math.max(0, found.length - 25) : found.length,
+    matches: found, revisar: review
+  });
+}
+
+async function backfillArtistPhotos(request: Request, env: Env): Promise<Response> {
+  if (!isAdmin(request, env)) return json({ error: 'Não autorizado.' }, 401);
+  const url = new URL(request.url);
+  const apply = url.searchParams.get('apply') === 'true';
+  const only = normalizeText(url.searchParams.get('artist') || '');
+
+  const artists = (await dbJson<ImageArtist[]>(env, 'artists?select=id,name,youtube_channel_id,image_url&order=name.asc'))
+    .filter(a => !a.image_url && (!only || normalizeText(a.name) === only));
+  const withChannel = artists.map(a => ({ artist: a, channel: channelIdFor(a) }));
+  const ids = withChannel.flatMap(x => x.channel ? [x.channel.id] : []);
+  const channels = ids.length
+    ? await youtube<{ items?: YTChannel[] }>(env, 'channels', { part: 'snippet', id: ids.join(',') })
+    : { items: [] };
+
+  const results: Array<Record<string, unknown>> = [];
+  for (const { artist, channel } of withChannel) {
+    const found = (channels.items || []).find(c => c.id === channel?.id);
+    const image = found ? youtubeThumb({ snippet: found.snippet }) : '';
+    if (apply && image) {
+      await dbJson(env, `artists?id=eq.${artist.id}&image_url=is.null`, {
+        method: 'PATCH',
+        headers: { prefer: 'return=representation' },
+        body: JSON.stringify({ image_url: image })
+      });
+    }
+    results.push({
+      artist: artist.name, canal: found?.snippet?.title || null,
+      origem_canal: channel?.source || null, image_url: image || null,
+      salvo: Boolean(apply && image)
+    });
+  }
+  return json({ applied: apply, results });
 }
 
 /* =========================================================
@@ -2995,6 +3097,14 @@ async function route(
     }
 
     return json(await syncStorageUploads(env));
+  }
+
+  if (url.pathname === '/api/admin/covers/backfill' && request.method === 'POST') {
+    return backfillCovers(request, env);
+  }
+
+  if (url.pathname === '/api/admin/artists/photos' && request.method === 'POST') {
+    return backfillArtistPhotos(request, env);
   }
 
   if (
