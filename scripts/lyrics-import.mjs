@@ -41,8 +41,8 @@ if (!apply) {
   console.log('Simulação concluída. Nenhuma requisição foi enviada. Adicione --apply para importar.');
   process.exit(0);
 }
-if (!apiBase || !token) {
-  throw new Error('Defina BREED_API_URL e BREED_INGEST_TOKEN no ambiente.');
+if (!apiBase || token.length < 24) {
+  throw new Error('Defina BREED_API_URL e BREED_INGEST_TOKEN; o token precisa ter pelo menos 24 caracteres.');
 }
 for (let index = 0; index < batches.length; index++) {
   const response = await fetch(apiBase + '/api/admin/lyrics/import', {
@@ -58,5 +58,15 @@ for (let index = 0; index < batches.length; index++) {
   const result = await response.json().catch(() => ({}));
   console.log(JSON.stringify({ batch: index + 1, status: response.status, result }));
   if (!response.ok) throw new Error('Lote ' + (index + 1) + ' falhou com HTTP ' + response.status);
+  if (Array.isArray(result.errors) && result.errors.length > 0) {
+    throw new Error('Lote ' + (index + 1) + ' foi parcialmente rejeitado: ' + result.errors.length + ' registro(s) com erro.');
+  }
+  const imported = Number(result.imported) || 0;
+  const skippedProtected = Number(result.skipped_protected) || 0;
+  if (imported + skippedProtected !== batches[index].length) {
+    throw new Error('Lote ' + (index + 1) + ' retornou contagem inesperada: ' +
+      imported + ' importado(s), ' + skippedProtected + ' protegido(s), ' +
+      batches[index].length + ' esperado(s).');
+  }
   if (index < batches.length - 1) await new Promise(resolve => setTimeout(resolve, 1500));
 }

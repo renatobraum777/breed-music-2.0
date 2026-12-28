@@ -11,8 +11,12 @@ import { basename } from 'node:path';
 
 const args = process.argv.slice(2);
 const inputPath = args.find(arg => !arg.startsWith('--'));
-const outputIndex = args.indexOf('--output');
-const outputPath = outputIndex >= 0 ? args[outputIndex + 1] : null;
+const outputArgIndex = args.findIndex(arg => arg === '--output' || arg.startsWith('--output='));
+const outputPath = outputArgIndex < 0
+  ? null
+  : args[outputArgIndex] === '--output'
+    ? args[outputArgIndex + 1] || null
+    : args[outputArgIndex].slice('--output='.length) || null;
 const delayArg = args.find(arg => arg.startsWith('--delay-ms='));
 const delayMs = delayArg ? Number(delayArg.split('=')[1]) : 750;
 const limitArg = args.find(arg => arg.startsWith('--limit='));
@@ -134,7 +138,8 @@ function evaluate(track, candidate) {
     track_name: candidateTitle,
     artist_name: candidateArtist,
     album_name: candidate.albumName || null,
-    duration_seconds: hasDuration ? duration : (Number.isFinite(duration) ? duration : null),
+    duration_seconds: Number.isFinite(duration) && duration > 0 ? duration : null,
+    exact_metadata_match: titleExact && artistExact,
     instrumental: Boolean(candidate.instrumental),
     has_plain_lyrics: Boolean(candidate.hasPlainLyrics),
     has_synced_lyrics: Boolean(candidate.hasSyncedLyrics),

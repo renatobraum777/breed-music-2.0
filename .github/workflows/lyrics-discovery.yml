@@ -1,0 +1,103 @@
+name: BREED MUSIC LRCLIB lyrics pipeline
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+  schedule:
+    - cron: "30 6 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: breed-lyrics-discovery
+  cancel-in-progress: false
+
+jobs:
+  discover-fetch-import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Consultar catálogo publicado do BREED
+        env:
+          BREED_API_URL: ${{ secrets.BREED_API_URL }}
+          BREED_INGEST_TOKEN: ${{ secrets.BREED_INGEST_TOKEN }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { writeFile } from 'node:fs/promises';
+          const base = (process.env.BREED_API_URL || '').replace(/\/$/, '');
+          const token = process.env.BREED_INGEST_TOKEN || '';
+          if (!base || token.length < 24) throw new Error('Configure BREED_API_URL e BREED_INGEST_TOKEN nos segredos do repositório; o token precisa ter pelo menos 24 caracteres.');
+          let response;
+          let lastError = '';
+          for (let attempt = 1; attempt <= 12; attempt++) {
+            try {
+              response = await fetch(base + '/api/admin/lyrics/catalog', {
+                headers: { authorization: 'Bearer ' + token, accept: 'application/json' },
+                signal: AbortSignal.timeout(20000)
+              });
+              if (response.ok) break;
+              const details = (await response.text()).slice(0, 500);
+              if (response.status === 401 || response.status === 403) {
+                throw new Error('BREED API negou a autenticação (HTTP ' + response.status + '). Verifique BREED_INGEST_TOKEN.');
+              }
+              lastError = 'HTTP ' + response.status + ': ' + details;
+            } catch (error) {
+              if (/negou a autenticação/.test(String(error.message || error))) throw error;
+              lastError = String(error.message || error);
+            }
+            if (attempt < 12) {
+              console.log('API ainda não pronta (' + attempt + '/12): ' + lastError + '. Nova tentativa em 15 segundos.');
+              await new Promise(resolve => setTimeout(resolve, 15000));
+            }
+          }
+          if (!response?.ok) throw new Error('BREED API indisponível após 12 tentativas: ' + lastError);
+          const payload = await response.json();
+          if (!Array.isArray(payload.records)) throw new Error('Resposta inesperada do catálogo de letras.');
+          await writeFile('lrclib-catalog.json', JSON.stringify({ records: payload.records }, null, 2) + '\n');
+          console.log('Faixas elegíveis para busca:', payload.records.length);
+          NODE
+
+      - name: Descobrir candidatos LRCLIB
+        run: |
+          node --check scripts/lrclib-discover.mjs
+          node scripts/lrclib-discover.mjs ./lrclib-catalog.json --output=./lrclib-candidates.json --limit=500
+
+      - name: Buscar conteúdo de correspondências exatas
+        run: |
+          node --check scripts/lrclib-fetch-core.mjs
+          node --check scripts/lrclib-fetch.mjs
+          node --test scripts/lrclib-fetch.test.mjs
+          node scripts/lrclib-fetch.mjs ./lrclib-candidates.json --output=./lrclib-import.json --report-output=./lrclib-fetch-report.json --limit=500
+
+      - name: Importar correspondências exatas como rascunhos
+        env:
+          BREED_API_URL: ${{ secrets.BREED_API_URL }}
+          BREED_INGEST_TOKEN: ${{ secrets.BREED_INGEST_TOKEN }}
+        run: |
+          if node --input-type=module -e "import { readFileSync } from 'node:fs'; const payload = JSON.parse(readFileSync('lrclib-import.json', 'utf8')); process.exit(Array.isArray(payload.records) && payload.records.length > 0 ? 0 : 1);"; then
+            node scripts/lyrics-import.mjs ./lrclib-import.json
+            node scripts/lyrics-import.mjs ./lrclib-import.json --apply
+          else
+            echo "Nenhuma correspondência exata pronta para importar; nada foi gravado."
+          fi
+
+      - name: Publicar relatório sem texto de letras
+        uses: actions/upload-artifact@v4
+        with:
+          name: breed-lrclib-report
+          path: |
+            lrclib-candidates.json
+            lrclib-fetch-report.json
+          if-no-files-found: error
+          retention-days: 14

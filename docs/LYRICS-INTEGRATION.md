@@ -10,6 +10,22 @@
 6. Coletores e ferramentas de descoberta ficam fora do player e executam em lotes pequenos.
 7. O conteúdo de uma fonte não herda automaticamente direitos concedidos para outra fonte.
 
+## Configuração do Cloudflare Workers Builds
+
+O Worker da API usa `cloudflare/wrangler.toml`, cujo nome é `breed-music-api`. O Worker estático do site usa o `wrangler.toml` da raiz, cujo nome é `breed-music-2-0`. No Cloudflare, cada projeto precisa usar a raiz correspondente ao seu Wrangler; o nome do Worker no painel deve coincidir com o campo `name` da configuração encontrada nessa raiz.
+
+Para o projeto **breed-music-api**, em Workers & Pages → breed-music-api → Settings → Builds, configure:
+- Root directory: `/cloudflare/`
+- Build command: `npm run build`
+- Deploy command: `npm run deploy`
+- Preview command: `npm run preview`
+
+O projeto da API não deve usar a raiz `/`, pois ela contém o Wrangler do site estático (`breed-music-2-0`). O diretório `cloudflare - Copia` é apenas um espelho de compatibilidade; a raiz canônica é `/cloudflare`. Essas opções de Git/CI são armazenadas pelo Cloudflare Workers Builds e não podem ser corrigidas apenas editando o Wrangler ou o código do repositório.
+
+### Token administrativo compartilhado
+
+O segredo `INGEST_TOKEN` do Worker Cloudflare e o segredo `BREED_INGEST_TOKEN` do GitHub Actions precisam ter exatamente o mesmo valor e pelo menos 24 caracteres. O pipeline de áudio existente já valida esse tamanho mínimo; o fluxo de letras e o Worker agora também o exigem. Ao trocar o token, atualize os dois segredos, sem publicar o valor no repositório, em comentários ou no chat.
+
 ## Componentes
 
 ### 1. Diagnóstico de Letras.mus.br
@@ -42,7 +58,7 @@ Exemplo:
 
 O resultado inclui apenas lyrics_plain, source_name, source_url, source_record_id e metadados de diagnóstico. A importação continua separada, em dry-run por padrão; quando aplicada, o Worker cria draft. O adaptador não inventa timestamps nem converte texto estático em letra sincronizada. A lista de seletores ainda precisa ser validada contra o HTML atual da página piloto antes de ser considerada pronta para ingestão em lote.
 
-### 3. Leitura autenticada de uma página do Letras.mus.br
+### 3. Rota legada de leitura do Letras.mus.br (fora do fluxo padrão)
 
 O Worker expõe `POST /api/admin/lyrics/source-read`, protegido pelo mesmo Bearer `INGEST_TOKEN` da ingestão administrativa. O corpo contém `song_id` e `source_url`. A rota:
 
@@ -61,7 +77,7 @@ Exemplo de corpo JSON:
 
 A rota não é um proxy aberto: exige autenticação administrativa e restringe host, faixa e artista. Se o Letras bloquear a requisição do Worker, a rota retorna diagnóstico de falha sem criar um registro.
 
-A Gestão usa esta rota automaticamente quando o campo de URL do Letras.mus.br é preenchido. Nesse modo, o campo de texto manual deixa de ser obrigatório. Sem URL, a Gestão mantém a importação manual de LRC ou texto estático. A fila de rascunhos exibe um link para a página de origem, para facilitar a conferência humana antes de liberar a letra.
+Esta rota permanece no Worker por compatibilidade com registros e fluxos antigos, mas a interface atual de Gestão não a utiliza mais. O acesso ao Letras.mus.br foi retirado do fluxo padrão após respostas HTTP 403. A automação atual consulta o LRCLIB; a Gestão mantém apenas a correção/importação manual de LRC ou texto estático.
 
 Como as páginas de letras fornecem texto sem timestamps, a Gestão também oferece um sincronizador manual para rascunhos vinculados a uma faixa com áudio reproduzível: o administrador reproduz o áudio, marca cada linha no instante em que ela começa, corrige marcações individuais quando necessário e salva `synced_lines` como rascunho. A rotina valida que todas as linhas tenham tempos, que sigam a ordem do texto e que não ultrapassem a duração do áudio. O ajuste fino `offset_ms` é mantido. Isso gera timestamps medidos no áudio real, sem inventar tempos ou depender de outro provedor. Faixas sem áudio continuam podendo exibir texto estático, mas não mostram a ferramenta de sincronização.
 
@@ -89,15 +105,17 @@ Execução:
 
 A busca é sequencial, identifica o cliente no User-Agent, aplica intervalo configurável entre 700 e 1200 ms (padrão 750 ms) para permanecer abaixo do limite conservador do cliente identificado e respeita Retry-After em respostas 429/503, com jitter. A comparação normaliza caixa, acentos e pontuação, mas preserva marcadores de versão relevantes (Live, Remix, Acoustic, Instrumental, Sped Up, Slowed, Reverb, Remaster etc.). Quando as duas durações existem, uma diferença superior a dois segundos elimina o candidato.
 
-**Importante:** a API v2 beta retorna somente metadados e indicadores de disponibilidade. O script não chama /api/get/{id}, não baixa letras e não cria registros no Supabase. Toda sugestão é um candidato para conferência humana, nunca uma aprovação automática. A documentação e o contrato do endpoint beta podem mudar: https://lrclib.net/docs
+**Importante:** a API v2 beta retorna somente metadados e indicadores de disponibilidade. O descobridor não baixa texto. A segunda etapa `scripts/lrclib-fetch.mjs` chama `GET /api/get/{id}` somente para um candidato único com título e artista normalizados exatamente iguais. Quando o catálogo BREED possui duração, ela também exige diferença de até dois segundos. Quando a duração está ausente no catálogo, exige um único candidato exato e compara a duração do resultado de busca LRCLIB com a duração retornada pelo endpoint de detalhe (diferença máxima de dois segundos). Se houver versões/candidatos duplicados, duração ausente na fonte ou divergência, a faixa fica fora da importação. A documentação e o contrato do endpoint beta podem mudar: https://lrclib.net/docs
 
-A autorização de conteúdo já resolvida para Letras.mus.br não se estende automaticamente ao LRCLIB. Por isso, o Worker rejeita importações identificadas como LRCLIB enquanto LRCLIB_CONTENT_RIGHTS_CONFIRMED não estiver explicitamente configurado como true no ambiente do Worker. Esse controle permanece desligado; a descoberta de metadados continua disponível sem baixar texto de letras.
+A importação de registros do LRCLIB não exige uma variável adicional de ambiente. O fluxo mantém as validações de administrador, faixa publicada e aprovada no catálogo, origem HTTPS permitida, formato do conteúdo e revisão editorial antes da exibição pública. A equipe do BREED MUSIC é responsável por garantir que cada letra selecionada esteja autorizada para o uso pretendido.
+
+O endpoint administrativo autenticado `GET /api/admin/lyrics/catalog` fornece ao coletor somente ID interno, título, artista e duração (quando cadastrada) de faixas publicadas com aprovação de direitos. O catálogo atual pode ter duração ausente; nesse caso a rotina aplica a validação substituta descrita acima, sem gravar ou inventar a duração da música no Supabase. Ele não consulta a tabela de letras nem retorna texto. O workflow `.github/workflows/lyrics-discovery.yml` usa os segredos já empregados pelo pipeline de áudio (`BREED_API_URL` e `BREED_INGEST_TOKEN`), executa a descoberta, busca o conteúdo apenas para correspondências exatas e importa o resultado como rascunho no Supabase. O relatório publicado como artefato contém metadados e estados, não o texto das letras. A execução é manual ou semanal. Nada é publicado automaticamente no player.
 
 ### 4. Importação e revisão
 
-scripts/lyrics-import.mjs importa JSON normalizado em lotes de até 25 registros, com intervalo de 1,5 s. O modo padrão é dry-run. Só envia dados com --apply.
+scripts/lyrics-import.mjs importa JSON normalizado em lotes de até 25 registros, com intervalo de 1,5 s. O modo padrão é dry-run. Só envia dados com --apply. O workflow LRCLIB executa primeiro a simulação e depois importa correspondências exatas como `draft`; a aprovação continua sendo feita pela fila administrativa, nunca por pontuação automática.
 
-A área Gestão oferece dois caminhos de ingestão: leitura automática de uma URL autorizada de Letras.mus.br ou importação manual de LRC/texto estático. Um terceiro passo opcional sincroniza texto estático usando o áudio da própria faixa e marcações manuais por linha. O formulário manual registra a fonte/crédito informado, usando “Edição manual BREED MUSIC” como padrão, sem atribuir indevidamente texto manual a Letras.mus.br. Depois de salvar, os rascunhos ficam numa fila consultada no Worker por rota administrativa autenticada; a prévia e o link da fonte continuam acessíveis mesmo após atualizar a página. O carregamento das três áreas administrativas é independente: uma falha na fila de letras não impede a exibição dos artistas e das músicas pendentes. O formulário:
+A área Gestão oferece a fila de rascunhos abastecida pelo pipeline LRCLIB e um formulário de correção/importação manual de LRC ou texto estático. A interface não apresenta mais um campo de URL do Letras.mus.br. O pipeline LRCLIB abastece a fila somente com correspondências estritas, sem marcar `review_status = verified`. Um passo opcional sincroniza texto estático usando o áudio da própria faixa e marcações manuais por linha. O formulário manual registra a fonte/crédito informado, usando “Edição manual BREED MUSIC” como padrão, sem atribuir indevidamente texto manual a Letras.mus.br. Depois de salvar, os rascunhos ficam numa fila consultada no Worker por rota administrativa autenticada; a prévia e o link da fonte continuam acessíveis mesmo após atualizar a página. O carregamento das três áreas administrativas é independente: uma falha na fila de letras não impede a exibição dos artistas e das músicas pendentes. O formulário:
 
 - associa o texto a uma faixa publicada;
 - aceita um ajuste de sincronização em milissegundos;
@@ -105,7 +123,7 @@ A área Gestão oferece dois caminhos de ingestão: leitura automática de uma U
 - apresenta uma prévia para conferência;
 - só libera a letra depois de uma confirmação explícita de revisão.
 
-O token administrativo continua somente na memória da página; não é gravado em localStorage ou embutido no JavaScript público.
+O token administrativo continua somente na memória da página; não é gravado em localStorage ou embutido no JavaScript público. A validação do importador agora também faz o workflow falhar quando um lote retorna rejeições parciais, em vez de marcar a execução como integralmente concluída.
 
 Exemplo de lote normalizado:
 
@@ -115,8 +133,7 @@ Exemplo de lote normalizado:
           "song_id": "UUID-DA-FAIXA",
           "lyrics_lrc": "[00:12.50] Primeira linha\n[00:18.40] Segunda linha",
           "offset_ms": 120,
-          "source_name": "Letras.mus.br",
-          "source_url": "https://www.letras.mus.br/artista/nome-da-musica/",
+          "source_name": "Edição manual BREED MUSIC",
           "language": "pt"
         }
       ]
@@ -179,11 +196,10 @@ Para sincronização:
 
 ## Piloto e sequência recomendada
 
-1. Validar o acesso técnico autorizado de Letras.mus.br com uma página representativa e o probe local/remoto.
-2. Preparar 20–30 faixas variadas em LRC/texto e revisar metadados, versões e ajustes de sincronização.
-3. Usar LRCLIB somente para localizar candidatos por metadados, conferindo título, artista, versão e duração.
-4. Testar no player clique para seek, pausa de rolagem, retorno à linha atual, cache/ETag e estados de erro.
-5. Executar os testes unitários compartilhados do adaptador e de `cloudflare/src/lyrics-core.mjs`; depois validar a rota do Worker com o ambiente de teste antes de implantar.
-5. Automatizar somente o adaptador da fonte cujo contrato técnico e permissões estejam definidos, mantendo revisão editorial antes da publicação.
+1. Publicar a versão do Worker que contém o endpoint autenticado de catálogo metadata-only.
+2. Executar a descoberta LRCLIB para o catálogo publicado e revisar candidatos por título, artista, versão e duração.
+3. Buscar conteúdo somente para correspondências únicas e exatas; preparar importação em lotes de até 25 registros.
+4. Conferir cada rascunho na Gestão e, quando necessário, ajustar timestamps usando o áudio real.
+5. Liberar letras verificadas e testar no player o clique para seek, pausa de rolagem, retorno à linha atual, cache/ETag e estados de erro.
 
 Nenhuma faixa ou letra é publicada automaticamente por uma correspondência aproximada.

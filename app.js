@@ -785,7 +785,7 @@ if (state.sort === 'plays') {
         <div class="section-heading">
           <div>
             <h2>Painel de gestão</h2>
-            <p>Configure os canais oficiais, sincronize os lançamentos e publique arquivos de áudio autorizados.</p>
+            <p>Administre os canais oficiais, revise faixas e letras e publique masters de áudio autorizados.</p>
           </div>
         </div>
         <div class="empty-state">
@@ -1008,7 +1008,7 @@ if (state.sort === 'plays') {
       <div class="admin-heading">
         <span class="eyebrow">ÁREA RESTRITA</span>
         <h2>Gestão do BREED MUSIC</h2>
-        <p>Cadastre os canais oficiais, descubra lançamentos e publique os áudios autorizados no catálogo.</p>
+        <p>Administre os canais oficiais, revise faixas e letras importadas e publique masters de áudio autorizados.</p>
       </div>
 
       <form id="admin-add-artist-form" class="admin-add-artist-form">
@@ -1059,7 +1059,7 @@ if (state.sort === 'plays') {
         <div class="section-heading">
           <div>
             <h3>Adicionar ou corrigir letra</h3>
-            <p>Informe uma página do Letras.mus.br para o Worker extrair a letra automaticamente. Sem URL, você pode colar texto estático ou LRC. Todo conteúdo entra como rascunho e exige revisão.</p>
+            <p>A automação LRCLIB envia correspondências rigorosas para esta fila como rascunhos. Use o formulário para correções manuais; todo conteúdo precisa de revisão antes de aparecer no player.</p>
           </div>
         </div>
         <form id="admin-lyrics-form" class="admin-lyrics-form">
@@ -1075,14 +1075,11 @@ if (state.sort === 'plays') {
           </select>
           <label class="field-label" for="admin-lyrics-offset">Ajuste de sincronização do LRC (ms)</label>
           <input id="admin-lyrics-offset" class="text-field" type="number" min="-30000" max="30000" step="1" value="0">
-          <small class="admin-muted">Aplica-se somente a linhas com timestamps LRC. Texto extraído de uma página é estático até receber timestamps.</small>
-          <label class="field-label" for="admin-lyrics-source-url">Página da letra em Letras.mus.br (opcional)</label>
-          <input id="admin-lyrics-source-url" class="text-field" type="url" placeholder="https://www.letras.mus.br/...">
-          <small class="admin-muted">Quando a URL estiver preenchida, o Worker fará a leitura automática e ignorará o campo manual abaixo.</small>
-          <label class="field-label" for="admin-lyrics-source-name">Fonte / crédito da importação manual</label>
-          <input id="admin-lyrics-source-name" class="text-field" type="text" maxlength="120" value="Edição manual BREED MUSIC" placeholder="Ex.: Letras.mus.br">
+          <small class="admin-muted">Aplica-se somente a linhas com timestamps LRC. Texto estático será exibido sem acompanhamento do áudio.</small>
+          <label class="field-label" for="admin-lyrics-source-name">Fonte / crédito</label>
+          <input id="admin-lyrics-source-name" class="text-field" type="text" maxlength="120" value="Edição manual BREED MUSIC" placeholder="Ex.: LRCLIB · autorização confirmada">
           <label class="field-label" for="admin-lyrics-content">Conteúdo da letra</label>
-          <textarea id="admin-lyrics-content" class="text-field admin-lyrics-textarea" rows="10" placeholder="Use este campo somente quando não informar uma URL. Ex.: [00:12.50] Primeira linha"></textarea>
+          <textarea id="admin-lyrics-content" class="text-field admin-lyrics-textarea" rows="10" placeholder="Cole o texto da letra ou as linhas LRC. Ex.: [00:12.50] Primeira linha"></textarea>
           <button class="button-primary" type="submit" ${lyricTrackOptions ? '' : 'disabled'}>Importar como rascunho</button>
         </form>
         <div class="admin-lyrics-drafts">
@@ -1186,8 +1183,7 @@ if (state.sort === 'plays') {
     const songId = $('#admin-lyrics-song')?.value || '';
     const format = $('#admin-lyrics-format')?.value || 'lrc';
     const content = $('#admin-lyrics-content')?.value.trim() || '';
-    const sourceUrl = $('#admin-lyrics-source-url')?.value.trim() || '';
-    const manualSourceName = $('#admin-lyrics-source-name')?.value.trim() || 'Edição manual BREED MUSIC';
+    const sourceName = $('#admin-lyrics-source-name')?.value.trim() || 'Edição manual BREED MUSIC';
     const offsetMs = Number($('#admin-lyrics-offset')?.value || 0);
     const song = state.catalog.find(item => String(item.id) === songId);
 
@@ -1195,60 +1191,27 @@ if (state.sort === 'plays') {
       toast('Selecione uma faixa publicada do catálogo.');
       return;
     }
+    if (!content) {
+      toast('Cole o conteúdo da letra no campo indicado.');
+      return;
+    }
+    if (!Number.isInteger(offsetMs) || offsetMs < -30000 || offsetMs > 30000) {
+      toast('O ajuste precisa ser um número inteiro entre -30000 e 30000 ms.');
+      return;
+    }
+    if (format === 'lrc' && !/\[\d{1,2}:\d{2}(?:[.]\d{1,3})?\]/.test(content)) {
+      toast('Esse conteúdo não parece estar em formato LRC com marcações de tempo.');
+      return;
+    }
 
     try {
-      if (sourceUrl) {
-        let parsedSource;
-        try {
-          parsedSource = new URL(sourceUrl);
-        } catch {
-          toast('Informe uma URL válida do Letras.mus.br.');
-          return;
-        }
-        if (parsedSource.protocol !== 'https:' ||
-            !['letras.mus.br', 'www.letras.mus.br'].includes(parsedSource.hostname.toLowerCase())) {
-          toast('A leitura automática aceita somente páginas HTTPS de letras.mus.br.');
-          return;
-        }
-
-        const result = await adminRequest('/api/admin/lyrics/source-read', {
-          method: 'POST',
-          body: JSON.stringify({ song_id: songId, source_url: parsedSource.toString() })
-        });
-        if (Number(result.imported) !== 1) {
-          if (Number(result.skipped_protected) > 0) {
-            throw new Error('Já existe uma letra verificada ou rejeitada para esta faixa. Ela foi preservada, sem sobrescrita.');
-          }
-          const detail = Array.isArray(result.errors) && result.errors.length
-            ? result.errors.map(item => item.error).filter(Boolean).join(' ')
-            : 'A página foi lida, mas nenhum rascunho novo foi criado.';
-          throw new Error(detail);
-        }
-        toast('Página lida. A letra foi salva como rascunho; confira o texto e a faixa antes de liberar.');
-        await loadAdminData();
-        return;
-      }
-
-      if (!content) {
-        toast('Informe a página do Letras.mus.br ou cole o conteúdo da letra.');
-        return;
-      }
-      if (!Number.isInteger(offsetMs) || offsetMs < -30000 || offsetMs > 30000) {
-        toast('O ajuste precisa ser um número inteiro entre -30000 e 30000 ms.');
-        return;
-      }
-      if (format === 'lrc' && !/\[\d{1,2}:\d{2}(?:[.]\d{1,3})?\]/.test(content)) {
-        toast('Esse conteúdo não parece estar em formato LRC com marcações de tempo.');
-        return;
-      }
-
       await adminRequest('/api/admin/lyrics/import', {
         method: 'POST',
         body: JSON.stringify({
           records: [{
             song_id: songId,
-            source_name: manualSourceName,
-            attribution: manualSourceName,
+            source_name: sourceName,
+            attribution: sourceName,
             offset_ms: offsetMs,
             language: 'pt',
             ...(format === 'lrc' ? { lyrics_lrc: content } : { lyrics_plain: content })
@@ -1611,7 +1574,7 @@ if (state.sort === 'plays') {
       playlists: 'Suas músicas, suas coleções.',
       favorites: 'As faixas que você curte.',
       history: 'Continue de onde parou.',
-      admin: 'Gestão do catálogo e dos áudios.',
+      admin: 'Administração do catálogo, áudios e letras.',
       live: 'Seu navegador pessoal de anime.'
     };
 

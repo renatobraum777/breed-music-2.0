@@ -1,0 +1,16 @@
+{
+  "name": "breed-music-api",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Cloudflare Worker API for BREED MUSIC 2.0",
+  "scripts": {
+    "dev": "wrangler dev",
+    "build": "wrangler deploy --dry-run --outdir=dist",
+    "deploy": "wrangler deploy",
+    "preview": "wrangler preview",
+    "types": "wrangler types"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}

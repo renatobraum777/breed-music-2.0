@@ -28,6 +28,18 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Bundle Worker for validation only
+      - name: Install dependencies in the active Cloudflare directory
         working-directory: cloudflare
-        run: npx --yes wrangler@4 deploy --dry-run --outdir=dist
+        run: npm install --no-audit --no-fund
+
+      - name: Build Worker in the active Cloudflare directory
+        working-directory: cloudflare
+        run: npm run build
+
+      - name: Install dependencies in the legacy Cloudflare directory
+        working-directory: "cloudflare - Copia"
+        run: npm install --no-audit --no-fund
+
+      - name: Build Worker in the legacy Cloudflare directory
+        working-directory: "cloudflare - Copia"
+        run: npm run build

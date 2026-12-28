@@ -15,7 +15,6 @@ interface Env {
   PUBLIC_ORIGIN?: string;
   SUPABASE_AUDIO_BUCKET?: string;
   LETRAS_ATTRIBUTION?: string;
-  LRCLIB_CONTENT_RIGHTS_CONFIRMED?: string;
   CATALOG_START_DATE?: string;
   CATALOG_END_DATE?: string;
   MAX_PAGES_PER_CHANNEL?: string;
@@ -97,8 +96,9 @@ function withCors(response: Response, env: Env) {
 }
 
 function isAdmin(request: Request, env: Env) {
-  return Boolean(env.INGEST_TOKEN) &&
-    request.headers.get('authorization') === `Bearer ${env.INGEST_TOKEN}`;
+  const token = env.INGEST_TOKEN || '';
+  return token.length >= 24 &&
+    request.headers.get('authorization') === `Bearer ${token}`;
 }
 
 async function dbRequest(
@@ -2795,6 +2795,47 @@ async function readLetrasSourceToDraft(request: Request, env: Env): Promise<Resp
   }, imported.status);
 }
 
+async function lyricsDiscoveryCatalog(request: Request, env: Env): Promise<Response> {
+  if (!isAdmin(request, env)) return json({ error: 'Não autorizado.' }, 401);
+
+  // Exporta somente metadados de faixas já publicadas e aprovadas.
+  // Nenhum texto de letra é consultado, baixado ou gravado nesta rota.
+  // duration_seconds pode estar ausente em registros legados; nesse caso o
+  // coletor LRCLIB só aceita um candidato único com título/artista exatos e
+  // confirma a duração entre a busca e o endpoint de detalhe. Não inventamos duração.
+  const response = await dbRequest(env,
+    'songs?select=id,title,duration_seconds,artist:artists(name)&status=eq.published&rights_approved=eq.true&order=title.asc&limit=1000'
+  );
+  if (!response.ok) {
+    console.error('Lyrics discovery catalog failed:', response.status, await response.text());
+    return json({ error: 'Não foi possível consultar o catálogo para descoberta de letras.' }, 502);
+  }
+
+  const rows = await response.json() as Array<{
+    id: string;
+    title: string;
+    duration_seconds: number | null;
+    artist?: { name: string } | null;
+  }>;
+  const records = rows
+    .filter(row => row && row.id && row.title && row.artist?.name)
+    .map(row => ({
+      song_id: row.id,
+      title: row.title,
+      artist: row.artist!.name,
+      duration_seconds: Number.isFinite(Number(row.duration_seconds)) && Number(row.duration_seconds) > 0
+        ? Number(row.duration_seconds)
+        : null
+    }));
+
+  return json({
+    source: 'BREED MUSIC Supabase catalog',
+    mode: 'metadata_only',
+    records_count: records.length,
+    records
+  }, 200, { 'cache-control': 'no-store' });
+}
+
 async function listLyricsDrafts(request: Request, env: Env): Promise<Response> {
   if (!isAdmin(request, env)) return json({ error: 'Não autorizado.' }, 401);
   const response = await dbRequest(env,
@@ -2845,12 +2886,6 @@ async function importLyricsBatch(request: Request, env: Env): Promise<Response> 
       continue;
     }
     const sourceName = String(item.source_name || 'Letras.mus.br').trim().slice(0, 120);
-    const isLrclib = /lrclib/i.test(sourceName) ||
-      Boolean(sourceUrl && new URL(sourceUrl).hostname.toLowerCase().endsWith('lrclib.net'));
-    if (isLrclib && env.LRCLIB_CONTENT_RIGHTS_CONFIRMED !== 'true') {
-      errors.push({ index, error: 'Importação de conteúdo do LRCLIB está desativada até haver autorização específica para essa fonte.' });
-      continue;
-    }
     const offsetMs = item.offset_ms == null ? 0 : Number(item.offset_ms);
     if (!Number.isInteger(offsetMs) || offsetMs < -30000 || offsetMs > 30000) {
       errors.push({ index, error: 'offset_ms deve ser inteiro entre -30000 e 30000.' });
@@ -2979,7 +3014,9 @@ async function route(
       mode: 'catalog-and-metadata',
       audio_ingestion: 'supabase-storage',
       audio_bucket: storageBucket(env),
-      scheduled_discovery: 'github-actions-or-manual-sync'
+      scheduled_discovery: 'github-actions-or-manual-sync',
+      lyrics_delivery: 'verified-supabase-cache',
+      lyrics_discovery: 'admin-only-metadata-lrclib'
     });
   }
 
@@ -2990,6 +3027,10 @@ async function route(
 
   if (url.pathname === '/api/admin/lyrics/source-read' && request.method === 'POST') {
     return readLetrasSourceToDraft(request, env);
+  }
+
+  if (url.pathname === '/api/admin/lyrics/catalog' && request.method === 'GET') {
+    return lyricsDiscoveryCatalog(request, env);
   }
 
   if (url.pathname === '/api/admin/lyrics/drafts' && request.method === 'GET') {
