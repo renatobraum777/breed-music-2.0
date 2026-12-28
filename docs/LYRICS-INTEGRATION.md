@@ -48,7 +48,7 @@ O Worker expõe `POST /api/admin/lyrics/source-read`, protegido pelo mesmo Beare
 
 - aceita somente HTTPS em `letras.mus.br` ou `www.letras.mus.br`;
 - valida que a faixa exista, esteja publicada, tenha `rights_approved = true` e que o artista do primeiro segmento da URL corresponda ao artista cadastrado;
-- faz uma única leitura da página (com no máximo um redirecionamento para o mesmo domínio), User-Agent identificado, timeout de 12 segundos e limite de 15 MB;
+- faz uma leitura da página com até quatro redirecionamentos HTTPS, timeout total de 20 segundos e limite de 15 MB; cada salto é validado para permanecer em `letras.mus.br`/`www.letras.mus.br`, sem ciclos, credenciais embutidas ou mudança do slug do artista;
 - extrai `.lyric-original`, remove `.viewFractions`, preserva `<br>` e parágrafos e encaminha o resultado ao importador existente;
 - cria somente `review_status = 'draft'`. Não cria timestamps nem publica a letra.
 
@@ -59,7 +59,7 @@ Exemplo de corpo JSON:
       "source_url": "https://www.letras.mus.br/m4rkim/new-gen-blue-lock/"
     }
 
-A rota não é um proxy aberto: exige autenticação administrativa e restringe host, faixa e artista. Se o Letras bloquear a requisição do Worker, a rota retorna diagnóstico de falha sem criar um registro.
+A rota não é um proxy aberto: exige autenticação administrativa e restringe host, faixa e artista. A Gestão exibe o HTTP original da fonte, a quantidade de redirecionamentos e o código operacional quando a leitura falha. Se o Letras bloquear a requisição do Worker (por exemplo, HTTP 403/429), a rota retorna diagnóstico sem criar um registro. Seguir redirects resolve somente canonicalização; não contorna bloqueios do provedor nem substitui o endpoint técnico/licenciado para descoberta e ingestão em lote.
 
 A Gestão usa esta rota automaticamente quando o campo de URL do Letras.mus.br é preenchido. Nesse modo, o campo de texto manual deixa de ser obrigatório. Sem URL, a Gestão mantém a importação manual de LRC ou texto estático. A fila de rascunhos exibe um link para a página de origem, para facilitar a conferência humana antes de liberar a letra.
 

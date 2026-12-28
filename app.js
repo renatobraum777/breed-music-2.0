@@ -1173,8 +1173,19 @@ if (state.sort === 'plays') {
     const payload = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-      const error = new Error(payload.error || `Falha na API (${response.status}).`);
+      const diagnostics = [];
+      if (Number.isInteger(Number(payload.source_status))) {
+        diagnostics.push(`HTTP da fonte: ${payload.source_status}`);
+      }
+      if (Number.isInteger(Number(payload.redirect_count))) {
+        diagnostics.push(`redirecionamentos: ${payload.redirect_count}`);
+      }
+      if (payload.status) diagnostics.push(`código: ${payload.status}`);
+      const detail = diagnostics.length ? ` (${diagnostics.join('; ')})` : '';
+      const error = new Error((payload.error || `Falha na API (${response.status}).`) + detail);
       error.status = response.status;
+      error.sourceStatus = payload.source_status ?? null;
+      error.sourceCode = payload.status ?? null;
       throw error;
     }
 
