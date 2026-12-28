@@ -6,6 +6,7 @@ import {
   normalizeLetrasArtistSlug
 } from './lyrics-core.mjs';
 import { findCoverVideo, normalizeText } from './covers-core.mjs';
+import { verifySecurityPassword, createSecuritySession, verifySecuritySession, getSecuritySessionCookie, securitySessionCookie, clearSecuritySessionCookie } from './security-auth';
 
 interface Env {
   SUPABASE_URL: string;
@@ -21,6 +22,9 @@ interface Env {
   MAX_PAGES_PER_CHANNEL?: string;
   INCREMENTAL_PAGES_PER_CHANNEL?: string;
   MANUAL_UPLOADS_RIGHTS_CONFIRMED?: string;
+  BREED_SECURITY_PASSWORD_HASH?: string;
+  BREED_SECURITY_SESSION_SECRET?: string;
+  SECURITY_RATE_LIMITER: DurableObjectNamespace;
 }
 
 interface ArtistRow {
@@ -74,6 +78,7 @@ function json(data: unknown, status = 200, extra: HeadersInit = {}) {
 function corsHeaders(env: Env): HeadersInit {
   return {
     'access-control-allow-origin': env.PUBLIC_ORIGIN || '*',
+    ...(env.PUBLIC_ORIGIN ? { 'access-control-allow-credentials': 'true' } : {}),
     'access-control-allow-methods': 'GET,POST,OPTIONS,HEAD',
     'access-control-allow-headers': 'content-type,authorization,range,if-none-match',
     'access-control-expose-headers':
@@ -2956,11 +2961,84 @@ async function reviewLyrics(request: Request, env: Env): Promise<Response> {
   return json({ ok: true, song_id: songId, review_status: reviewStatus });
 }
 
+
+async function securityRateLimit(env: Env, request: Request, action: 'check' | 'fail' | 'reset') {
+  const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+  const id = env.SECURITY_RATE_LIMITER.idFromName(ip);
+  const stub = env.SECURITY_RATE_LIMITER.get(id);
+  const response = await stub.fetch('https://security-rate-limit/' + action, { method: 'POST' });
+  if (!response.ok) throw new Error('Falha no controle de tentativas do Security.');
+  return response.json() as Promise<{ allowed?: boolean; remaining?: number }>;
+}
+
+function securityOriginAllowed(request: Request, env: Env): boolean {
+  const origin = request.headers.get('origin');
+  return Boolean(env.PUBLIC_ORIGIN && origin === env.PUBLIC_ORIGIN);
+}
+
+async function securityLogin(request: Request, env: Env): Promise<Response> {
+  if (!securityOriginAllowed(request, env)) return json({ error: 'Origem não autorizada.' }, 403);
+  if (!env.BREED_SECURITY_PASSWORD_HASH || !env.BREED_SECURITY_SESSION_SECRET) {
+    return json({ error: 'Security ainda não foi configurado no servidor.' }, 503);
+  }
+
+  const rate = await securityRateLimit(env, request, 'check');
+  if (!rate.allowed) return json({ error: 'Muitas tentativas. Aguarde 15 minutos.' }, 429);
+
+  let body: { password?: unknown };
+  try {
+    body = await request.json() as { password?: unknown };
+  } catch {
+    return json({ error: 'Solicitação inválida.' }, 400);
+  }
+
+  const password = typeof body.password === 'string' ? body.password : '';
+  if (!password || password.length > 1024) {
+    await securityRateLimit(env, request, 'fail');
+    return json({ error: 'Senha incorreta.' }, 401);
+  }
+
+  const valid = await verifySecurityPassword(password, env.BREED_SECURITY_PASSWORD_HASH);
+  if (!valid) {
+    const attempt = await securityRateLimit(env, request, 'fail');
+    const locked = attempt.allowed === false;
+    return json({ error: locked ? 'Muitas tentativas. Aguarde 15 minutos.' : 'Senha incorreta.' }, locked ? 429 : 401);
+  }
+
+  await securityRateLimit(env, request, 'reset');
+  const token = await createSecuritySession(env.BREED_SECURITY_SESSION_SECRET);
+  return json({ ok: true, expires_in: 1800 }, 200, { 'set-cookie': securitySessionCookie(token) });
+}
+
+async function securitySession(request: Request, env: Env): Promise<Response> {
+  if (!env.BREED_SECURITY_SESSION_SECRET) return json({ authenticated: false }, 503);
+  const token = getSecuritySessionCookie(request);
+  const authenticated = Boolean(token && await verifySecuritySession(token, env.BREED_SECURITY_SESSION_SECRET));
+  return json({ authenticated });
+}
+
+async function securityLogout(request: Request, env: Env): Promise<Response> {
+  if (!securityOriginAllowed(request, env)) return json({ error: 'Origem não autorizada.' }, 403);
+  return json({ ok: true }, 200, { 'set-cookie': clearSecuritySessionCookie() });
+}
+
 async function route(
   request: Request,
   env: Env
 ): Promise<Response> {
   const url = new URL(request.url);
+
+  if (url.pathname === '/api/security/login' && request.method === 'POST') {
+    return securityLogin(request, env);
+  }
+
+  if (url.pathname === '/api/security/session' && request.method === 'GET') {
+    return securitySession(request, env);
+  }
+
+  if (url.pathname === '/api/security/logout' && request.method === 'POST') {
+    return securityLogout(request, env);
+  }
 
   if (request.method === 'OPTIONS') {
     return new Response(null, {
@@ -3128,6 +3206,67 @@ async function route(
   return json({
     error: 'Rota não encontrada.'
   }, 404);
+}
+
+
+export class SecurityRateLimiter {
+  private state: DurableObjectState;
+
+  constructor(state: DurableObjectState) {
+    this.state = state;
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    const action = new URL(request.url).pathname.slice(1);
+    const now = Date.now();
+    const windowMs = 15 * 60 * 1000;
+    const maxAttempts = 5;
+
+    const result = await this.state.storage.transaction(async txn => {
+      let attempts = Number(await txn.get('attempts') || 0);
+      let windowStart = Number(await txn.get('windowStart') || now);
+      let blockedUntil = Number(await txn.get('blockedUntil') || 0);
+
+      if (now - windowStart >= windowMs) {
+        attempts = 0;
+        windowStart = now;
+        blockedUntil = 0;
+      }
+
+      if (blockedUntil > now && action !== 'reset') {
+        return { allowed: false, remaining: 0 };
+      }
+
+      if (action === 'reset') {
+        await txn.delete('attempts');
+        await txn.delete('windowStart');
+        await txn.delete('blockedUntil');
+        return { allowed: true, remaining: maxAttempts };
+      }
+
+      if (action === 'check') {
+        return { allowed: attempts < maxAttempts, remaining: Math.max(0, maxAttempts - attempts) };
+      }
+
+      if (action === 'fail') {
+        attempts += 1;
+        await txn.put('attempts', attempts);
+        await txn.put('windowStart', windowStart);
+        if (attempts >= maxAttempts) {
+          blockedUntil = now + windowMs;
+          await txn.put('blockedUntil', blockedUntil);
+          return { allowed: false, remaining: 0 };
+        }
+        return { allowed: true, remaining: maxAttempts - attempts };
+      }
+
+      return { allowed: false, remaining: 0 };
+    });
+
+    return new Response(JSON.stringify(result), {
+      headers: { 'content-type': 'application/json; charset=utf-8' }
+    });
+  }
 }
 
 export default {
