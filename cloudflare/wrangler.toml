@@ -10,3 +10,5 @@ INCREMENTAL_PAGES_PER_CHANNEL = "2"
 
 [triggers]
 crons = ["*/10 * * * *", "0 */12 * * *"]
+
+[previews]
