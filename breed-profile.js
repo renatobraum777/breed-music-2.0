@@ -13,31 +13,28 @@
   };
 
   const panel = document.createElement('section');
-  panel.className = 'breed-profile-overlay';
+  panel.className = 'breed-profile-overlay breed-profile-menu-mode';
   panel.id = 'breed-profile-overlay';
   panel.hidden = true;
   panel.innerHTML =
-    '<div class="breed-profile-backdrop" data-profile-close></div>' +
-    '<div class="breed-profile-panel" role="dialog" aria-modal="true" aria-labelledby="breed-profile-title">' +
-      '<header class="breed-profile-top"><div><span class="breed-profile-eyebrow">SUA CONTA</span><h2 id="breed-profile-title">Meu perfil</h2></div>' +
-      '<button type="button" class="breed-profile-close" data-profile-close aria-label="Fechar">×</button></header>' +
-      '<nav class="breed-profile-nav" aria-label="Opções do perfil">' +
-        '<button type="button" data-profile-view="profile" class="is-active">Meu perfil</button>' +
-        '<button type="button" data-profile-view="appearance">Aparência</button>' +
-        '<button type="button" data-profile-view="security">Security</button></nav>' +
-      '<main class="breed-profile-content" id="breed-profile-content"></main>' +
+    '<div class="breed-profile-panel" role="dialog" aria-label="Menu da conta">' +
+      '<div class="breed-profile-menu-list" id="breed-profile-menu-list">' +
+        '<button type="button" data-profile-view="profile"><span>◉</span><span><strong>Meu perfil</strong><small>Nome de usuário</small></span></button>' +
+        '<button type="button" data-profile-view="appearance"><span>◐</span><span><strong>Aparência</strong><small>Tema claro ou escuro</small></span></button>' +
+        '<button type="button" data-profile-view="security"><span>⌑</span><span><strong>Security</strong><small>Área privada</small></span></button>' +
+      '</div><main class="breed-profile-content" id="breed-profile-content" hidden></main>' +
     '</div>';
   document.body.appendChild(panel);
 
   const content = panel.querySelector('#breed-profile-content');
-  const nav = panel.querySelector('.breed-profile-nav');
+  const menuList = panel.querySelector('#breed-profile-menu-list');
 
   function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   }
 
   function view(name) {
-    nav.querySelectorAll('button').forEach(button => button.classList.toggle('is-active', button.dataset.profileView === name));
+    menuList.hidden = true; content.hidden = false;
     if (name === 'profile') {
       content.innerHTML =
         '<div class="breed-profile-avatar">R</div><p class="breed-profile-muted">Perfil local deste navegador.</p>' +
@@ -141,8 +138,8 @@
     const button = event.target.closest('[data-profile-view]');
     if (button) view(button.dataset.profileView);
   });
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !panel.hidden) panel.hidden = true;
+  document.addEventListener('click', event => { if (!panel.hidden && !panel.contains(event.target) && event.target !== trigger) { panel.hidden = true; menuList.hidden = false; content.hidden = true; } });\n  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !panel.hidden) { panel.hidden = true; menuList.hidden = false; content.hidden = true; }
   });
 
   if (state.theme === 'light') document.documentElement.dataset.breedTheme = 'light';
