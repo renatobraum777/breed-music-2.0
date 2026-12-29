@@ -61,7 +61,11 @@
         content.querySelector('#breed-profile-feedback').textContent = 'Preferência salva. (Ajustes completos de cores serão aplicados na próxima etapa.)';
       }));
     } else if (name === 'security') {
-      renderSecurity();
+      content.innerHTML = '<p class="breed-profile-muted">Verificando sua sessão...</p>';
+      checkSession().then(active => {
+        state.authenticated = active;
+        renderSecurity();
+      });
     }
   }
 
@@ -77,11 +81,28 @@
   function renderSecurity(message) {
     if (state.authenticated) {
       content.innerHTML =
-        '<div class="breed-profile-secure-mark">✓</div><h3>Security liberado</h3>' +
-        '<p class="breed-profile-muted">Sua sessão privada está ativa neste navegador.</p>' +
-        '<div class="breed-profile-private-note"><strong>BREED PRIVATE</strong><p>A autenticação está conectada. A pesquisa e os álbuns ainda aguardam a implementação da API de catálogo privado; não há conteúdo carregado nesta etapa.</p></div>' +
-        '<button type="button" class="breed-profile-secondary" id="breed-security-logout">Sair da sessão</button>' +
-        '<p class="breed-profile-feedback" id="breed-security-feedback" role="status"></p>';
+        '<div class="breed-security-app">' +
+          '<div class="breed-security-brand"><span class="breed-security-mark">B</span><div><small>AMBIENTE PROTEGIDO</small><h2>BREED <b>SEARCH</b></h2></div></div>' +
+          '<p class="breed-security-intro">Sua área de pesquisa privada. Digite um termo para abrir os resultados no site de origem.</p>' +
+          '<form id="breed-private-search" class="breed-security-search">' +
+            '<label for="breed-private-query">O que você quer pesquisar?</label>' +
+            '<div class="breed-security-search-row"><input id="breed-private-query" type="search" maxlength="120" placeholder="Digite sua pesquisa..." required autocomplete="off"><button type="submit">BUSCAR ↗</button></div>' +
+          '</form>' +
+          '<div class="breed-security-status-grid">' +
+            '<div class="breed-security-status"><span class="breed-security-status-dot is-pending"></span><div><strong>AdBlock</strong><small>Integração em desenvolvimento</small></div></div>' +
+            '<div class="breed-security-status"><span class="breed-security-status-dot is-pending"></span><div><strong>VPN</strong><small>Conexão ainda não integrada</small></div></div>' +
+          '</div>' +
+          '<p class="breed-security-disclaimer">A pesquisa abre o Erome em uma nova aba. A navegação ainda não está sendo filtrada por um bloqueador nem roteada por VPN.</p>' +
+          '<button type="button" class="breed-profile-secondary" id="breed-security-logout">Sair da sessão</button>' +
+          '<p class="breed-profile-feedback" id="breed-security-feedback" role="status">' + escapeHtml(message || '') + '</p>' +
+        '</div>';
+      content.querySelector('#breed-private-search').addEventListener('submit', event => {
+        event.preventDefault();
+        const query = content.querySelector('#breed-private-query').value.trim();
+        if (!query) return;
+        const destination = 'https://www.erome.com/search?q=' + encodeURIComponent(query);
+        window.open(destination, '_blank', 'noopener,noreferrer');
+      });
       content.querySelector('#breed-security-logout').addEventListener('click', async () => {
         try {
           await fetch(API_BASE + '/api/security/logout', { method: 'POST', credentials: 'include' });
