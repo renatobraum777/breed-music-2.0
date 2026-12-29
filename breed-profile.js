@@ -138,7 +138,8 @@
     const button = event.target.closest('[data-profile-view]');
     if (button) view(button.dataset.profileView);
   });
-  document.addEventListener('click', event => { if (!panel.hidden && !panel.contains(event.target) && event.target !== trigger) { panel.hidden = true; menuList.hidden = false; content.hidden = true; } });\n  document.addEventListener('keydown', event => {
+  document.addEventListener('click', event => { if (!panel.hidden && !panel.contains(event.target) && event.target !== trigger) { panel.hidden = true; menuList.hidden = false; content.hidden = true; } });
+  document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !panel.hidden) { panel.hidden = true; menuList.hidden = false; content.hidden = true; }
   });
 
