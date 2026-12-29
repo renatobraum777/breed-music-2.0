@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "BREED Security — Basic Protection",
+  "version": "1.0.0",
+  "description": "Bloqueio inicial de domínios conhecidos de anúncios e rastreamento no Chrome.",
+  "permissions": [
+    "declarativeNetRequest"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "basic_blocklist",
+        "enabled": true,
+        "path": "rules.json"
+      }
+    ]
+  }
+}
