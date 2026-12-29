@@ -13,24 +13,23 @@
     const feedback = document.getElementById("breed-security-feedback");
     if (!query) return;
 
+    // Clear synchronously before opening the incognito window so the page
+    // cannot retain the search term while the background request is pending.
+    if (input) {
+      input.value = "";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      input.blur();
+    }
+
     const url = "https://www.erome.com/search?q=" + encodeURIComponent(query);
     chrome.runtime.sendMessage({ type: "BREED_OPEN_INCOGNITO", url }, response => {
       if (chrome.runtime.lastError || !response || !response.ok) {
         if (feedback) {
           feedback.textContent = "Não foi possível abrir a janela anônima. Verifique se a extensão está permitida no modo anônimo.";
         }
-      } else {
-        // Clear the query from the BREED MUSIC page only after the incognito
-        // window has successfully opened. The search remains in that window.
-        if (input) {
-          input.value = "";
-          input.dispatchEvent(new Event("input", { bubbles: true }));
-          input.dispatchEvent(new Event("change", { bubbles: true }));
-          input.blur();
-        }
-        if (feedback) {
-          feedback.textContent = "Pesquisa aberta em uma janela anônima.";
-        }
+      } else if (feedback) {
+        feedback.textContent = "Pesquisa aberta em uma janela anônima.";
       }
     });
   }, true);
