@@ -131,7 +131,8 @@
 
   trigger.addEventListener('click', () => {
     panel.hidden = false;
-    view('profile');
+    menuList.hidden = false;
+    content.hidden = true;
   });
   panel.addEventListener('click', event => {
     if (event.target.closest('[data-profile-close]')) panel.hidden = true;
