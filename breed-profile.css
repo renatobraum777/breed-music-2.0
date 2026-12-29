@@ -25,3 +25,17 @@
 .breed-profile-private-note strong{color:#c5a5ff;letter-spacing:.08em}
 .breed-profile-private-note p{color:#b9afc4;line-height:1.5;margin-bottom:0;font-size:13px}
 @media(max-width:520px){.breed-profile-overlay{padding:10px}.breed-profile-panel{padding:18px;border-radius:17px}}
+
+/* Compact account dropdown */
+.breed-profile-menu-mode{position:absolute;inset:auto 16px auto auto;top:64px;z-index:100000;display:block;padding:0;background:transparent;backdrop-filter:none}
+.breed-profile-menu-mode .breed-profile-panel{width:270px;max-height:min(70vh,620px);padding:9px;background:#100d18;border:1px solid #382b49;border-radius:15px;box-shadow:0 16px 48px #0008}
+.breed-profile-menu-mode .breed-profile-menu-list{display:grid;gap:4px}
+.breed-profile-menu-mode .breed-profile-menu-list button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:11px 12px;border:0;border-radius:10px;background:transparent;color:#f7f3ff;cursor:pointer}
+.breed-profile-menu-mode .breed-profile-menu-list button:hover{background:#241a30}
+.breed-profile-menu-mode .breed-profile-menu-list button>span:first-child{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:#2b1d3d;color:#d8c2ff;font-size:17px}
+.breed-profile-menu-mode .breed-profile-menu-list strong,.breed-profile-menu-mode .breed-profile-menu-list small{display:block}
+.breed-profile-menu-mode .breed-profile-menu-list strong{font-size:13px}
+.breed-profile-menu-mode .breed-profile-menu-list small{margin-top:3px;color:#a99db5;font-size:11px}
+.breed-profile-menu-mode .breed-profile-content{padding:10px 8px 8px;max-height:65vh;overflow:auto}
+.breed-profile-menu-mode .breed-profile-content[hidden],.breed-profile-menu-mode .breed-profile-menu-list[hidden]{display:none!important}
+.breed-profile-menu-mode .breed-profile-top,.breed-profile-menu-mode .breed-profile-nav{display:none}
