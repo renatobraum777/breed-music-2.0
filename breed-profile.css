@@ -39,3 +39,29 @@
 .breed-profile-menu-mode .breed-profile-content{padding:10px 8px 8px;max-height:65vh;overflow:auto}
 .breed-profile-menu-mode .breed-profile-content[hidden],.breed-profile-menu-mode .breed-profile-menu-list[hidden]{display:none!important}
 .breed-profile-menu-mode .breed-profile-top,.breed-profile-menu-mode .breed-profile-nav{display:none}
+
+
+/* BREED Security search workspace */
+.breed-profile-menu-mode .breed-profile-panel:has(.breed-security-app){width:min(520px,calc(100vw - 24px));padding:12px;background:#0e0d0b;border:1px solid #5c4918}
+.breed-security-app{padding:12px;color:#f8f4e8}
+.breed-security-brand{display:flex;align-items:center;gap:13px;margin:3px 0 18px}
+.breed-security-mark{display:grid;place-items:center;width:48px;height:48px;border-radius:14px;background:#f2c230;color:#17130a;font-size:25px;font-weight:950}
+.breed-security-brand small{display:block;color:#d7b33a;font-size:9px;font-weight:900;letter-spacing:.2em}
+.breed-security-brand h2{margin:3px 0 0;font-size:23px;letter-spacing:.04em;color:#fff}
+.breed-security-brand h2 b{color:#f2c230}
+.breed-security-intro{color:#bdb7a7;font-size:13px;line-height:1.55;margin:0 0 20px}
+.breed-security-search{padding:16px;border:1px solid #59491e;border-radius:15px;background:linear-gradient(145deg,#211b0c,#15130e)}
+.breed-security-search label{display:block;margin-bottom:9px;color:#f1d36f;font-size:12px;font-weight:800}
+.breed-security-search-row{display:flex;gap:8px}
+.breed-security-search-row input{min-width:0;flex:1;box-sizing:border-box;padding:12px;border:1px solid #665523;border-radius:10px;background:#0e0d0a;color:#fff;font:inherit;outline:none}
+.breed-security-search-row input:focus{border-color:#f2c230;box-shadow:0 0 0 2px #f2c23030}
+.breed-security-search-row button{border:0;border-radius:10px;padding:0 15px;background:#f2c230;color:#17130a;font-size:11px;font-weight:950;cursor:pointer}
+.breed-security-status-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:13px}
+.breed-security-status{display:flex;align-items:center;gap:9px;padding:11px;border:1px solid #393326;border-radius:11px;background:#17150f}
+.breed-security-status strong,.breed-security-status small{display:block}
+.breed-security-status strong{font-size:12px;color:#f3eddb}
+.breed-security-status small{margin-top:3px;color:#aaa18c;font-size:10px;line-height:1.35}
+.breed-security-status-dot{flex:none;width:8px;height:8px;border-radius:50%;background:#b58a24}
+.breed-security-status-dot.is-pending{background:#d1a62a;box-shadow:0 0 9px #d1a62a55}
+.breed-security-disclaimer{margin:13px 2px 4px;color:#9e9787;font-size:10px;line-height:1.5}
+@media(max-width:520px){.breed-profile-menu-mode .breed-profile-panel:has(.breed-security-app){width:calc(100vw - 20px)}.breed-security-search-row{flex-direction:column}.breed-security-search-row button{padding:12px}.breed-security-status-grid{grid-template-columns:1fr}}
