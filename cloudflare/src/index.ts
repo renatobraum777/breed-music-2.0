@@ -6,7 +6,7 @@ import {
   normalizeLetrasArtistSlug
 } from './lyrics-core.mjs';
 import { findCoverVideo, normalizeText } from './covers-core.mjs';
-import { verifySecurityPassword, createSecuritySession, verifySecuritySession, getSecuritySessionCookie, securitySessionCookie, clearSecuritySessionCookie } from './security-auth';
+import { createSecuritySession, verifySecuritySession, getSecuritySessionCookie, securitySessionCookie, clearSecuritySessionCookie } from './security-auth';
 
 interface Env {
   SUPABASE_URL: string;
@@ -22,7 +22,7 @@ interface Env {
   MAX_PAGES_PER_CHANNEL?: string;
   INCREMENTAL_PAGES_PER_CHANNEL?: string;
   MANUAL_UPLOADS_RIGHTS_CONFIRMED?: string;
-  BREED_SECURITY_PASSWORD_HASH?: string;
+  BREED_SECURITY_PASSWORD?: string;
   BREED_SECURITY_SESSION_SECRET?: string;
   SECURITY_RATE_LIMITER: DurableObjectNamespace;
 }
@@ -2976,9 +2976,19 @@ function securityOriginAllowed(request: Request, env: Env): boolean {
   return Boolean(env.PUBLIC_ORIGIN && origin === env.PUBLIC_ORIGIN);
 }
 
+function securityPasswordMatches(input: string, expected: string): boolean {
+  const encoder = new TextEncoder();
+  const a = encoder.encode(input);
+  const b = encoder.encode(expected);
+  let difference = a.length ^ b.length;
+  const length = Math.max(a.length, b.length);
+  for (let i = 0; i < length; i++) difference |= (a[i] || 0) ^ (b[i] || 0);
+  return difference === 0;
+}
+
 async function securityLogin(request: Request, env: Env): Promise<Response> {
   if (!securityOriginAllowed(request, env)) return json({ error: 'Origem não autorizada.' }, 403);
-  if (!env.BREED_SECURITY_PASSWORD_HASH || !env.BREED_SECURITY_SESSION_SECRET) {
+  if (!env.BREED_SECURITY_PASSWORD || !env.BREED_SECURITY_SESSION_SECRET) {
     return json({ error: 'Security ainda não foi configurado no servidor.' }, 503);
   }
 
@@ -2998,7 +3008,7 @@ async function securityLogin(request: Request, env: Env): Promise<Response> {
     return json({ error: 'Senha incorreta.' }, 401);
   }
 
-  const valid = await verifySecurityPassword(password, env.BREED_SECURITY_PASSWORD_HASH);
+  const valid = securityPasswordMatches(password, env.BREED_SECURITY_PASSWORD);
   if (!valid) {
     const attempt = await securityRateLimit(env, request, 'fail');
     const locked = attempt.allowed === false;
