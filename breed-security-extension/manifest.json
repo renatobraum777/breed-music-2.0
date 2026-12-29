@@ -1,14 +1,27 @@
 {
   "manifest_version": 3,
   "name": "BREED Security — Basic Protection",
-  "version": "1.0.0",
-  "description": "Bloqueio inicial de domínios conhecidos de anúncios e rastreamento no Chrome.",
+  "version": "1.1.0",
+  "description": "Bloqueio inicial de domínios conhecidos e abertura da pesquisa BREED Security em janela anônima.",
   "permissions": [
     "declarativeNetRequest"
   ],
   "host_permissions": [
     "http://*/*",
     "https://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "incognito": "split",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://breed-music-2-0.renatobraum128.workers.dev/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
   ],
   "declarative_net_request": {
     "rule_resources": [
