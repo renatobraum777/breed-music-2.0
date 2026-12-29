@@ -112,8 +112,8 @@
       });
     } else {
       content.innerHTML =
-        '<div class="breed-profile-lock">⌑</div><h3>Área protegida</h3>' +
-        '<p class="breed-profile-muted">Digite a senha que você criou para entrar no Security.</p>' +
+        '<div class="breed-profile-lock">⌑</div><h3>BREED SECURITY</h3>' +
+        '<p class="breed-profile-muted">Acesso restrito. Informe sua senha para continuar.</p>' +
         '<form id="breed-security-form" class="breed-profile-form">' +
           '<label class="breed-profile-label" for="breed-security-password">Senha do Security</label>' +
           '<input class="breed-profile-input" id="breed-security-password" type="password" autocomplete="current-password" required maxlength="1024">' +
