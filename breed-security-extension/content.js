@@ -19,8 +19,18 @@
         if (feedback) {
           feedback.textContent = "Não foi possível abrir a janela anônima. Verifique se a extensão está permitida no modo anônimo.";
         }
-      } else if (feedback) {
-        feedback.textContent = "Pesquisa aberta em uma janela anônima.";
+      } else {
+        // Clear the query from the BREED MUSIC page only after the incognito
+        // window has successfully opened. The search remains in that window.
+        if (input) {
+          input.value = "";
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+          input.dispatchEvent(new Event("change", { bubbles: true }));
+          input.blur();
+        }
+        if (feedback) {
+          feedback.textContent = "Pesquisa aberta em uma janela anônima.";
+        }
       }
     });
   }, true);
