@@ -21,8 +21,10 @@ SESSION.headers.update({"Authorization": f"Bearer {TOKEN}"})
 def require_config() -> None:
     if not API.startswith("https://"):
         raise SystemExit("BREED_API_URL precisa ser uma URL HTTPS do Worker.")
+    if not TOKEN:
+        raise SystemExit("BREED_INGEST_TOKEN não foi configurado nos Secrets do GitHub Actions.")
     if len(TOKEN) < 24:
-        raise SystemExit("BREED_INGEST_TOKEN ausente ou muito curto.")
+        raise SystemExit("BREED_INGEST_TOKEN tem menos de 24 caracteres. Configure o mesmo token forte (32+ caracteres) usado no secret INGEST_TOKEN do Cloudflare Worker.")
 
 
 def request_json(method: str, path: str, **kwargs):
