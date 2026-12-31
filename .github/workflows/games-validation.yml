@@ -31,6 +31,7 @@ jobs:
           node --input-type=module --check < games/reino-dos-nove-invernos/game.js
           node --input-type=module --check < games/reino-dos-nove-invernos/asset-loader.js
           node --input-type=module --check < games/reino-dos-nove-invernos/fire-slash.js
+          node --check app.js
       - name: Validate game entry points
         run: |
           grep -q 'id="game-canvas"' games/reino-dos-nove-invernos/index.html
