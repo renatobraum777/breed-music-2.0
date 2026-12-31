@@ -1,9 +1,15 @@
 import * as THREE from 'three';
+import { loadMixamoFiles } from './asset-loader.js';
 
 const canvas = document.querySelector('#game-canvas');
 const loadingLabel = document.querySelector('#loading-label');
 const startScreen = document.querySelector('#start-screen');
 const startButton = document.querySelector('#start-button');
+const fbxInput = document.querySelector('#fbx-files');
+const assetStatus = document.querySelector('#asset-status');
+const importedRoot = new THREE.Group();
+playerPlaceholder();
+function playerPlaceholder() { scene.add(importedRoot); }
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bb9ca);
 scene.fog = new THREE.FogExp2(0xa8c0ce, 0.0105);
@@ -82,13 +88,13 @@ const bladeTip=new THREE.Mesh(new THREE.ConeGeometry(.075,.2,4),metalMat);bladeT
 const swordPommel=sphere(sword,.075,goldMat,0,-.59,.035);
 const shadow=new THREE.Mesh(new THREE.CircleGeometry(.72,24),new THREE.MeshBasicMaterial({color:0x172633,transparent:true,opacity:.22}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.035;player.add(shadow);
 player.position.set(0,0,3);
-const keys=new Set();let started=false,velocityY=0,heading=0,cameraYaw=0,dragging=false,lastPointerX=0,walkClock=0,action='idle',actionTimer=0,crouching=false,blocking=false;
+const keys=new Set();let started=false,velocityY=0,heading=0,cameraYaw=0,dragging=false,lastPointerX=0,walkClock=0,action='idle',actionTimer=0,crouching=false,blocking=false;\nlet importedRig=null,lastImportedState='';
 addEventListener('keydown',e=>{keys.add(e.code);if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault()});
 addEventListener('keyup',e=>keys.delete(e.code));
 canvas.addEventListener('pointerdown',e=>{dragging=true;lastPointerX=e.clientX;canvas.setPointerCapture(e.pointerId)});
 canvas.addEventListener('pointerup',()=>dragging=false);
 canvas.addEventListener('pointermove',e=>{if(!dragging||!started)return;cameraYaw-=(e.clientX-lastPointerX)*.006;lastPointerX=e.clientX});
-startButton.addEventListener('click',()=>{started=true;startScreen.classList.add('hidden');loadingLabel.textContent='WASD mover · SHIFT correr · J atacar · Q esquivar · E defender · C agachar'});
+startButton.addEventListener('click',()=>{started=true;startScreen.classList.add('hidden');loadingLabel.textContent='WASD mover · SHIFT correr · J atacar · Q esquivar · E defender · C agachar'});\nfbxInput?.addEventListener('change', async () => {\n  if (!fbxInput.files?.length) return;\n  try {\n    assetStatus.textContent = 'Preparando arquivos FBX…';\n    importedRig = await loadMixamoFiles(fbxInput.files, importedRoot, message => { assetStatus.textContent = message; });\n    for (const child of [...player.children]) child.visible = false;\n    importedRoot.visible = true;\n    if (importedRig.actions.idle) importedRig.play('idle', 0);\n    assetStatus.classList.add('is-ready');\n  } catch (error) {\n    assetStatus.textContent = 'Não foi possível carregar: ' + (error?.message || error);\n    assetStatus.classList.remove('is-ready');\n  }\n});
 document.querySelector('#fullscreen-button').addEventListener('click',()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen?.();else document.exitFullscreen?.()});
 
 const clock=new THREE.Clock();
@@ -103,7 +109,7 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
     const stride=moving?Math.sin(walkClock):0;
     legs[0].rotation.x=stride*(run ? 0.78 : 0.48);legs[1].rotation.x=-stride*(run ? 0.78 : 0.48);
     arms[0].rotation.x=-stride*.32;arms[1].rotation.x=stride*.28;arms[0].rotation.z=0;arms[1].rotation.z=0;
-    if(blocking){arms[0].rotation.x=-1.05;arms[0].rotation.z=-.55;arms[1].rotation.x=-1.1;arms[1].rotation.z=.55}
+    if(blocking){arms[0].rotation.x=-1.05;arms[0].rotation.z=-.55;arms[1].rotation.x=-1.1;arms[1].rotation.z=.55}\n    if (importedRig) {\n      let state = action === 'attack' ? 'attack' : action === 'dodge' ? 'dodge' : blocking ? 'block' : moving ? (run ? 'run' : 'walk') : player.position.y > .05 ? 'jump' : crouching ? 'crouch' : 'idle';\n      if (state !== lastImportedState) { importedRig.play(state); lastImportedState = state; }\n      importedRig.mixer.update(dt);\n    }
     if(action==='attack'){const swing=Math.sin((1-actionTimer/.62)*Math.PI);arms[1].rotation.x=-1.75*swing;arms[1].rotation.z=-.65*swing}
     if(action==='dodge'){player.rotation.z=Math.sin((1-actionTimer/.48)*Math.PI)*.42;player.position.x+=Math.sin(heading)*dt*2.4}
     else player.rotation.z+=(0-player.rotation.z)*Math.min(1,dt*9);
