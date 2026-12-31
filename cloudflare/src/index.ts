@@ -6,7 +6,7 @@ import {
   normalizeLetrasArtistSlug
 } from './lyrics-core.mjs';
 import { findCoverVideo, normalizeText } from './covers-core.mjs';
-import { createSecuritySession, verifySecuritySession, getSecuritySessionCookie, securitySessionCookie, clearSecuritySessionCookie } from './security-auth';
+import { createSecuritySession, verifySecuritySession, getSecuritySessionCookie, securitySessionCookie, clearSecuritySessionCookie } from './security-auth.ts';
 
 interface Env {
   SUPABASE_URL: string;
