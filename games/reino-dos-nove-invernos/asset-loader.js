@@ -96,6 +96,14 @@ export async function loadMixamoFiles(fileList, target, onStatus = () => {}) {
     const key = item.key || keyForFile(clips[0].name);
     if (!key || actions[key]) continue;
     const clip = clips[0].clone();
+    // Descarta tracks que não encontram um osso/propriedade no esqueleto base.
+    clip.tracks = clip.tracks.filter(track => {
+      try {
+        const parsed = THREE.PropertyBinding.parseTrackName(track.name);
+        return !!THREE.PropertyBinding.findNode(base.root, parsed.nodeName);
+      } catch { return false; }
+    });
+    if (!clip.tracks.length) { onStatus('Animação ignorada por incompatibilidade de esqueleto: ' + item.file.name); continue; }
     clip.name = key;
     actions[key] = mixer.clipAction(clip, base.root);
     if (['attack','hit','death'].includes(key)) { actions[key].setLoop(THREE.LoopOnce, 1); actions[key].clampWhenFinished = true; }
@@ -105,14 +113,19 @@ export async function loadMixamoFiles(fileList, target, onStatus = () => {}) {
   const hand = findRightHand(base.root);
   const sword = hand ? addSword(hand) : null;
   let current = null;
-  const play = (key, fade = .18) => {
+  const play = (key, fade = .2) => {
     const next = actions[key] || actions.idle;
     if (!next || next === current) return;
-    next.reset().fadeIn(fade).play();
+    // Para estados de ação, o clipe reinicia; transições suaves evitam cortes secos.
+    next.enabled = true;
+    next.reset();
+    next.setEffectiveTimeScale(1);
+    next.setEffectiveWeight(1);
+    next.fadeIn(fade).play();
     if (current) current.fadeOut(fade);
     current = next;
   };
   play(actions.idle ? 'idle' : Object.keys(actions)[0], 0);
   onStatus('Lin Wei carregada · ' + Object.keys(actions).length + ' animações reconhecidas' + (hand ? ' · espada ligada à mão direita' : ' · osso da mão direita não encontrado'));
-  return {mixer, actions, play, sword, root:base.root, rightHand:hand, hasRightHand:!!hand};
+  return {mixer, actions, play, sword, root:base.root, rightHand:hand, hasRightHand:!!hand, availableStates:Object.keys(actions)};
 }
