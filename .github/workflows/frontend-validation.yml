@@ -6,6 +6,8 @@ on:
       - repair-feedback-2026
     paths:
       - "app.js"
+      - "tools/audio-bridge/Install-BREED-Audio-Bridge.ps1"
+      - "tools/audio-bridge/Instalar-BREED-Audio-Bridge.bat"
       - "cloudflare/src/index.ts"
       - "artists.seed.js"
       - "catalog.seed.js"
@@ -26,6 +28,8 @@ on:
       - main
     paths:
       - "app.js"
+      - "tools/audio-bridge/Install-BREED-Audio-Bridge.ps1"
+      - "tools/audio-bridge/Instalar-BREED-Audio-Bridge.bat"
       - "cloudflare/src/index.ts"
       - "artists.seed.js"
       - "catalog.seed.js"
@@ -75,3 +79,25 @@ jobs:
           grep -q 'data-action="open-expanded-player"' index.html
           grep -q 'function cleanDisplayTitle' app.js
           grep -q '/api/geek-catalog' app.js
+
+  windows-bridge-script:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Windows installer PowerShell syntax
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            "tools/audio-bridge/Install-BREED-Audio-Bridge.ps1",
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | Format-List | Out-String | Write-Error
+            exit 1
+          }
+          if (-not (Select-String -Path "tools/audio-bridge/Instalar-BREED-Audio-Bridge.bat" -Pattern "Install-BREED-Audio-Bridge.ps1")) {
+            throw "BAT launcher does not invoke the PowerShell installer."
+          }
