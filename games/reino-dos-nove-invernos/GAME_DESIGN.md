@@ -1,7 +1,7 @@
 # Reino dos Nove Invernos — Bíblia do Jogo
 **Documento de direção criativa e design · v0.2 · 31/12/2026**
 
-> Este documento consolida o cânone narrativo e a direção do protótipo. O nome Lin Wei é definitivo. A personagem usa **uma única espada na mão direita**. Ideias marcadas como propostas podem ser ajustadas durante a produção.
+> Este documento consolida o cânone narrativo e a direção do protótipo. O nome Lin Wei é definitivo. A personagem usa **duas katanas, uma em cada mão quando o rig permitir; caso contrário, uma espada na mão direita**. Ideias marcadas como propostas podem ser ajustadas durante a produção.
 
 ## 1. Visão do jogo
 
@@ -128,7 +128,7 @@ A progressão deve ampliar opções de jogo, não apenas aumentar números. Equi
 - **Música:** cordas graves, percussão discreta, instrumentos acústicos e temas melódicos associados a Lin Wei, Vargheim e aos mistérios do inverno.
 - **Som:** passos diferentes por superfície, tecido e bainha, impacto metálico, vento por região e sinais sonoros claros de combate.
 - **Voz de Lin Wei:** interpretação feminina em mandarim padrão (zh-CN), com personalidade firme, confiante e provocadora. **Toda fala em mandarim deve ter legenda em português dentro do jogo**, mesmo quando não houver voz chinesa disponível no dispositivo. A versão final deve usar gravações licenciadas/produzidas para o jogo, sem depender da voz instalada no navegador.
-- **Animação:** usar um esqueleto base compatível com Mixamo; descartar canais de animação sem osso correspondente; misturar transições entre estados para evitar cortes; manter a espada única vinculada à mão direita.
+- **Animação:** usar um esqueleto base compatível com Mixamo; descartar canais de animação sem osso correspondente; misturar transições entre estados para evitar cortes; vincular duas katanas às mãos quando o rig permitir, preservando o fallback de uma espada na mão direita.
 - **Protótipo de áudio:** efeitos procedurais temporários para passos, salto, esquiva, espada, bloqueio, impacto e magia de fogo; serão substituídos por gravações finais quando a direção sonora estiver aprovada.
 
 ## 9. Diretrizes de produção
