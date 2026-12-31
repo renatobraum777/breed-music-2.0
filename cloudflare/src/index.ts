@@ -1124,12 +1124,42 @@ async function createManualSong(request: Request, env: Env) {
     id: string; title: string; artist_id: string; status: string;
   }>;
   if (existing[0]) {
+    if (existing[0].artist_id !== artistId) {
+      return json({
+        error: 'Esse vídeo já está cadastrado no catálogo para outro artista.',
+        existing: existing[0]
+      }, 409);
+    }
+
+    const existingUpdate = await dbRequest(
+      env,
+      'songs?id=eq.' + encodeURIComponent(existing[0].id),
+      {
+        method: 'PATCH',
+        headers: { prefer: 'return=representation' },
+        body: JSON.stringify({ status: 'approved', rights_approved: true })
+      }
+    );
+    if (!existingUpdate.ok) {
+      return json({ error: 'A música já existia, mas não consegui liberá-la para o catálogo.' }, 502);
+    }
+    const updated = await existingUpdate.json() as Array<{ id: string; title: string; status: string }>;
+    await dbRequest(env, 'ingestion_audit', {
+      method: 'POST',
+      headers: { prefer: 'return=minimal' },
+      body: JSON.stringify({
+        song_id: existing[0].id,
+        action: 'manual_song_approved',
+        actor: 'admin',
+        details: { artist_id: artistId, video_id: videoId, rights_confirmation: 'confirmed' }
+      })
+    });
     return json({
-      error: existing[0].artist_id === artistId
-        ? 'Essa música já está cadastrada para este artista.'
-        : 'Esse vídeo já está cadastrado no catálogo para outro artista.',
-      existing: existing[0]
-    }, 409);
+      ok: true,
+      song: updated[0] || existing[0],
+      source: 'https://www.youtube.com/watch?v=' + videoId,
+      already_existed: true
+    });
   }
 
   let videoData: {
