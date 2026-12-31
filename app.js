@@ -279,12 +279,9 @@
   }
 
   function hasPlayableAudio(song) {
-    return Boolean(
-      song &&
-      typeof song.audio_url === 'string' &&
-      song.audio_url.trim() &&
-      song.status === 'published'
-    );
+    if (!song || typeof song.audio_url !== 'string' || !song.audio_url.trim()) return false;
+    return song.status === 'published' ||
+      (song.status === 'approved' && song.audio_mode === 'piped_stream');
   }
 
   function safeExternalUrl(value) {
@@ -955,7 +952,7 @@ if (state.sort === 'plays') {
             <small>${html(artist)} · ${song.release_date ? html(song.release_date) : 'data pendente'}</small>
           </div>
           <span class="pill ${isPublished || isApproved ? 'good' : 'muted'}">
-            ${isPublished ? 'Áudio publicado' : isApproved ? 'Aguardando master' : isDiscovered ? 'Aguardando revisão' : 'Aguardando identificação'}
+            ${isPublished ? 'Áudio armazenado' : isApproved ? 'Aprovada · streaming externo' : isDiscovered ? 'Aguardando revisão' : 'Aguardando identificação'}
           </span>
         </div>
 
@@ -2744,6 +2741,8 @@ if (state.sort === 'plays') {
           view_count: record.view_count == null ? null : Number(record.view_count),
           play_count: Math.max(0, Number(record.play_count) || 0),
           audio_url: typeof record.audio_url === 'string' ? record.audio_url : null,
+          audio_mode: record.audio_mode === 'piped_stream' ? 'piped_stream' : 'storage',
+          source_video_id: typeof record.source_video_id === 'string' ? record.source_video_id : null,
           thumbnail_url: safeExternalUrl(record.thumbnail_url || record.cover_url),
           is_new_release: Boolean(record.is_new_release),
           status: record.status || 'metadata_seed',
