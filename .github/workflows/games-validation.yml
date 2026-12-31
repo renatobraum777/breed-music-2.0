@@ -1,0 +1,33 @@
+name: Reino dos Nove Invernos prototype validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "games/reino-dos-nove-invernos/**"
+      - "breed-games.css"
+      - "app.js"
+      - "index.html"
+      - ".github/workflows/games-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  prototype:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate game module syntax
+        run: node --input-type=module --check < games/reino-dos-nove-invernos/game.js
+      - name: Validate game entry points
+        run: |
+          grep -q 'id="game-canvas"' games/reino-dos-nove-invernos/index.html
+          grep -q 'id="start-button"' games/reino-dos-nove-invernos/index.html
+          grep -q 'games/reino-dos-nove-invernos/index.html' app.js
+          grep -q 'data-page="live"' index.html
+      - name: Check patch whitespace
+        run: git diff --check
