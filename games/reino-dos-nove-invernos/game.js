@@ -116,7 +116,7 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
   if(started){let f=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0);let s=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0);const moving=Math.hypot(f,s)>0;const run=keys.has('ShiftLeft')||keys.has('ShiftRight');const speed=run?8.2:4.6;if(moving){const len=Math.hypot(f,s);f/=len;s/=len;const angle=cameraYaw;const dx=Math.sin(angle)*f+Math.cos(angle)*s;const dz=-Math.cos(angle)*f+Math.sin(angle)*s;player.position.x+=dx*speed*dt;player.position.z+=dz*speed*dt;heading=Math.atan2(dx,dz);player.rotation.y=heading;walkClock+=dt*(run?13:8)}else walkClock=0;
     if(keys.has('Space')&&player.position.y<=.001)velocityY=7.2;velocityY-=18*dt;player.position.y=Math.max(0,player.position.y+velocityY*dt);if(player.position.y===0)velocityY=0;
     if(keys.has('KeyJ')&&actionTimer<=0){action='attack';actionTimer=.62}
-    if(keys.has('KeyQ')&&actionTimer<=0){action='dodge';actionTimer=.48}
+    if(keys.has('KeyQ')&&actionTimer<=0){action='dodge';actionTimer=.48}\n    if(keys.has('KeyH')&&actionTimer<=0){action='hit';actionTimer=.72}\n    if(keys.has('KeyK')&&actionTimer<=0){action='death';actionTimer=3.2}
     blocking=keys.has('KeyE');crouching=keys.has('KeyC');
     if(actionTimer>0)actionTimer=Math.max(0,actionTimer-dt);else action='idle';
     const stride=moving?Math.sin(walkClock):0;
@@ -124,7 +124,7 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
     arms[0].rotation.x=-stride*.32;arms[1].rotation.x=stride*.28;arms[0].rotation.z=0;arms[1].rotation.z=0;
     if(blocking){arms[0].rotation.x=-1.05;arms[0].rotation.z=-.55;arms[1].rotation.x=-1.1;arms[1].rotation.z=.55}
     if (importedRig) {
-      let state = action === 'attack' ? 'attack' : action === 'dodge' ? 'dodge' : blocking ? 'block' : moving ? (run ? 'run' : 'walk') : player.position.y > .05 ? 'jump' : crouching ? 'crouch' : 'idle';
+      let state = action === 'attack' ? 'attack' : action === 'dodge' ? 'dodge' : action === 'hit' ? 'hit' : action === 'death' ? 'death' : blocking ? 'block' : moving ? (run ? 'run' : 'walk') : player.position.y > .05 ? 'jump' : crouching ? 'crouch' : 'idle';
       if (state !== lastImportedState) { importedRig.play(state); lastImportedState = state; }
       importedRig.mixer.update(dt);
     }
