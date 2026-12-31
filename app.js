@@ -1129,7 +1129,7 @@ if (state.sort === 'plays') {
               <span class="games-kicker">BREED ORIGINAL · RPG DE AÇÃO 3D</span>
               <h3 id="reino-game-title">REINO DOS<br> NOVE INVERNOS</h3>
               <p>Uma guerra entre reinos. Uma guerreira em busca de vingança. Explore as terras geladas de Vargheim no primeiro protótipo jogável de Lin Wei.</p>
-              <div class="games-tags"><span>TERCEIRA PESSOA</span><span>FANTASIA NÓRDICA</span><span>DOIS KATANAS</span></div>
+              <div class="games-tags"><span>TERCEIRA PESSOA</span><span>FANTASIA NÓRDICA</span><span>ESPADA ÚNICA</span></div>
               <a class="games-play" href="games/reino-dos-nove-invernos/index.html">JOGAR AGORA <span>→</span></a>
             </div>
             <div class="games-art" aria-hidden="true"><i class="sun"></i><i class="pine"></i><i class="pine"></i><i class="pine"></i><i class="pine"></i></div>
