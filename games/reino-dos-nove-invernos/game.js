@@ -32,13 +32,48 @@ sun.shadow.mapSize.set(1024,1024);
 sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;
 scene.add(sun);
 
+function proceduralTexture(base, variation, mode = 'grain') {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 19000; i++) {
+    const x = Math.random() * 512, y = Math.random() * 512;
+    const alpha = .025 + Math.random() * .09;
+    ctx.fillStyle = variation.replace('ALPHA', alpha.toFixed(3));
+    if (mode === 'wood') ctx.fillRect(x, y, 1 + Math.random() * 2, 8 + Math.random() * 45);
+    else ctx.fillRect(x, y, 1 + Math.random() * 2, 1 + Math.random() * 2);
+  }
+  if (mode === 'wood') for (let i = 0; i < 24; i++) {
+    ctx.strokeStyle = 'rgba(24,14,10,.12)';
+    ctx.lineWidth = 1 + Math.random() * 2;
+    ctx.beginPath();
+    const y = Math.random() * 512;
+    ctx.moveTo(0, y);
+    ctx.bezierCurveTo(150, y - 8, 340, y + 9, 512, y + Math.random() * 8);
+    ctx.stroke();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
+  return texture;
+}
 const mat = (color, roughness=0.9) => new THREE.MeshStandardMaterial({color,roughness});
-const snowMat=mat(0xe6f0f4), iceMat=new THREE.MeshStandardMaterial({color:0x91bdcf,roughness:.22,metalness:.18,transparent:true,opacity:.86});
+const snowTexture = proceduralTexture('#dce8ed', 'rgba(255,255,255,ALPHA)');
+const woodTexture = proceduralTexture('#725849', 'rgba(24,13,8,ALPHA)', 'wood');
+const snowMat=mat(0xe6f0f4);
+snowMat.map = snowTexture; snowMat.bumpMap = snowTexture; snowMat.bumpScale = .035; snowMat.needsUpdate = true;
+const iceMat=new THREE.MeshStandardMaterial({color:0x91bdcf,roughness:.22,metalness:.18,transparent:true,opacity:.86});
 const darkWood=mat(0x493b35), wood=mat(0x725849), roofMat=mat(0x34424b), pineMat=mat(0x183d3c), pineLight=mat(0x28504b), stoneMat=mat(0x687983);
+wood.map = woodTexture; wood.bumpMap = woodTexture; wood.bumpScale = .055; wood.needsUpdate = true;
+roofMat.map = proceduralTexture('#35444d', 'rgba(220,235,245,ALPHA)'); roofMat.needsUpdate = true;
+stoneMat.map = proceduralTexture('#687983', 'rgba(225,240,250,ALPHA)'); stoneMat.bumpMap = stoneMat.map; stoneMat.bumpScale = .06; stoneMat.needsUpdate = true;
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(220,220),snowMat);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
 
 function box(parent,w,h,d,material,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
-function tree(x,z,s=1){const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(s);const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12,.2,1.6,6),darkWood);trunk.position.y=.8;trunk.castShadow=true;g.add(trunk);for(let i=0;i<3;i++){const c=new THREE.Mesh(new THREE.ConeGeometry(1.05-i*.17,2.15,7),i===1?pineLight:pineMat);c.position.y=1.8+i*.75;c.castShadow=true;g.add(c)}scene.add(g)}
+function tree(x,z,s=1){const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(s);const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12,.2,1.6,6),darkWood);trunk.position.y=.8;trunk.castShadow=true;g.add(trunk);for(let i=0;i<3;i++){const c=new THREE.Mesh(new THREE.ConeGeometry(1.05-i*.17,2.15,7),i===1?pineLight:pineMat);c.position.y=1.8+i*.75;c.castShadow=true;g.add(c);const snowCap=new THREE.Mesh(new THREE.ConeGeometry(.88-i*.15,.62,7),snowMat);snowCap.position.y=2.45+i*.75;snowCap.castShadow=true;g.add(snowCap)}scene.add(g)}
 function cabin(x,z,s=1){const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(s);box(g,5,2.7,4,wood,0,1.35,0);const roof=new THREE.Mesh(new THREE.ConeGeometry(3.8,2.2,4),roofMat);roof.rotation.y=Math.PI/4;roof.position.y=3.55;roof.scale.z=.78;roof.castShadow=true;g.add(roof);box(g,.9,1.7,.12,darkWood,0,.85,2.06);box(g,.8,.65,.15,iceMat,-1.5,1.65,2.08);box(g,.8,.65,.15,iceMat,1.5,1.65,2.08);scene.add(g)}
 // Anel de montanhas para dar profundidade ao vale.
 for(let i=0;i<18;i++){const a=i/18*Math.PI*2;const radius=66+(i%3)*7;const h=15+(i%5)*5;const m=new THREE.Mesh(new THREE.ConeGeometry(10+(i%4)*2,h,5),i%2?snowMat:stoneMat);m.position.set(Math.cos(a)*radius,h/2-2,Math.sin(a)*radius);m.rotation.y=a;m.castShadow=true;scene.add(m)}
@@ -103,6 +138,8 @@ fbxInput?.addEventListener('change', async () => {
     importedRig = await loadMixamoFiles(fbxInput.files, importedRoot, message => { assetStatus.textContent = message; });
     for (const child of [...player.children]) child.visible = false;
     importedRoot.visible = true;
+    fireSlash.group.visible = true;
+    if (importedRig.rightHand) fireSlash.attachTo(importedRig.rightHand);
     if (importedRig.actions.idle) importedRig.play('idle', 0);
     assetStatus.classList.add('is-ready');
   } catch (error) {
