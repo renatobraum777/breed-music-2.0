@@ -1,0 +1,43 @@
+name: BREED MUSIC Pytubefix audio smoke test
+
+on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  audio-only-smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Install Pytubefix
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pytubefix==11.5.0
+          pytubefix -V
+          ffprobe -version
+
+      - name: Test audio-only extraction (no publication)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/breed-audio-test"
+          OUTPUT="$RUNNER_TEMP/breed-audio-test/tk-raps-itachi.m4a"
+          pytubefix -a -f -o "$OUTPUT" "https://www.youtube.com/watch?v=Mqf03wshWmU"
+          test -s "$OUTPUT"
+          ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 "$OUTPUT" | grep -qx audio
+          SIZE="$(stat -c%s "$OUTPUT")"
+          echo "AUDIO_ONLY_EXTRACTION_OK bytes=$SIZE"
+          rm -rf "$RUNNER_TEMP/breed-audio-test"
