@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { loadMixamoFiles } from './asset-loader.js';
+import { createFireSlash } from './fire-slash.js';
 
 const canvas = document.querySelector('#game-canvas');
 const loadingLabel = document.querySelector('#loading-label');
@@ -53,6 +54,7 @@ const snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute('position',new THR
 
 // Lin Wei — personagem provisória estilizada, com roupa de inverno e uma única espada na mão direita.
 const player=new THREE.Group();scene.add(player);player.add(importedRoot);
+const fireSlash = createFireSlash(player);
 const bodyMat=mat(0x263c4c),clothMat=mat(0x101c2a),coatMat=mat(0x263747),skinMat=mat(0xd7b7a1),hairMat=mat(0x171821),leatherMat=mat(0x49352d);
 const metalMat=new THREE.MeshStandardMaterial({color:0xd5e2e9,metalness:.88,roughness:.2});
 const goldMat=new THREE.MeshStandardMaterial({color:0xb58a4d,metalness:.76,roughness:.28});
@@ -116,7 +118,9 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
   if(started){let f=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0);let s=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0);const moving=Math.hypot(f,s)>0;const run=keys.has('ShiftLeft')||keys.has('ShiftRight');const speed=run?8.2:4.6;if(moving){const len=Math.hypot(f,s);f/=len;s/=len;const angle=cameraYaw;const dx=Math.sin(angle)*f+Math.cos(angle)*s;const dz=-Math.cos(angle)*f+Math.sin(angle)*s;player.position.x+=dx*speed*dt;player.position.z+=dz*speed*dt;heading=Math.atan2(dx,dz);player.rotation.y=heading;walkClock+=dt*(run?13:8)}else walkClock=0;
     if(keys.has('Space')&&player.position.y<=.001)velocityY=7.2;velocityY-=18*dt;player.position.y=Math.max(0,player.position.y+velocityY*dt);if(player.position.y===0)velocityY=0;
     if(keys.has('KeyJ')&&actionTimer<=0){action='attack';actionTimer=.62}
-    if(keys.has('KeyQ')&&actionTimer<=0){action='dodge';actionTimer=.48}\n    if(keys.has('KeyH')&&actionTimer<=0){action='hit';actionTimer=.72}\n    if(keys.has('KeyK')&&actionTimer<=0){action='death';actionTimer=3.2}
+    if(keys.has('KeyQ')&&actionTimer<=0){action='dodge';actionTimer=.48}
+    if(keys.has('KeyH')&&actionTimer<=0){action='hit';actionTimer=.72}
+    if(keys.has('KeyK')&&actionTimer<=0){action='death';actionTimer=3.2}
     blocking=keys.has('KeyE');crouching=keys.has('KeyC');
     if(actionTimer>0)actionTimer=Math.max(0,actionTimer-dt);else action='idle';
     const stride=moving?Math.sin(walkClock):0;
@@ -128,7 +132,8 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
       if (state !== lastImportedState) { importedRig.play(state); lastImportedState = state; }
       importedRig.mixer.update(dt);
     }
-    if(action==='attack'){const swing=Math.sin((1-actionTimer/.62)*Math.PI);arms[1].rotation.x=-1.75*swing;arms[1].rotation.z=-.65*swing}
+    if(action==='attack'){const progress=1-actionTimer/.62;const swing=Math.sin(progress*Math.PI);arms[1].rotation.x=-1.75*swing;arms[1].rotation.z=-.65*swing;fireSlash.update(progress,true,t)}
+    else fireSlash.update(0,false,t)
     if(action==='dodge'){player.rotation.z=Math.sin((1-actionTimer/.48)*Math.PI)*.42;player.position.x+=Math.sin(heading)*dt*2.4}
     else player.rotation.z+=(0-player.rotation.z)*Math.min(1,dt*9);
     if(crouching){player.scale.y=.78}else player.scale.y+=(1-player.scale.y)*Math.min(1,dt*8);
