@@ -1013,7 +1013,28 @@ if (state.sort === 'plays') {
           : ''}
 
         ${isStreamReady && !isPublished
-          ? '<p class="admin-muted">Faixa aprovada. O player usará a ponte de áudio local no seu computador. Não é necessário enviar MP3 ao Supabase.</p>'
+          ? '<p class="admin-muted">Faixa aprovada. O player pode usar a fonte automática disponível. Se preferir, você também pode enviar um MP3 manualmente abaixo.</p>'
+          : ''}
+
+        ${isApproved && !isPublished
+          ? `<div class="admin-upload">
+              <small class="admin-muted">
+                Envio manual opcional: use um arquivo de áudio quando a automação não encontrar uma fonte reproduzível para esta música.
+              </small>
+
+              <label class="field-label">Arquivo de áudio (MP3 ou outro formato aceito)</label>
+              <input class="text-field admin-file" type="file" accept="audio/*" data-audio-file="${html(song.id)}">
+
+              <label class="field-label">Origem do arquivo</label>
+              <input class="text-field" data-source-provider="${html(song.id)}" value="Arquivo fornecido pelo usuário">
+
+              <label class="field-label">Referência do ativo (opcional)</label>
+              <input class="text-field" data-source-reference="${html(song.id)}" placeholder="Referência interna do ativo">
+
+              <button class="button-primary" type="button" data-admin-action="publish-audio" data-song-id="${html(song.id)}">Enviar áudio manualmente</button>
+
+              <small class="admin-muted">Limite de 45 MB por arquivo. Formatos aceitos: MP3, MP4/AAC, OGG, WAV, FLAC e WebM.</small>
+            </div>`
           : ''}
       </article>`;
     }).join('');
