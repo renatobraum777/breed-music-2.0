@@ -40,36 +40,62 @@ jobs:
       - name: Verify metadata and direct audio stream for TK RAPS Itachi
         run: |
           node --input-type=module <<'NODE'
-          const videoId = 'Mqf03wshWmU';
           const base = 'http://127.0.0.1:8787';
+          const videos = [
+            { id: 'aqz-KE-bpKQ', name: 'public benchmark Big Buck Bunny' },
+            { id: 'Mqf03wshWmU', name: 'TK RAPS Itachi' }
+          ];
+          const results = [];
 
-          const infoResponse = await fetch(base + '/info?v=' + encodeURIComponent(videoId));
-          console.log('Info HTTP:', infoResponse.status);
-          const infoText = await infoResponse.text();
-          console.log('Info sample:', infoText.slice(0, 1200));
-          if (!infoResponse.ok) throw new Error('ytdlm could not resolve public video metadata/audio formats.');
+          for (const video of videos) {
+            console.log('\\n=== ' + video.name + ' (' + video.id + ') ===');
+            try {
+              const infoResponse = await fetch(base + '/info?v=' + encodeURIComponent(video.id) + '&guest=1');
+              const infoText = await infoResponse.text();
+              console.log('Info HTTP:', infoResponse.status);
+              console.log('Info response:', infoText.slice(0, 700));
+              if (!infoResponse.ok) {
+                results.push({ ...video, stage: 'info', status: infoResponse.status, detail: infoText.slice(0, 300) });
+                continue;
+              }
 
-          const info = JSON.parse(infoText);
-          console.log('Resolved title:', info.title || '(not provided)');
-          console.log('Resolved itag:', info.itag || '(not provided)');
-          console.log('Resolved mime:', info.mimeType || info.mime_type || '(not provided)');
+              const info = JSON.parse(infoText);
+              console.log('Resolved title:', info.title || '(not provided)');
+              console.log('Resolved itag:', info.itag || '(not provided)');
+              console.log('Resolved mime:', info.mimeType || info.mime_type || '(not provided)');
 
-          const streamResponse = await fetch(
-            base + '/stream?v=' + encodeURIComponent(videoId) + '&smooth=1'
-          );
-          console.log('Stream HTTP:', streamResponse.status);
-          console.log('Stream type:', streamResponse.headers.get('content-type'));
-          if (!streamResponse.ok) {
-            const detail = await streamResponse.text();
-            throw new Error('ytdlm stream failed: ' + detail.slice(0, 1200));
+              const streamResponse = await fetch(
+                base + '/stream?v=' + encodeURIComponent(video.id) + '&guest=1&smooth=1'
+              );
+              console.log('Stream HTTP:', streamResponse.status);
+              console.log('Stream type:', streamResponse.headers.get('content-type'));
+              if (!streamResponse.ok) {
+                const detail = await streamResponse.text();
+                results.push({ ...video, stage: 'stream', status: streamResponse.status, detail: detail.slice(0, 300) });
+                continue;
+              }
+
+              const reader = streamResponse.body?.getReader();
+              const first = reader ? await reader.read() : { value: null };
+              const bytes = first.value?.byteLength || 0;
+              try { await reader?.cancel(); } catch {}
+              if (bytes < 1) {
+                results.push({ ...video, stage: 'bytes', status: 0, detail: 'empty stream' });
+                continue;
+              }
+
+              console.log('PASS: received ' + bytes + ' audio bytes in memory; no file saved.');
+              results.push({ ...video, stage: 'pass', status: 200, bytes });
+            } catch (error) {
+              results.push({ ...video, stage: 'exception', status: 0, detail: String(error) });
+            }
           }
 
-          const reader = streamResponse.body?.getReader();
-          const first = reader ? await reader.read() : { value: null };
-          const bytes = first.value?.byteLength || 0;
-          try { await reader?.cancel(); } catch {}
-          if (bytes < 1) throw new Error('No audio bytes received from ytdlm.');
-          console.log('PASS: ytdlm returned ' + bytes + ' audio bytes in memory; no audio file was created.');
+          console.log('\\nSUMMARY:', JSON.stringify(results, null, 2));
+          if (!results.some(result => result.id === 'Mqf03wshWmU' && result.stage === 'pass')) {
+            console.error('Itachi audio did not pass. The benchmark result helps distinguish a video-level restriction from server egress restrictions.');
+            process.exit(1);
+          }
           NODE
       - name: Show gateway diagnostics
         if: always()
