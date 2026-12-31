@@ -1,52 +1,154 @@
-// Efeitos sonoros procedurais do protótipo. Não depende de arquivos externos.
+// Camadas sonoras procedurais para o protótipo. Preparado para substituir por gravações finais licenciadas.
 export function createGameAudio() {
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-  let context = null, master = null, ambience = null, ambienceGain = null;
-  let enabled = true, lastStep = 0, lastBreath = 0;
+  let context = null, master = null, ambienceGain = null;
+  let enabled = true, lastStep = 0, lastBreath = 0, lastMetal = 0;
   const ensure = async () => {
     if (!AudioContextClass) return null;
     if (!context) {
       context = new AudioContextClass();
-      master = context.createGain(); master.gain.value = .42; master.connect(context.destination);
-      const buffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
+      master = context.createGain();
+      master.gain.value = .52;
+      master.connect(context.destination);
+      const length = context.sampleRate * 4;
+      const buffer = context.createBuffer(1, length, context.sampleRate);
       const data = buffer.getChannelData(0);
-      for (let i=0;i<data.length;i++) data[i] = (Math.random()*2-1) * .22;
-      ambience = context.createBufferSource(); ambience.buffer = buffer; ambience.loop = true;
-      const filter = context.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 380;
-      ambienceGain = context.createGain(); ambienceGain.gain.value = .018;
-      ambience.connect(filter); filter.connect(ambienceGain); ambienceGain.connect(master); ambience.start();
+      let low = 0;
+      for (let i = 0; i < length; i++) {
+        low = low * .985 + (Math.random() * 2 - 1) * .015;
+        data[i] = low * .8 + (Math.random() * 2 - 1) * .08;
+      }
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      const filter = context.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 460;
+      ambienceGain = context.createGain();
+      ambienceGain.gain.value = .012;
+      source.connect(filter);
+      filter.connect(ambienceGain);
+      ambienceGain.connect(master);
+      source.start();
     }
     if (context.state === 'suspended') await context.resume();
     return context;
   };
-  const tone = (frequency, duration, type='sine', volume=.12, endFrequency=frequency) => {
-    if (!enabled || !context) return;
-    const now=context.currentTime, osc=context.createOscillator(), gain=context.createGain();
-    osc.type=type; osc.frequency.setValueAtTime(frequency,now); osc.frequency.exponentialRampToValueAtTime(Math.max(20,endFrequency),now+duration);
-    gain.gain.setValueAtTime(.0001,now); gain.gain.exponentialRampToValueAtTime(volume,now+.012); gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
-    osc.connect(gain);gain.connect(master);osc.start(now);osc.stop(now+duration+.03);
+  const envelope = (gain, now, peak, duration, attack = .012) => {
+    gain.gain.setValueAtTime(.0001, now);
+    gain.gain.exponentialRampToValueAtTime(Math.max(.0002, peak), now + attack);
+    gain.gain.exponentialRampToValueAtTime(.0001, now + duration);
   };
-  const noise = (duration=.12, volume=.1, filterFrequency=900) => {
+  const tone = (frequency, duration, type = 'sine', volume = .1, endFrequency = frequency, delay = 0) => {
     if (!enabled || !context) return;
-    const now=context.currentTime, length=Math.ceil(context.sampleRate*duration), buffer=context.createBuffer(1,length,context.sampleRate), data=buffer.getChannelData(0);
-    for(let i=0;i<length;i++) data[i]=(Math.random()*2-1)*(1-i/length);
-    const source=context.createBufferSource(), filter=context.createBiquadFilter(), gain=context.createGain();
-    source.buffer=buffer;filter.type='lowpass';filter.frequency.value=filterFrequency;gain.gain.setValueAtTime(volume,now);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
-    source.connect(filter);filter.connect(gain);gain.connect(master);source.start(now);
+    const now = context.currentTime + delay;
+    const osc = context.createOscillator();
+    const gain = context.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(Math.max(20, frequency), now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFrequency), now + duration);
+    envelope(gain, now, volume, duration);
+    osc.connect(gain);
+    gain.connect(master);
+    osc.start(now);
+    osc.stop(now + duration + .04);
+  };
+  const noise = (duration = .12, volume = .1, cutoff = 1000, type = 'lowpass', delay = 0) => {
+    if (!enabled || !context) return;
+    const now = context.currentTime + delay;
+    const length = Math.max(1, Math.ceil(context.sampleRate * duration));
+    const buffer = context.createBuffer(1, length, context.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) {
+      const fade = Math.pow(1 - i / length, 1.35);
+      data[i] = (Math.random() * 2 - 1) * fade;
+    }
+    const source = context.createBufferSource();
+    const filter = context.createBiquadFilter();
+    const gain = context.createGain();
+    source.buffer = buffer;
+    filter.type = type;
+    filter.frequency.setValueAtTime(cutoff, now);
+    envelope(gain, now, volume, duration, .004);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(master);
+    source.start(now);
+  };
+  const metalRing = (strength = 1) => {
+    const now = context?.currentTime || 0;
+    if (!context || now - lastMetal < .08) return;
+    lastMetal = now;
+    tone(1180, .34, 'sine', .045 * strength, 710);
+    tone(1860, .22, 'sine', .025 * strength, 1320, .008);
+    tone(620, .28, 'triangle', .035 * strength, 390, .012);
   };
   return {
-    async start(){await ensure()},
-    setEnabled(value){enabled=!!value;if(ambienceGain)ambienceGain.gain.setTargetAtTime(enabled ? 0.018 : 0,context.currentTime,.12)},
-    step(running=false){if(!context||!enabled)return;const now=context.currentTime;if(now-lastStep<(running?.25:.38))return;lastStep=now;noise(.075,running?.11:.075,520);tone(running?105:82,.07,'triangle',.035,running?68:52)},
-    breath(running=false){if(!context||!enabled)return;const now=context.currentTime;if(now-lastBreath<(running?1.15:2.8))return;lastBreath=now;noise(running?.34:.48,running?.045:.025, running?720:520);tone(running?92:68,running?.28:.42,'sine',.018,running?58:44)},
-    hurt(){noise(.24,.12,680);tone(118,.32,'triangle',.075,52)},
-    jump(){tone(170,.2,'sine',.1,420);noise(.08,.035,1300)},
-    dodge(){noise(.22,.1,1700);tone(240,.18,'sawtooth',.035,90)},
-    swing(){noise(.28,.13,2400);tone(520,.22,'sawtooth',.045,160)},
-    impact(){noise(.16,.18,460);tone(88,.22,'triangle',.12,42)},
-    block(){tone(740,.12,'square',.055,360);noise(.07,.08,3200)},
-    fire(){tone(130,.34,'sawtooth',.07,620);noise(.2,.08,1100)},
-    death(){tone(180,.8,'sine',.12,48);noise(.5,.07,300)},
-    dispose(){if(context)context.close()}
+    async start() { await ensure(); },
+    setEnabled(value) {
+      enabled = !!value;
+      if (ambienceGain && context) ambienceGain.gain.setTargetAtTime(enabled ? .012 : 0, context.currentTime, .16);
+    },
+    step(running = false) {
+      if (!context || !enabled) return;
+      const now = context.currentTime;
+      if (now - lastStep < (running ? .27 : .42)) return;
+      lastStep = now;
+      // Crunch de neve + impacto grave de bota, com pequenas variações de timbre.
+      noise(running ? .16 : .13, running ? .105 : .075, running ? 1050 : 760);
+      noise(.08, .025, 240, 'lowpass', .012);
+      tone(running ? 112 : 86, .09, 'triangle', .045, running ? 58 : 48, .006);
+    },
+    breath(running = false) {
+      if (!context || !enabled) return;
+      const now = context.currentTime;
+      if (now - lastBreath < (running ? 1.05 : 3.1)) return;
+      lastBreath = now;
+      noise(running ? .42 : .62, running ? .052 : .027, running ? 920 : 620);
+      tone(running ? 104 : 74, running ? .34 : .52, 'sine', .016, running ? 61 : 48);
+    },
+    hurt() {
+      noise(.28, .13, 760);
+      tone(142, .34, 'sawtooth', .035, 58);
+      tone(74, .24, 'triangle', .085, 42, .025);
+    },
+    jump() {
+      noise(.12, .045, 1500);
+      tone(178, .24, 'sine', .09, 390);
+    },
+    land() {
+      noise(.19, .15, 680);
+      tone(74, .2, 'triangle', .095, 38);
+    },
+    dodge() {
+      noise(.25, .105, 2100);
+      noise(.16, .035, 4200);
+      tone(270, .2, 'sawtooth', .035, 82);
+    },
+    swing() {
+      noise(.24, .115, 2900);
+      noise(.16, .04, 5200, 'highpass', .018);
+      tone(480, .2, 'sawtooth', .04, 145);
+    },
+    impact() {
+      noise(.2, .19, 560);
+      tone(92, .25, 'triangle', .14, 39);
+      tone(48, .32, 'sine', .08, 28, .012);
+    },
+    block() {
+      metalRing(.8);
+      noise(.09, .065, 3600, 'highpass');
+    },
+    fire() {
+      noise(.28, .075, 1450);
+      tone(118, .42, 'sawtooth', .055, 680);
+      tone(54, .3, 'sine', .035, 95, .025);
+    },
+    death() {
+      tone(176, .95, 'sine', .11, 38);
+      noise(.62, .075, 380);
+      tone(52, .75, 'triangle', .06, 26, .12);
+    },
+    dispose() { if (context) context.close(); }
   };
 }
