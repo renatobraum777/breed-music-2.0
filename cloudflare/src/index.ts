@@ -647,19 +647,29 @@ async function syncChannels(env: Env) {
    ========================================================= */
 
 
+// Prioriza as instâncias que estavam respondendo ao endpoint /streams em uma
+// verificação pública recente; as demais vêm da lista oficial de instâncias Piped.
 const DEFAULT_PIPED_API_URLS = [
+  'https://pipedapi.ducks.party',
+  'https://api.piped.private.coffee',
   'https://pipedapi.kavin.rocks',
   'https://pipedapi.leptons.xyz',
   'https://pipedapi.nosebs.ru',
   'https://pipedapi.adminforge.de',
   'https://api.piped.yt',
   'https://pipedapi.drgns.space',
-  'https://api.piped.private.coffee'
+  'https://pipedapi.owo.si',
+  'https://piped-api.privacy.com.de',
+  'https://piped-api.codespace.cz',
+  'https://pipedapi.reallyaweso.me',
+  'https://pipedapi.orangenet.cc'
 ];
 
 const TRUSTED_PIPED_MEDIA_SUFFIXES = [
   'kavin.rocks', 'leptons.xyz', 'nosebs.ru', 'adminforge.de',
-  'piped.yt', 'drgns.space', 'private.coffee', 'googlevideo.com'
+  'piped.yt', 'drgns.space', 'private.coffee', 'ducks.party',
+  'owo.si', 'privacy.com.de', 'codespace.cz', 'reallyaweso.me',
+  'orangenet.cc', 'googlevideo.com'
 ];
 
 function isTrustedPipedMediaUrl(value: string): boolean {
