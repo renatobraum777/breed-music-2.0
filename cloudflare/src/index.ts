@@ -1009,7 +1009,9 @@ async function createArtist(
     youtube_channel_url: channelInput || null,
     audio_permission_status: activate ? 'written_confirmed' : 'pending_written',
     is_active: activate,
-    auto_publish: autoPublish
+    auto_publish: autoPublish,
+    youtube_backfill_complete: false,
+    youtube_backfill_page_token: null
   };
 
   const response = await dbRequest(
@@ -1018,7 +1020,7 @@ async function createArtist(
     {
       method: 'POST',
       headers: {
-        prefer: 'return=representation,resolution=ignore-duplicates'
+        prefer: 'return=representation,resolution=merge-duplicates'
       },
       body: JSON.stringify(payload)
     }
