@@ -83,7 +83,7 @@ function corsHeaders(env: Env): HeadersInit {
     'access-control-allow-methods': 'GET,POST,OPTIONS,HEAD',
     'access-control-allow-headers': 'content-type,authorization,range,if-none-match',
     'access-control-expose-headers':
-      'content-range,accept-ranges,content-length,content-type,etag',
+      'content-range,accept-ranges,content-length,content-type,etag,x-breed-audio-source,x-breed-audio-instance',
     'vary': 'origin'
   };
 }
@@ -809,6 +809,7 @@ async function streamYouTubeAudio(request: Request, env: Env, videoId: string): 
   responseHeaders.set('content-type', resolved.mimeType);
   responseHeaders.set('cache-control', 'no-store');
   responseHeaders.set('x-breed-audio-source', 'piped');
+  responseHeaders.set('x-breed-audio-instance', resolved.provider);
 
   return new Response(request.method === 'HEAD' ? null : resolved.response.body, {
     status: resolved.response.status,
@@ -1174,7 +1175,7 @@ async function createManualSong(request: Request, env: Env) {
     }>;
   };
   try {
-    videoData = await youtube(env, 'videos', {
+    videoData = await youtube<typeof videoData>(env, 'videos', {
       part: 'snippet,contentDetails,statistics',
       id: videoId
     });
