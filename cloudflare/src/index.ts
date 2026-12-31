@@ -945,12 +945,13 @@ async function createManualSong(request: Request, env: Env) {
 
   const existingResponse = await dbRequest(
     env,
-    'songs?select=id,title,artist_id,status&source_video_id=eq.' +
+    'songs?select=id,title,artist_id,status,audio_object_key&source_video_id=eq.' +
       encodeURIComponent(videoId) + '&limit=1'
   );
   if (!existingResponse.ok) return json({ error: 'Não foi possível verificar se a música já existe.' }, 502);
   const existing = await existingResponse.json() as Array<{
     id: string; title: string; artist_id: string; status: string;
+    audio_object_key: string | null;
   }>;
   if (existing[0]) {
     if (existing[0].artist_id !== artistId) {
@@ -966,7 +967,12 @@ async function createManualSong(request: Request, env: Env) {
       {
         method: 'PATCH',
         headers: { prefer: 'return=representation' },
-        body: JSON.stringify({ status: 'approved', rights_approved: true })
+        body: JSON.stringify({
+          status: existing[0].audio_object_key || existing[0].status === 'published'
+            ? 'published'
+            : 'approved',
+          rights_approved: true
+        })
       }
     );
     if (!existingUpdate.ok) {
