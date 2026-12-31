@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#08111b">
+  <title>Reino dos Nove Invernos — Protótipo</title>
+  <link rel="stylesheet" href="./game.css">
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}
+  </script>
+  <script type="module" src="./game.js"></script>
+</head>
+<body>
+  <main id="game-shell">
+    <canvas id="game-canvas" aria-label="Protótipo 3D de Reino dos Nove Invernos"></canvas>
+    <header class="game-topbar">
+      <a class="back-link" href="../../index.html" aria-label="Voltar ao Breed Music">← BREED MUSIC</a>
+      <div class="game-brand"><span>BREED ORIGINAL</span><strong>REINO DOS NOVE INVERNOS</strong></div>
+      <button id="fullscreen-button" class="small-button" type="button">TELA CHEIA ⛶</button>
+    </header>
+    <section class="hud" aria-label="Informações do protótipo">
+      <div class="character-name"><span>PROTAGONISTA</span><strong>LIN WEI</strong><small>VARGHEIM · DUAS LÂMINAS</small></div>
+      <div class="health"><span>VITALIDADE</span><div><i></i></div></div>
+      <div class="region-label">VALE DO INVERNO</div>
+    </section>
+    <section id="start-screen" class="start-screen">
+      <div class="start-panel">
+        <span class="eyebrow">PRIMEIRO PROTÓTIPO JOGÁVEL</span>
+        <h1>REINO DOS<br><em>NOVE INVERNOS</em></h1>
+        <p>Uma jornada começa nas terras geladas de Vargheim.</p>
+        <div class="prototype-note"><b>Prévia de desenvolvimento</b><span>A personagem provisória será substituída pelo modelo FBX da Lin Wei depois da preparação do esqueleto e das animações.</span></div>
+        <button id="start-button" class="start-button" type="button">ENTRAR NO VALE <span>→</span></button>
+        <small>PROTÓTIPO · VERSÃO 0.1</small>
+      </div>
+    </section>
+    <aside class="controls-hint"><b>CONTROLES</b><span>W A S D · Mover</span><span>SHIFT · Correr</span><span>ESPAÇO · Saltar</span><span>MOUSE · Girar câmera</span></aside>
+    <div id="loading-label" class="loading-label">Preparando o Vale do Inverno…</div>
+  </main>
+</body>
+</html>
