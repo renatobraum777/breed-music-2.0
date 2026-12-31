@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { loadMixamoFiles } from './asset-loader.js';
 import { createFireSlash } from './fire-slash.js';
+import { createGameAudio } from './audio.js';
+import { createLinWeiVoice } from './lin-wei-voice.js';
 
 const canvas = document.querySelector('#game-canvas');
 const loadingLabel = document.querySelector('#loading-label');
@@ -8,6 +10,9 @@ const startScreen = document.querySelector('#start-screen');
 const startButton = document.querySelector('#start-button');
 const fbxInput = document.querySelector('#fbx-files');
 const assetStatus = document.querySelector('#asset-status');
+const audio = createGameAudio();
+const voiceCaption = document.querySelector('#voice-caption');
+const linWeiVoice = createLinWeiVoice(text => { if (voiceCaption) { voiceCaption.textContent = text; voiceCaption.classList.add('visible'); clearTimeout(voiceCaption._timer); voiceCaption._timer = setTimeout(() => voiceCaption.classList.remove('visible'), 1900); } });
 const importedRoot = new THREE.Group();
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bb9ca);
@@ -142,7 +147,7 @@ addEventListener('keyup',e=>keys.delete(e.code));
 canvas.addEventListener('pointerdown',e=>{dragging=true;lastPointerX=e.clientX;canvas.setPointerCapture(e.pointerId)});
 canvas.addEventListener('pointerup',()=>dragging=false);
 canvas.addEventListener('pointermove',e=>{if(!dragging||!started)return;cameraYaw-=(e.clientX-lastPointerX)*.006;lastPointerX=e.clientX});
-startButton.addEventListener('click',()=>{started=true;startScreen.classList.add('hidden');loadingLabel.textContent='WASD mover · SHIFT correr · J atacar · Q esquivar · E defender · C agachar'});
+startButton.addEventListener('click',()=>{started=true;startScreen.classList.add('hidden');audio.start();loadingLabel.textContent='WASD mover · SHIFT correr · J atacar · Q esquivar · E defender · C agachar'});
 fbxInput?.addEventListener('change', async () => {
   if (!fbxInput.files?.length) return;
   try {
@@ -164,13 +169,13 @@ document.querySelector('#fullscreen-button').addEventListener('click',()=>{if(!d
 const clock=new THREE.Clock();
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);const t=clock.elapsedTime;
   const p=snow.geometry.attributes.position;for(let i=0;i<snowCount;i++){let y=p.array[i*3+1]-dt*(1.8+(i%5)*.22);if(y<0)y=34;p.array[i*3+1]=y;p.array[i*3]+=Math.sin(t+i)*dt*.12}p.needsUpdate=true;
-  if(started){let f=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0);let s=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0);const moving=Math.hypot(f,s)>0;const run=keys.has('ShiftLeft')||keys.has('ShiftRight');const speed=run?8.2:4.6;if(moving){const len=Math.hypot(f,s);f/=len;s/=len;const angle=cameraYaw;const dx=Math.sin(angle)*f+Math.cos(angle)*s;const dz=-Math.cos(angle)*f+Math.sin(angle)*s;player.position.x+=dx*speed*dt;player.position.z+=dz*speed*dt;heading=Math.atan2(dx,dz);player.rotation.y=heading;walkClock+=dt*(run?13:8)}else walkClock=0;
-    if(keys.has('Space')&&player.position.y<=.001)velocityY=7.2;velocityY-=18*dt;player.position.y=Math.max(0,player.position.y+velocityY*dt);if(player.position.y===0)velocityY=0;
-    if(keys.has('KeyJ')&&actionTimer<=0){action='attack';actionTimer=.62}
-    if(keys.has('KeyQ')&&actionTimer<=0){action='dodge';actionTimer=.48}
-    if(keys.has('KeyH')&&actionTimer<=0){action='hit';actionTimer=.72}
-    if(keys.has('KeyK')&&actionTimer<=0){action='death';actionTimer=3.2}
-    blocking=keys.has('KeyE');crouching=keys.has('KeyC');
+  if(started){let f=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0);let s=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0);const moving=Math.hypot(f,s)>0;const run=keys.has('ShiftLeft')||keys.has('ShiftRight');const speed=run?8.2:4.6;if(moving){audio.step(run);const len=Math.hypot(f,s);f/=len;s/=len;const angle=cameraYaw;const dx=Math.sin(angle)*f+Math.cos(angle)*s;const dz=-Math.cos(angle)*f+Math.sin(angle)*s;player.position.x+=dx*speed*dt;player.position.z+=dz*speed*dt;heading=Math.atan2(dx,dz);player.rotation.y=heading;walkClock+=dt*(run?13:8)}else walkClock=0;
+    if(keys.has('Space')&&player.position.y<=.001){velocityY=7.2;audio.jump();}velocityY-=18*dt;player.position.y=Math.max(0,player.position.y+velocityY*dt);if(player.position.y===0)velocityY=0;
+    if(keys.has('KeyJ')&&actionTimer<=0){action='attack';actionTimer=.62;audio.swing();audio.fire();linWeiVoice.speak('attack')}
+    if(keys.has('KeyQ')&&actionTimer<=0){action='dodge';actionTimer=.48;audio.dodge();linWeiVoice.speak('dodge')}
+    if(keys.has('KeyH')&&actionTimer<=0){action='hit';actionTimer=.72;audio.impact();linWeiVoice.speak('hit')}
+    if(keys.has('KeyK')&&actionTimer<=0){action='death';actionTimer=3.2;audio.death();linWeiVoice.speak('death')}
+    const wasBlocking=blocking;blocking=keys.has('KeyE');crouching=keys.has('KeyC');if(blocking&&!wasBlocking){audio.block();linWeiVoice.speak('block')}
     if(actionTimer>0)actionTimer=Math.max(0,actionTimer-dt);else action='idle';
     const stride=moving?Math.sin(walkClock):0;
     legs[0].rotation.x=stride*(run ? 0.78 : 0.48);legs[1].rotation.x=-stride*(run ? 0.78 : 0.48);
