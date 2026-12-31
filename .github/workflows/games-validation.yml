@@ -1,6 +1,11 @@
 name: Reino dos Nove Invernos prototype validation
 
 on:
+  push:
+    branches: [feature/reino-dos-nove-invernos-prototype]
+    paths:
+      - 'games/reino-dos-nove-invernos/**'
+      - '.github/workflows/games-validation.yml'
   pull_request:
     branches: [main]
     paths:
