@@ -112,9 +112,19 @@ Consulte `QA_REPORT.md` para os testes realizados e as integrações que ainda d
 ## Adicionar artistas e músicas pelo próprio BREED MUSIC
 
 1. Abra **Gestão** no site e conecte com o token administrativo.
-2. Em **Adicionar artista**, informe o nome e o link do canal oficial. Marque a confirmação de autorização. Opcionalmente, habilite a aprovação automática de novos lançamentos musicais encontrados nesse canal.
+2. Em **Adicionar artista**, informe o nome e cole o link do canal oficial. Confirme a autorização. Opcionalmente, habilite a aprovação automática dos próximos lançamentos musicais encontrados nesse canal.
 3. O site cadastra o artista e faz uma primeira sincronização do canal.
-4. Para adicionar uma música específica, escolha o artista, cole o link do vídeo e confirme que a faixa está autorizada. O Worker consulta os metadados e cadastra a faixa sem exigir upload de MP3.
-5. Faixas aprovadas podem ser tocadas pelo player HTML5 através do resolvedor externo Piped. O Worker consulta instâncias documentadas, escolhe um fluxo de áudio e o transmite sem armazenar o arquivo no Supabase. Instâncias públicas podem ficar indisponíveis; o streaming precisa ser validado no ambiente publicado antes de ser considerado confiável.
+4. Para adicionar uma música específica, escolha o artista, cole o link do vídeo e confirme a autorização daquela faixa. O Worker busca título, capa, data e duração pela YouTube Data API; não é necessário enviar MP3.
+5. Faixas aprovadas aparecem no catálogo. Quando não há um arquivo armazenado, o player pode usar a ponte local do ytdlm no computador que está executando o Breed Music.
 
-A integração externa é uma tentativa de streaming, não uma garantia de que todos os vídeos estarão sempre acessíveis. O catálogo mantém a aprovação e a confirmação de autorização como pré-requisitos para resolver o áudio.
+## Ponte local de áudio (Windows)
+
+O YouTube respondeu `LOGIN_REQUIRED` às requisições feitas pelos servidores de teste do GitHub Actions, inclusive para um vídeo público de benchmark. Por isso, a extração por serviços de datacenter não foi considerada confiável. A ponte local executa o gateway ytdlm no próprio computador do usuário, usando sua conexão residencial normal.
+
+Para instalar, execute `tools/audio-bridge/Instalar-BREED-Audio-Bridge.bat`. O instalador baixa Node.js portátil para a pasta do usuário, instala `@ytdlm/ytdlm`, inicia o gateway em `127.0.0.1:8787) e testa a faixa Itachi lendo alguns bytes em memória. Ele não cria arquivos MP3, não envia áudio ao Supabase e só adiciona a inicialização automática do Windows se o teste passar.
+
+O player faz uma verificação de saúde em `http://127.0.0.1:8787/health` e depois transmite pelo endpoint `/stream`. Na primeira reprodução, o Chrome pode pedir permissão de acesso à rede local/loopback; conceda a permissão ao site BREED MUSIC. O gateway escuta somente em loopback, e o CORS é limitado à origem configurada do site.
+
+**Limitações:** o computador precisa estar ligado, conectado à internet e com a ponte em execução. Se o YouTube também responder `LOGIN_REQUIRED` na conexão residencial, essa faixa não poderá tocar por essa fonte; o instalador informa a falha e não marca o teste como concluído. A ponte local é uma experiência de streaming e não garante que todos os vídeos estejam disponíveis.
+
+As confirmações de autorização do artista e da faixa continuam obrigatórias antes de liberar o streaming no catálogo.
