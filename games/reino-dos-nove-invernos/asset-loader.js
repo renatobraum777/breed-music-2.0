@@ -69,31 +69,40 @@ function addSword(hand, side = 'right') {
 export async function loadMixamoFiles(fileList, target, onStatus = () => {}) {
   const files = [...fileList].filter(file => file.name.toLowerCase().endsWith('.fbx'));
   if (!files.length) throw new Error('Selecione arquivos FBX do Mixamo.');
-  const parsed = [];
-  for (let i=0;i<files.length;i++) {
-    onStatus('Lendo ' + files[i].name + ' (' + (i+1) + '/' + files.length + ')…');
-    const buffer = await files[i].arrayBuffer();
-    const root = loader.parse(buffer, '');
-    parsed.push({file:files[i], root, key:keyForFile(files[i].name)});
+
+  // Carrega primeiro o Idle como malha/esqueleto-base. Os demais FBX são
+  // processados um por vez para evitar manter 16 personagens completos na memória.
+  const baseFileIndex = files.findIndex(file => keyForFile(file.name) === 'idle');
+  const orderedFiles = [...files];
+  if (baseFileIndex > 0) orderedFiles.unshift(orderedFiles.splice(baseFileIndex, 1)[0]);
+  const baseFile = orderedFiles[0];
+  onStatus('Lendo personagem-base: ' + baseFile.name + '…');
+  const baseBuffer = await baseFile.arrayBuffer();
+  const baseRoot = loader.parse(baseBuffer, '');
+  const hasSkinnedMesh = root => {
+    let found = false;
+    root.traverse(object => { if (object.isSkinnedMesh && object.skeleton) found = true; });
+    return found;
+  };
+  if (!hasSkinnedMesh(baseRoot)) {
+    baseRoot.traverse(object => {
+      if (object.geometry) object.geometry.dispose();
+      if (object.material) (Array.isArray(object.material) ? object.material : [object.material]).forEach(material => {
+        for (const value of Object.values(material)) if (value && value.isTexture) value.dispose();
+        material.dispose();
+      });
+    });
+    throw new Error('O FBX ' + baseFile.name + ' não contém malha com esqueleto (SkinnedMesh). Exporte o personagem com Skin habilitado.');
   }
 
-  const baseIndex = parsed.findIndex(item => item.key === 'idle');
-  let base = parsed.splice(baseIndex >= 0 ? baseIndex : 0, 1)[0];
-  const hasSkinnedMesh = root => { let found = false; root.traverse(object => { if (object.isSkinnedMesh && object.skeleton) found = true; }); return found; };
-  if (!hasSkinnedMesh(base.root)) {
-    const riggedIndex = parsed.findIndex(item => hasSkinnedMesh(item.root));
-    if (riggedIndex < 0) throw new Error('Nenhum FBX selecionado contém personagem com malha e esqueleto. Exporte novamente do Mixamo com Skin habilitado.');
-    parsed.push(base);
-    base = parsed.splice(riggedIndex, 1)[0];
-  }
-  const box = new THREE.Box3().setFromObject(base.root);
+  const box = new THREE.Box3().setFromObject(baseRoot);
   const size = new THREE.Vector3();
   box.getSize(size);
   if (!Number.isFinite(size.y) || size.y < .2) throw new Error('O FBX escolhido não contém uma malha 3D válida.');
   const scale = 2.25 / size.y;
-  base.root.scale.setScalar(scale);
-  base.root.position.y = -box.min.y * scale;
-  base.root.traverse(object => {
+  baseRoot.scale.setScalar(scale);
+  baseRoot.position.y = -box.min.y * scale;
+  baseRoot.traverse(object => {
     if (object.isMesh) {
       object.castShadow = true;
       object.receiveShadow = true;
@@ -104,38 +113,63 @@ export async function loadMixamoFiles(fileList, target, onStatus = () => {}) {
     }
   });
 
-  const mixer = new THREE.AnimationMixer(base.root);
+  const mixer = new THREE.AnimationMixer(baseRoot);
   const actions = {};
-  const all = [base, ...parsed];
-  for (const item of all) {
-    const clips = item.root.animations || [];
-    if (!clips.length) continue;
-    const key = item.key || keyForFile(clips[0].name);
-    if (!key || actions[key]) continue;
-    const clip = clips[0].clone();
-    // Descarta tracks que não encontram um osso/propriedade no esqueleto base.
+  const addClip = (clipSource, key, fileName) => {
+    if (!key || actions[key] || !clipSource) return;
+    const clip = clipSource.clone();
     clip.tracks = clip.tracks.filter(track => {
       try {
-        const parsed = THREE.PropertyBinding.parseTrackName(track.name);
-        return !!THREE.PropertyBinding.findNode(base.root, parsed.nodeName);
+        const parsedTrack = THREE.PropertyBinding.parseTrackName(track.name);
+        return !!THREE.PropertyBinding.findNode(baseRoot, parsedTrack.nodeName);
       } catch { return false; }
     });
-    if (!clip.tracks.length) { onStatus('Animação ignorada por incompatibilidade de esqueleto: ' + item.file.name); continue; }
+    if (!clip.tracks.length) {
+      onStatus('Animação incompatível com o esqueleto-base: ' + fileName);
+      return;
+    }
     clip.name = key;
-    actions[key] = mixer.clipAction(clip, base.root);
-    if (['attack','hit','death'].includes(key)) { actions[key].setLoop(THREE.LoopOnce, 1); actions[key].clampWhenFinished = true; }
+    actions[key] = mixer.clipAction(clip, baseRoot);
+    if (['attack','hit','death'].includes(key)) {
+      actions[key].setLoop(THREE.LoopOnce, 1);
+      actions[key].clampWhenFinished = true;
+    }
+    onStatus('Animação integrada: ' + key + ' (' + clip.tracks.length + ' canais)');
+  };
+
+  const baseKey = keyForFile(baseFile.name);
+  if (baseRoot.animations?.length) addClip(baseRoot.animations[0], baseKey, baseFile.name);
+  const baseBoneCount = (() => { let count = 0; baseRoot.traverse(object => { if (object.isBone) count++; }); return count; })();
+
+  for (let i = 1; i < orderedFiles.length; i++) {
+    const file = orderedFiles[i];
+    const key = keyForFile(file.name);
+    if (!key || actions[key]) continue;
+    onStatus('Lendo animação ' + file.name + ' (' + (i + 1) + '/' + orderedFiles.length + ')…');
+    const buffer = await file.arrayBuffer();
+    const temporaryRoot = loader.parse(buffer, '');
+    const sourceClip = temporaryRoot.animations?.[0];
+    if (sourceClip) addClip(sourceClip, key, file.name);
+    else onStatus('Nenhum clipe de animação encontrado em ' + file.name);
+    temporaryRoot.traverse(object => {
+      if (object.geometry) object.geometry.dispose();
+      if (object.material) (Array.isArray(object.material) ? object.material : [object.material]).forEach(material => {
+        for (const value of Object.values(material)) if (value && value.isTexture) value.dispose();
+        material.dispose();
+      });
+    });
   }
+
   target.clear();
-  target.add(base.root);
-  const rightHand = findHand(base.root, 'right');
-  const leftHand = findHand(base.root, 'left');
+  target.add(baseRoot);
+  const rightHand = findHand(baseRoot, 'right');
+  const leftHand = findHand(baseRoot, 'left');
   const rightSword = rightHand ? addSword(rightHand, 'right') : null;
   const leftSword = leftHand ? addSword(leftHand, 'left') : null;
   let current = null;
   const play = (key, fade = .2) => {
     const next = actions[key] || actions.idle;
     if (!next || next === current) return;
-    // Para estados de ação, o clipe reinicia; transições suaves evitam cortes secos.
     next.enabled = true;
     next.reset();
     next.setEffectiveTimeScale(1);
@@ -145,6 +179,8 @@ export async function loadMixamoFiles(fileList, target, onStatus = () => {}) {
     current = next;
   };
   play(actions.idle ? 'idle' : Object.keys(actions)[0], 0);
-  onStatus('Lin Wei carregada · ' + Object.keys(actions).length + ' animações reconhecidas' + (rightHand ? (leftHand ? ' · duas katanas ligadas às mãos' : ' · katana ligada à mão direita; mão esquerda não encontrada') : ' · osso da mão direita não encontrado'));
-  return {mixer, actions, play, swords:{right:rightSword,left:leftSword}, root:base.root, rightHand, leftHand, hasRightHand:!!rightHand, hasLeftHand:!!leftHand, availableStates:Object.keys(actions)};
+  const states = Object.keys(actions);
+  onStatus('Modelo carregado · ' + baseBoneCount + ' ossos · ' + states.length + ' animações válidas' +
+    (rightHand ? (leftHand ? ' · duas katanas ligadas às mãos' : ' · katana direita; mão esquerda não encontrada') : ' · mão direita não encontrada'));
+  return {mixer, actions, play, swords:{right:rightSword,left:leftSword}, root:baseRoot, rightHand, leftHand, hasRightHand:!!rightHand, hasLeftHand:!!leftHand, availableStates:states, boneCount:baseBoneCount};
 }
