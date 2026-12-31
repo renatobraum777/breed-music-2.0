@@ -1,0 +1,78 @@
+name: BREED MUSIC ytdlm audio smoke test
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/ytdlm-audio-smoke-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ytdlm-audio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install ytdlm
+        run: |
+          npm install --no-save @ytdlm/ytdlm
+          npx ytdlm --help
+      - name: Start the local ytdlm HTTP gateway
+        run: |
+          npx ytdlm serve --host 127.0.0.1 --port 8787 > /tmp/ytdlm.log 2>&1 &
+          echo $! > /tmp/ytdlm.pid
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8787/health > /tmp/ytdlm-health.json; then
+              cat /tmp/ytdlm-health.json
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/ytdlm.log
+          exit 1
+      - name: Verify metadata and direct audio stream for TK RAPS Itachi
+        run: |
+          node --input-type=module <<'NODE'
+          const videoId = 'Mqf03wshWmU';
+          const base = 'http://127.0.0.1:8787';
+
+          const infoResponse = await fetch(base + '/info?v=' + encodeURIComponent(videoId));
+          console.log('Info HTTP:', infoResponse.status);
+          const infoText = await infoResponse.text();
+          console.log('Info sample:', infoText.slice(0, 1200));
+          if (!infoResponse.ok) throw new Error('ytdlm could not resolve public video metadata/audio formats.');
+
+          const info = JSON.parse(infoText);
+          console.log('Resolved title:', info.title || '(not provided)');
+          console.log('Resolved itag:', info.itag || '(not provided)');
+          console.log('Resolved mime:', info.mimeType || info.mime_type || '(not provided)');
+
+          const streamResponse = await fetch(
+            base + '/stream?v=' + encodeURIComponent(videoId) + '&smooth=1'
+          );
+          console.log('Stream HTTP:', streamResponse.status);
+          console.log('Stream type:', streamResponse.headers.get('content-type'));
+          if (!streamResponse.ok) {
+            const detail = await streamResponse.text();
+            throw new Error('ytdlm stream failed: ' + detail.slice(0, 1200));
+          }
+
+          const reader = streamResponse.body?.getReader();
+          const first = reader ? await reader.read() : { value: null };
+          const bytes = first.value?.byteLength || 0;
+          try { await reader?.cancel(); } catch {}
+          if (bytes < 1) throw new Error('No audio bytes received from ytdlm.');
+          console.log('PASS: ytdlm returned ' + bytes + ' audio bytes in memory; no audio file was created.');
+          NODE
+      - name: Show gateway diagnostics
+        if: always()
+        run: |
+          echo "---- ytdlm gateway log ----"
+          cat /tmp/ytdlm.log || true
