@@ -1,9 +1,10 @@
 name: BREED MUSIC Pytubefix audio smoke test
 
 on:
-  push:
+  pull_request:
     branches:
-      - feat/pytubefix-audio-only-ingestion
+      - main
+    types: [opened, synchronize]
 
 permissions:
   contents: read
