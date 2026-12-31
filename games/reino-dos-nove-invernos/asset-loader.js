@@ -61,7 +61,14 @@ export async function loadMixamoFiles(fileList, target, onStatus = () => {}) {
   }
 
   const baseIndex = parsed.findIndex(item => item.key === 'idle');
-  const base = parsed.splice(baseIndex >= 0 ? baseIndex : 0, 1)[0];
+  let base = parsed.splice(baseIndex >= 0 ? baseIndex : 0, 1)[0];
+  const hasSkinnedMesh = root => { let found = false; root.traverse(object => { if (object.isSkinnedMesh && object.skeleton) found = true; }); return found; };
+  if (!hasSkinnedMesh(base.root)) {
+    const riggedIndex = parsed.findIndex(item => hasSkinnedMesh(item.root));
+    if (riggedIndex < 0) throw new Error('Nenhum FBX selecionado contém personagem com malha e esqueleto. Exporte novamente do Mixamo com Skin habilitado.');
+    parsed.push(base);
+    base = parsed.splice(riggedIndex, 1)[0];
+  }
   const box = new THREE.Box3().setFromObject(base.root);
   const size = new THREE.Vector3();
   box.getSize(size);
