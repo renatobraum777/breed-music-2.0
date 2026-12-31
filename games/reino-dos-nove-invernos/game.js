@@ -18,8 +18,8 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bb9ca);
 scene.fog = new THREE.FogExp2(0xa8c0ce, 0.0105);
 
-const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 260);
-camera.position.set(0, 5, 9);
+const camera = new THREE.PerspectiveCamera(56, innerWidth / innerHeight, 0.1, 260);
+camera.position.set(0, 4.6, 7.4);
 const renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
 renderer.setSize(innerWidth, innerHeight);
@@ -33,9 +33,16 @@ scene.add(new THREE.HemisphereLight(0xe6f5ff, 0x52606a, 2.0));
 const sun = new THREE.DirectionalLight(0xffe8c7, 2.5);
 sun.position.set(-28, 45, 20);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024,1024);
-sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-38;sun.shadow.camera.right=38;sun.shadow.camera.top=38;sun.shadow.camera.bottom=-38;
+sun.shadow.bias=-0.00018;
 scene.add(sun);
+const coolFill = new THREE.DirectionalLight(0x9bc9e8, .72);
+coolFill.position.set(24,18,-26);
+scene.add(coolFill);
+const characterRim = new THREE.PointLight(0x8cc8e8, 1.15, 18, 2);
+characterRim.position.set(-2,4,1);
+scene.add(characterRim);
 
 function proceduralTexture(base, variation, mode = 'grain') {
   const canvas = document.createElement('canvas');
@@ -138,11 +145,12 @@ const guard=box(sword,.31,.055,.085,goldMat,0,-.98,.035);
 const blade=new THREE.Mesh(new THREE.BoxGeometry(.105,1.02,.035),metalMat);blade.position.set(0,-1.5,.035);blade.castShadow=true;sword.add(blade);
 const bladeTip=new THREE.Mesh(new THREE.ConeGeometry(.075,.2,4),metalMat);bladeTip.rotation.z=Math.PI;bladeTip.position.set(0,-2.08,.035);bladeTip.castShadow=true;sword.add(bladeTip);
 const swordPommel=sphere(sword,.075,goldMat,0,-.59,.035);
+const offhandSword=sword.clone(true);arms[0].add(offhandSword);offhandSword.rotation.y=Math.PI;offhandSword.rotation.z=.12;
 const shadow=new THREE.Mesh(new THREE.CircleGeometry(.72,24),new THREE.MeshBasicMaterial({color:0x172633,transparent:true,opacity:.22}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.035;player.add(shadow);
 player.position.set(0,0,3);
-const keys=new Set();let started=false,velocityY=0,heading=0,cameraYaw=0,dragging=false,lastPointerX=0,walkClock=0,action='idle',actionTimer=0,crouching=false,blocking=false;
+const keys=new Set(),pressed=new Set();let started=false,velocityY=0,heading=0,cameraYaw=0,dragging=false,lastPointerX=0,walkClock=0,action='idle',actionTimer=0,crouching=false,blocking=false,wasAirborne=false;
 let importedRig=null,lastImportedState='';
-addEventListener('keydown',e=>{keys.add(e.code);if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault()});
+addEventListener('keydown',e=>{if(!keys.has(e.code))pressed.add(e.code);keys.add(e.code);if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault()});
 addEventListener('keyup',e=>keys.delete(e.code));
 canvas.addEventListener('pointerdown',e=>{dragging=true;lastPointerX=e.clientX;canvas.setPointerCapture(e.pointerId)});
 canvas.addEventListener('pointerup',()=>dragging=false);
@@ -171,12 +179,12 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
   const p=snow.geometry.attributes.position;for(let i=0;i<snowCount;i++){let y=p.array[i*3+1]-dt*(1.8+(i%5)*.22);if(y<0)y=34;p.array[i*3+1]=y;p.array[i*3]+=Math.sin(t+i)*dt*.12}p.needsUpdate=true;
   if(started){let f=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0);let s=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0);const moving=Math.hypot(f,s)>0;const run=keys.has('ShiftLeft')||keys.has('ShiftRight');const speed=run?8.2:4.6;
     if(moving){audio.step(run);audio.breath(run);const len=Math.hypot(f,s);f/=len;s/=len;const angle=cameraYaw;const dx=Math.sin(angle)*f+Math.cos(angle)*s;const dz=-Math.cos(angle)*f+Math.sin(angle)*s;player.position.x+=dx*speed*dt;player.position.z+=dz*speed*dt;heading=Math.atan2(dx,dz);player.rotation.y=heading;walkClock+=dt*(run?13:8)}else walkClock=0;
-    if(keys.has('Space')&&player.position.y<=.001){velocityY=7.2;audio.jump();}velocityY-=18*dt;player.position.y=Math.max(0,player.position.y+velocityY*dt);if(player.position.y===0)velocityY=0;
-    if(keys.has('KeyJ')&&actionTimer<=0){action='attack';actionTimer=.62;audio.swing();audio.fire();linWeiVoice.speak('attack')}
-    if(keys.has('KeyQ')&&actionTimer<=0){action='dodge';actionTimer=.48;audio.dodge();linWeiVoice.speak('dodge')}
-    if(keys.has('KeyH')&&actionTimer<=0){action='hit';actionTimer=.72;audio.impact();audio.hurt();linWeiVoice.speak('hit')}
-    if(keys.has('KeyK')&&actionTimer<=0){action='death';actionTimer=3.2;audio.death();linWeiVoice.speak('death')}
-    const wasBlocking=blocking;blocking=keys.has('KeyE');crouching=keys.has('KeyC');if(blocking&&!wasBlocking){audio.block();linWeiVoice.speak('block')}
+    if(pressed.has('Space')&&player.position.y<=.001){velocityY=7.2;audio.jump();wasAirborne=true;}velocityY-=18*dt;player.position.y=Math.max(0,player.position.y+velocityY*dt);if(player.position.y===0){velocityY=0;if(wasAirborne){audio.land();wasAirborne=false;}}
+    if(pressed.has('KeyJ')&&actionTimer<=0){action='attack';actionTimer=.62;audio.swing();if(!importedRig||importedRig.hasLeftHand)audio.swing(true);audio.fire();linWeiVoice.speak('attack')}
+    if(pressed.has('KeyQ')&&actionTimer<=0){action='dodge';actionTimer=.48;audio.dodge();linWeiVoice.speak('dodge')}
+    if(pressed.has('KeyH')&&actionTimer<=0){action='hit';actionTimer=.72;audio.impact();audio.hurt();linWeiVoice.speak('hit')}
+    if(pressed.has('KeyK')&&actionTimer<=0){action='death';actionTimer=3.2;audio.death();linWeiVoice.speak('death')}
+    const wasBlocking=blocking;blocking=keys.has('KeyE');crouching=keys.has('KeyC');audio.breath(moving&&run);if(blocking&&!wasBlocking){audio.block();linWeiVoice.speak('block')}
     if(actionTimer>0)actionTimer=Math.max(0,actionTimer-dt);else action='idle';
     const stride=moving?Math.sin(walkClock):0;
     legs[0].rotation.x=stride*(run ? 0.78 : 0.48);legs[1].rotation.x=-stride*(run ? 0.78 : 0.48);
@@ -192,8 +200,9 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
     if(action==='dodge'){player.rotation.z=Math.sin((1-actionTimer/.48)*Math.PI)*.42;player.position.x+=Math.sin(heading)*dt*2.4}
     else player.rotation.z+=(0-player.rotation.z)*Math.min(1,dt*9);
     if(crouching){player.scale.y=.78}else player.scale.y+=(1-player.scale.y)*Math.min(1,dt*8);
+    pressed.clear();
   }
-  const target=new THREE.Vector3(player.position.x,player.position.y+1.25,player.position.z);const desired=new THREE.Vector3(Math.sin(cameraYaw)*7,4.2,Math.cos(cameraYaw)*7);camera.position.lerp(target.clone().add(desired),1-Math.pow(.001,dt));camera.lookAt(target);
+  const target=new THREE.Vector3(player.position.x,player.position.y+1.25,player.position.z);const desired=new THREE.Vector3(Math.sin(cameraYaw)*6.5,3.8,Math.cos(cameraYaw)*6.5);camera.position.lerp(target.clone().add(desired),1-Math.pow(.001,dt));camera.lookAt(target);
   renderer.render(scene,camera);
 }
 animate();
