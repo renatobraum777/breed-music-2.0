@@ -8,8 +8,6 @@ const startButton = document.querySelector('#start-button');
 const fbxInput = document.querySelector('#fbx-files');
 const assetStatus = document.querySelector('#asset-status');
 const importedRoot = new THREE.Group();
-playerPlaceholder();
-function playerPlaceholder() { scene.add(importedRoot); }
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bb9ca);
 scene.fog = new THREE.FogExp2(0xa8c0ce, 0.0105);
@@ -54,7 +52,7 @@ const snowCount=1100,snowPositions=new Float32Array(snowCount*3);for(let i=0;i<s
 const snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPositions,3));const snow=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xffffff,size:.12,transparent:true,opacity:.8}));scene.add(snow);
 
 // Lin Wei — personagem provisória estilizada, com roupa de inverno e uma única espada na mão direita.
-const player=new THREE.Group();scene.add(player);
+const player=new THREE.Group();scene.add(player);player.add(importedRoot);
 const bodyMat=mat(0x263c4c),clothMat=mat(0x101c2a),coatMat=mat(0x263747),skinMat=mat(0xd7b7a1),hairMat=mat(0x171821),leatherMat=mat(0x49352d);
 const metalMat=new THREE.MeshStandardMaterial({color:0xd5e2e9,metalness:.88,roughness:.2});
 const goldMat=new THREE.MeshStandardMaterial({color:0xb58a4d,metalness:.76,roughness:.28});
