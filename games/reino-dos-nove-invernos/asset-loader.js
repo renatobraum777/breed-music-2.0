@@ -30,23 +30,38 @@ function findHand(root, side = 'right') {
   return candidates[0] || null;
 }
 
-function addSword(hand) {
+function addSword(hand, side = 'right') {
   const group = new THREE.Group();
-  const metal = new THREE.MeshStandardMaterial({color:0xdbe7ef, metalness:.88, roughness:.2});
-  const gold = new THREE.MeshStandardMaterial({color:0xb58a4d, metalness:.72, roughness:.3});
-  const leather = new THREE.MeshStandardMaterial({color:0x49352d, roughness:.86});
-  const grip = new THREE.Mesh(new THREE.BoxGeometry(.055,.28,.055), leather);
-  grip.position.y = -.12;
-  const guard = new THREE.Mesh(new THREE.BoxGeometry(.25,.045,.065), gold);
-  guard.position.y = -.28;
-  const blade = new THREE.Mesh(new THREE.BoxGeometry(.075,.92,.025), metal);
-  blade.position.y = .2;
-  const tip = new THREE.Mesh(new THREE.ConeGeometry(.053,.16,4), metal);
-  tip.rotation.z = Math.PI;
-  tip.position.y = .74;
-  group.add(grip,guard,blade,tip);
-  group.position.set(.04,.02,.02);
-  group.rotation.set(0,0,-.12);
+  const metal = new THREE.MeshStandardMaterial({color:0xdbe7ef, metalness:.92, roughness:.19});
+  const hamon = new THREE.MeshStandardMaterial({color:0x9ec8d8, metalness:.78, roughness:.24});
+  const gold = new THREE.MeshStandardMaterial({color:0xb58a4d, metalness:.78, roughness:.27});
+  const leather = new THREE.MeshStandardMaterial({color:0x30242a, roughness:.82});
+  const wrap = new THREE.MeshStandardMaterial({color:0x8e2635, roughness:.78});
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,.31,8), leather);
+  grip.position.y = -.13;
+  const wrapBand = new THREE.Mesh(new THREE.CylinderGeometry(.047,.047,.22,8,1,true), wrap);
+  wrapBand.position.y = -.13;
+  const guard = new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,.045,12), gold);
+  guard.position.y = -.31;
+  guard.rotation.x = Math.PI / 2;
+  const bladeShape = new THREE.Shape();
+  bladeShape.moveTo(-.035, -.29);
+  bladeShape.quadraticCurveTo(-.045, .05, -.025, .72);
+  bladeShape.quadraticCurveTo(-.012, .86, .018, .94);
+  bladeShape.quadraticCurveTo(.055, .78, .045, .68);
+  bladeShape.quadraticCurveTo(.025, .05, .035, -.29);
+  bladeShape.closePath();
+  const bladeGeometry = new THREE.ExtrudeGeometry(bladeShape,{depth:.018,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.008,bevelThickness:.008});
+  const blade = new THREE.Mesh(bladeGeometry, metal);
+  blade.position.set(0,.04,-.009);
+  blade.castShadow = true;
+  const hamonLine = new THREE.Mesh(new THREE.BoxGeometry(.009,.72,.004),hamon);
+  hamonLine.position.set(.018,.48,.022);
+  const pommel = new THREE.Mesh(new THREE.SphereGeometry(.052,10,8),gold);
+  pommel.position.y = -.31;
+  group.add(grip,wrapBand,guard,blade,hamonLine,pommel);
+  group.position.set(side === 'right' ? .035 : -.035,.015,.025);
+  group.rotation.set(0,0,side === 'right' ? -.1 : .1);
   hand.add(group);
   return group;
 }
@@ -114,8 +129,8 @@ export async function loadMixamoFiles(fileList, target, onStatus = () => {}) {
   target.add(base.root);
   const rightHand = findHand(base.root, 'right');
   const leftHand = findHand(base.root, 'left');
-  const rightSword = rightHand ? addSword(rightHand) : null;
-  const leftSword = leftHand ? addSword(leftHand) : null;
+  const rightSword = rightHand ? addSword(rightHand, 'right') : null;
+  const leftSword = leftHand ? addSword(leftHand, 'left') : null;
   let current = null;
   const play = (key, fade = .2) => {
     const next = actions[key] || actions.idle;
