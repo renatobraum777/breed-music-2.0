@@ -999,7 +999,7 @@ if (state.sort === 'plays') {
         <p>Cadastre os artistas e adicione músicas colando somente o link. O Breed Music busca os dados e tenta reproduzir pelo player próprio.</p>
       </div>
 
-      <form id="admin-add-artist-form" class="admin-add-artist-form">
+      <form id="admin-add-artist-form" class="admin-add-artist-form admin-onboarding-form">
         <div>
           <label class="field-label" for="new-artist-name">Adicionar artista</label>
           <input id="new-artist-name" class="text-field" maxlength="80" required placeholder="Nome do artista">
@@ -1019,7 +1019,7 @@ if (state.sort === 'plays') {
         <button class="button-primary" type="submit">Adicionar artista e sincronizar</button>
       </form>
 
-      <form id="admin-add-song-form" class="admin-add-artist-form">
+      <form id="admin-add-song-form" class="admin-add-artist-form admin-onboarding-form">
         <div>
           <label class="field-label" for="admin-song-artist">Adicionar música para um artista</label>
           <select id="admin-song-artist" class="text-field" required>
