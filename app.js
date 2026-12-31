@@ -165,6 +165,29 @@
 
   const audio = new Audio();
   let playbackProgressSeconds = 0, lastPlaybackPosition = null, playEventSent = false, currentPlayEventId = '';
+  let localYtdlmReady = false;
+
+  async function ensureLocalYtdlmReady() {
+    const healthRequest = new Request('http://127.0.0.1:8787/health', {
+      method: 'GET',
+      mode: 'cors',
+      cache: 'no-store',
+      targetAddressSpace: 'loopback'
+    });
+
+    const response = await fetch(healthRequest);
+    if (!response.ok) {
+      throw new Error('A ponte local respondeu HTTP ' + response.status + '.');
+    }
+
+    const payload = await response.json().catch(() => null);
+    if (payload?.service !== 'ytdlm' || payload?.ok !== true) {
+      throw new Error('O serviço local não é uma instância ytdlm válida.');
+    }
+
+    localYtdlmReady = true;
+    return true;
+  }
   function createPlayEventId() {
     if (window.crypto?.randomUUID) return window.crypto.randomUUID();
     return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,char=>{const r=Math.random()*16|0;return(char==='x'?r:(r&0x3|0x8)).toString(16);});
@@ -279,9 +302,17 @@
   }
 
   function hasPlayableAudio(song) {
-    if (!song || typeof song.audio_url !== 'string' || !song.audio_url.trim()) return false;
-    return song.status === 'published' ||
-      (song.status === 'approved' && song.audio_mode === 'piped_stream');
+    if (!song) return false;
+
+    const hasStoredAudio = song.status === 'published' &&
+      typeof song.audio_url === 'string' &&
+      Boolean(song.audio_url.trim());
+
+    const hasLocalStream = song.status === 'approved' &&
+      song.audio_mode === 'local_ytdlm' &&
+      /^[A-Za-z0-9_-]{11}$/.test(String(song.source_video_id || ''));
+
+    return hasStoredAudio || hasLocalStream;
   }
 
   function safeExternalUrl(value) {
@@ -982,7 +1013,7 @@ if (state.sort === 'plays') {
           : ''}
 
         ${isStreamReady && !isPublished
-          ? '<p class="admin-muted">Faixa aprovada. O player tentará obter o áudio por streaming externo quando você apertar Play. Não é necessário enviar MP3 ao Supabase.</p>'
+          ? '<p class="admin-muted">Faixa aprovada. O player usará a ponte de áudio local no seu computador. Não é necessário enviar MP3 ao Supabase.</p>'
           : ''}
       </article>`;
     }).join('');
@@ -2276,13 +2307,30 @@ if (state.sort === 'plays') {
     toast('Playlist excluída.');
   }
 
-  function playTrack(id, queue = state.catalog) {
+  async function playTrack(id, queue = state.catalog) {
     const song = state.catalog.find(s => s.id === String(id));
     if (!song) return;
 
     if (!hasPlayableAudio(song)) {
-      toast(`“${song.title}” ainda não possui um arquivo de áudio publicado.`);
+      toast(`“${song.title}” ainda não possui uma fonte de áudio reproduzível.`);
       return;
+    }
+
+    let audioSource = song.audio_url;
+    const usesLocalYtdlm = song.audio_mode === 'local_ytdlm';
+
+    if (usesLocalYtdlm) {
+      try {
+        await ensureLocalYtdlmReady();
+      } catch (error) {
+        localYtdlmReady = false;
+        console.warn('BREED MUSIC: ponte local indisponível.', error);
+        toast('Inicie o BREED Audio Bridge no Windows e permita o acesso à rede local no Chrome. Depois tente novamente.');
+        return;
+      }
+
+      audioSource = 'http://127.0.0.1:8787/stream?v=' +
+        encodeURIComponent(song.source_video_id) + '&guest=1&smooth=1';
     }
 
     const validQueue = (Array.isArray(queue) ? queue : [])
@@ -2303,7 +2351,13 @@ if (state.sort === 'plays') {
       : [song.id];
 
     audio.pause();
-    audio.src = song.audio_url;
+    audio.removeAttribute('src');
+    if (usesLocalYtdlm) {
+      audio.crossOrigin = 'anonymous';
+    } else {
+      audio.removeAttribute('crossorigin');
+    }
+    audio.src = audioSource;
     audio.load();
 
     audio.play()
@@ -2311,7 +2365,9 @@ if (state.sort === 'plays') {
       .catch(error => {
         updatePlayer();
         console.warn('Falha na reprodução do BREED MUSIC:', error);
-        toast('Não foi possível reproduzir este arquivo. Verifique se o áudio está disponível.');
+        toast(usesLocalYtdlm
+          ? 'A ponte local não conseguiu transmitir esta música. Confira se ela está disponível para reprodução.'
+          : 'Não foi possível reproduzir este arquivo. Verifique se o áudio está disponível.');
       });
 
     state.history = [
@@ -2816,7 +2872,9 @@ if (state.sort === 'plays') {
           view_count: record.view_count == null ? null : Number(record.view_count),
           play_count: Math.max(0, Number(record.play_count) || 0),
           audio_url: typeof record.audio_url === 'string' ? record.audio_url : null,
-          audio_mode: record.audio_mode === 'piped_stream' ? 'piped_stream' : 'storage',
+          audio_mode: record.audio_mode === 'local_ytdlm'
+            ? 'local_ytdlm'
+            : record.audio_mode === 'storage' ? 'storage' : null,
           source_video_id: typeof record.source_video_id === 'string' ? record.source_video_id : null,
           thumbnail_url: safeExternalUrl(record.thumbnail_url || record.cover_url),
           is_new_release: Boolean(record.is_new_release),
