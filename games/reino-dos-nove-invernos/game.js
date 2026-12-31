@@ -62,7 +62,13 @@ function proceduralTexture(base, variation, mode = 'grain') {
 }
 const mat = (color, roughness=0.9) => new THREE.MeshStandardMaterial({color,roughness});
 const snowTexture = proceduralTexture('#dce8ed', 'rgba(255,255,255,ALPHA)');
+snowTexture.repeat.set(22, 22);
 const woodTexture = proceduralTexture('#725849', 'rgba(24,13,8,ALPHA)', 'wood');
+woodTexture.repeat.set(1.6, 1.6);
+const clothTexture = proceduralTexture('#1b2938', 'rgba(185,210,225,ALPHA)');
+clothTexture.repeat.set(2, 3);
+const leatherTexture = proceduralTexture('#49352d', 'rgba(210,165,115,ALPHA)', 'wood');
+leatherTexture.repeat.set(1.2, 1.2);
 const snowMat=mat(0xe6f0f4);
 snowMat.map = snowTexture; snowMat.bumpMap = snowTexture; snowMat.bumpScale = .035; snowMat.needsUpdate = true;
 const iceMat=new THREE.MeshStandardMaterial({color:0x91bdcf,roughness:.22,metalness:.18,transparent:true,opacity:.86});
@@ -70,7 +76,7 @@ const darkWood=mat(0x493b35), wood=mat(0x725849), roofMat=mat(0x34424b), pineMat
 wood.map = woodTexture; wood.bumpMap = woodTexture; wood.bumpScale = .055; wood.needsUpdate = true;
 roofMat.map = proceduralTexture('#35444d', 'rgba(220,235,245,ALPHA)'); roofMat.needsUpdate = true;
 stoneMat.map = proceduralTexture('#687983', 'rgba(225,240,250,ALPHA)'); stoneMat.bumpMap = stoneMat.map; stoneMat.bumpScale = .06; stoneMat.needsUpdate = true;
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(220,220),snowMat);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(220,220,64,64),snowMat);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
 
 function box(parent,w,h,d,material,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
 function tree(x,z,s=1){const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(s);const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12,.2,1.6,6),darkWood);trunk.position.y=.8;trunk.castShadow=true;g.add(trunk);for(let i=0;i<3;i++){const c=new THREE.Mesh(new THREE.ConeGeometry(1.05-i*.17,2.15,7),i===1?pineLight:pineMat);c.position.y=1.8+i*.75;c.castShadow=true;g.add(c);const snowCap=new THREE.Mesh(new THREE.ConeGeometry(.88-i*.15,.62,7),snowMat);snowCap.position.y=2.45+i*.75;snowCap.castShadow=true;g.add(snowCap)}scene.add(g)}
@@ -91,6 +97,8 @@ const snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute('position',new THR
 const player=new THREE.Group();scene.add(player);player.add(importedRoot);
 const fireSlash = createFireSlash(player);
 const bodyMat=mat(0x263c4c),clothMat=mat(0x101c2a),coatMat=mat(0x263747),skinMat=mat(0xd7b7a1),hairMat=mat(0x171821),leatherMat=mat(0x49352d);
+for (const fabric of [bodyMat, clothMat, coatMat]) { fabric.map = clothTexture; fabric.bumpMap = clothTexture; fabric.bumpScale = .018; fabric.needsUpdate = true; }
+leatherMat.map = leatherTexture; leatherMat.bumpMap = leatherTexture; leatherMat.bumpScale = .035; leatherMat.needsUpdate = true;
 const metalMat=new THREE.MeshStandardMaterial({color:0xd5e2e9,metalness:.88,roughness:.2});
 const goldMat=new THREE.MeshStandardMaterial({color:0xb58a4d,metalness:.76,roughness:.28});
 const accentMat=new THREE.MeshStandardMaterial({color:0x8e2635,roughness:.72});
@@ -103,6 +111,8 @@ const frontPanel=box(player,.28,.95,.045,clothMat,0,1.42,.27);
 const belt=box(player,.48,.095,.48,leatherMat,0,1.02,0);
 const beltBuckle=box(player,.105,.12,.035,goldMat,0,1.02,.255);
 const scarf=capsule(player,.13,.28,accentMat,0,1.98,.02);scarf.rotation.z=Math.PI/2;
+const scarfTail = new THREE.Mesh(new THREE.BoxGeometry(.13,.62,.035),accentMat);
+scarfTail.position.set(.22,1.72,-.18);scarfTail.rotation.z=-.28;scarfTail.rotation.x=-.22;player.add(scarfTail);
 const collar=new THREE.Mesh(new THREE.TorusGeometry(.28,.065,8,16),clothMat);collar.rotation.x=Math.PI/2;collar.position.y=1.98;player.add(collar);
 // Cabeça, cabelo preso e mechas laterais.
 sphere(player,.255,skinMat,0,2.28,.015,1,.98,.9);
@@ -112,7 +122,9 @@ for(const x of [-1,1]){const strand=capsule(player,.055,.34,hairMat,x*.22,2.18,-
  // Pernas articuladas, calças e botas.
 const legs=[];
 for(const x of [-.22,.22]){const pivot=new THREE.Group();pivot.position.set(x,.91,0);player.add(pivot);capsule(pivot,.145,.57,clothMat,0,-.37,0);capsule(pivot,.15,.19,leatherMat,0,-.73,.08);box(pivot,.3,.13,leatherMat,0,-.82,.12);legs.push(pivot)}
-// Braços articulados. O braço direito carrega a única espada.
+// Ombreiras de couro e metal reforçam a silhueta de guerreira.
+for (const side of [-1,1]) { const shoulder = new THREE.Mesh(new THREE.SphereGeometry(.2,12,8), leatherMat); shoulder.position.set(side*.49,1.84,-.005); shoulder.scale.set(1.25,.7,1.05); shoulder.castShadow=true; player.add(shoulder); const plate = new THREE.Mesh(new THREE.SphereGeometry(.145,12,8), metalMat); plate.position.set(side*.51,1.91,.075); plate.scale.set(1.2,.48,.38); plate.castShadow=true; player.add(plate); }
+// Ombreiras de couro e metal reforçam a silhueta de guerreira.
 const arms=[];
 for(const x of [-.49,.49]){const pivot=new THREE.Group();pivot.position.set(x,1.88,0);player.add(pivot);capsule(pivot,.13,.48,coatMat,0,-.29,0);sphere(pivot,.105,skinMat,0,-.62,.015);capsule(pivot,.12,.19,leatherMat,0,-.22,.01);arms.push(pivot)}
 const sword=new THREE.Group();arms[1].add(sword);
