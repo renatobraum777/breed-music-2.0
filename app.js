@@ -2373,6 +2373,120 @@ if (state.sort === 'plays') {
   });
 
   document.addEventListener('click', event => {
+    const button = event.target.closest('[data-page]');
+
+    if (
+      button &&
+      (button.closest('.primary-nav') || button.classList.contains('brand'))
+    ) {
+      event.preventDefault();
+      go(button.dataset.page);
+    }
+
+    const choice = event.target.closest('[data-playlist-choice]');
+
+    if (choice) {
+      const playlist = state.playlists.find(
+        p => p.id === choice.dataset.playlistChoice
+      );
+
+      const dialog = $('#playlist-add-dialog');
+      const id = dialog?.dataset.trackId;
+
+      if (playlist && id && !playlist.trackIds.includes(id)) {
+        playlist.trackIds.push(id);
+        writeStore(STORE.playlists, state.playlists);
+        toast(`Adicionada à playlist “${playlist.name}”.`);
+      }
+
+      dialog?.close();
+      render();
+    }
+  });
+
+  $('#playlist-form')?.addEventListener('submit', savePlaylist);
+
+  const lyricsBox = $('#lyrics-lines');
+  lyricsBox?.addEventListener('wheel', pauseLyricsAutoScroll, { passive: true });
+  lyricsBox?.addEventListener('touchstart', pauseLyricsAutoScroll, { passive: true });
+  lyricsBox?.addEventListener('pointerdown', pauseLyricsAutoScroll);
+  lyricsBox?.addEventListener('keydown', event => {
+    if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) {
+      pauseLyricsAutoScroll();
+    }
+  });
+  lyricsBox?.addEventListener('click', event => {
+    const line = event.target.closest('.lyric-line[data-seek-time]');
+    if (!line || !lyricsBox.contains(line)) return;
+    const seekTime = Number(line.dataset.seekTime);
+    if (!Number.isFinite(seekTime)) return;
+    const max = Number.isFinite(audio.duration) ? audio.duration : seekTime;
+    audio.currentTime = Math.min(max, Math.max(0, seekTime));
+    resumeLyricsAutoScroll(false);
+    updateActiveLyric(true);
+  });
+  $('#lyrics-resume-scroll')?.addEventListener('click', () => resumeLyricsAutoScroll(true));
+
+  appView.addEventListener('submit', event => {
+    if (event.target.id === 'admin-connect-form') {
+      connectAdmin(event);
+    } else if (event.target.id === 'admin-add-artist-form') {
+      createArtist(event);
+    } else if (event.target.id === 'admin-lyrics-form') {
+      importAdminLyrics(event);
+    }
+  });
+
+  $('#global-search')?.addEventListener('input', event => {
+    state.search = event.target.value;
+    state.artistFilter = 'all';
+    state.artist = null;
+    state.playlist = null;
+
+    if (state.page !== 'catalog') state.page = 'catalog';
+
+    render();
+
+    const input = $('#catalog-search');
+
+    if (input) {
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    }
+  });
+
+  appView.addEventListener('input', event => {
+    if (event.target.id !== 'catalog-search') return;
+
+    state.search = event.target.value;
+
+    const next = applyFilters(state.catalog);
+    const count = appView.querySelector('.result-count');
+    const results = appView.querySelector('.catalog-results');
+
+    if (count) count.textContent = `${next.length} resultado(s)`;
+
+    if (results) {
+      results.innerHTML = next.length
+        ? `<div class="track-grid">${next.map(card).join('')}</div>`
+        : '<div class="empty-state"><strong>Nenhuma faixa encontrada</strong>Altere os filtros ou tente outro termo de pesquisa.</div>';
+    }
+
+    const globalSearch = $('#global-search');
+    if (globalSearch) globalSearch.value = state.search;
+  });
+
+  appView.addEventListener('change', event => {
+    if (event.target.id === 'artist-filter') {
+      state.artistFilter = event.target.value;
+      render();
+    }if (event.target.id === 'sort-filter') {
+      state.sort = event.target.value;
+      render();
+    }
+  });
+
+  document.addEventListener('click', event => {
     const action = event.target.closest('[data-action]')?.dataset.action;
 
     if (action === 'open-expanded-player') {
