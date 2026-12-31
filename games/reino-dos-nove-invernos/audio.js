@@ -2,7 +2,7 @@
 export function createGameAudio() {
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
   let context = null, master = null, ambience = null, ambienceGain = null;
-  let enabled = true, lastStep = 0;
+  let enabled = true, lastStep = 0, lastBreath = 0;
   const ensure = async () => {
     if (!AudioContextClass) return null;
     if (!context) {
@@ -38,6 +38,8 @@ export function createGameAudio() {
     async start(){await ensure()},
     setEnabled(value){enabled=!!value;if(ambienceGain)ambienceGain.gain.setTargetAtTime(enabled ? 0.018 : 0,context.currentTime,.12)},
     step(running=false){if(!context||!enabled)return;const now=context.currentTime;if(now-lastStep<(running?.25:.38))return;lastStep=now;noise(.075,running?.11:.075,520);tone(running?105:82,.07,'triangle',.035,running?68:52)},
+    breath(running=false){if(!context||!enabled)return;const now=context.currentTime;if(now-lastBreath<(running?1.15:2.8))return;lastBreath=now;noise(running?.34:.48,running?.045:.025, running?720:520);tone(running?92:68,running?.28:.42,'sine',.018,running?58:44)},
+    hurt(){noise(.24,.12,680);tone(118,.32,'triangle',.075,52)},
     jump(){tone(170,.2,'sine',.1,420);noise(.08,.035,1300)},
     dodge(){noise(.22,.1,1700);tone(240,.18,'sawtooth',.035,90)},
     swing(){noise(.28,.13,2400);tone(520,.22,'sawtooth',.045,160)},
