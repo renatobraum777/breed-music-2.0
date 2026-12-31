@@ -13,7 +13,6 @@ interface Env {
   SUPABASE_SERVICE_ROLE_KEY: string;
   YOUTUBE_API_KEY: string;
   INGEST_TOKEN: string;
-  PIPED_API_URLS?: string;
   PUBLIC_ORIGIN?: string;
   SUPABASE_AUDIO_BUCKET?: string;
   LETRAS_ATTRIBUTION?: string;
@@ -649,185 +648,6 @@ async function syncChannels(env: Env) {
 
 // Prioriza as instâncias que estavam respondendo ao endpoint /streams em uma
 // verificação pública recente; as demais vêm da lista oficial de instâncias Piped.
-const DEFAULT_PIPED_API_URLS = [
-  'https://pipedapi.ducks.party',
-  'https://api.piped.private.coffee',
-  'https://pipedapi.kavin.rocks',
-  'https://pipedapi.leptons.xyz',
-  'https://pipedapi.nosebs.ru',
-  'https://pipedapi.adminforge.de',
-  'https://api.piped.yt',
-  'https://pipedapi.drgns.space',
-  'https://pipedapi.owo.si',
-  'https://piped-api.privacy.com.de',
-  'https://piped-api.codespace.cz',
-  'https://pipedapi.reallyaweso.me',
-  'https://pipedapi.orangenet.cc'
-];
-
-const TRUSTED_PIPED_MEDIA_SUFFIXES = [
-  'kavin.rocks', 'leptons.xyz', 'nosebs.ru', 'adminforge.de',
-  'piped.yt', 'drgns.space', 'private.coffee', 'ducks.party',
-  'owo.si', 'privacy.com.de', 'codespace.cz', 'reallyaweso.me',
-  'orangenet.cc', 'googlevideo.com'
-];
-
-function isTrustedPipedMediaUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    if (url.protocol !== 'https:') return false;
-    const host = url.hostname.toLowerCase();
-    return TRUSTED_PIPED_MEDIA_SUFFIXES.some(suffix =>
-      host === suffix || host.endsWith('.' + suffix)
-    );
-  } catch {
-    return false;
-  }
-}
-
-async function streamFromPipedInstance(
-  baseUrl: string,
-  videoId: string,
-  request: Request,
-  signal: AbortSignal
-): Promise<{ response: Response; mimeType: string; provider: string }> {
-  const base = new URL(baseUrl);
-  if (base.protocol !== 'https:') throw new Error('Piped instance must use HTTPS.');
-
-  const apiUrl = new URL('/streams/' + encodeURIComponent(videoId), base);
-  const metadataResponse = await fetch(apiUrl, {
-    headers: { accept: 'application/json' },
-    signal
-  });
-  if (!metadataResponse.ok) throw new Error('Piped API returned ' + metadataResponse.status + '.');
-
-  const metadata = await metadataResponse.json() as {
-    audioStreams?: Array<{
-      url?: string; mimeType?: string; bitrate?: number;
-      quality?: string; format?: string;
-    }>;
-  };
-
-  const streams = (metadata.audioStreams || [])
-    .filter(stream =>
-      typeof stream.url === 'string' &&
-      typeof stream.mimeType === 'string' &&
-      stream.mimeType.toLowerCase().startsWith('audio/') &&
-      isTrustedPipedMediaUrl(stream.url)
-    )
-    .sort((left, right) => {
-      const score = (stream: { mimeType?: string; bitrate?: number }) => {
-        const mime = String(stream.mimeType || '').toLowerCase();
-        const preference = mime.includes('audio/mp4') ? 1000000 :
-          mime.includes('audio/webm') ? 500000 : 0;
-        return preference + Math.max(0, Number(stream.bitrate) || 0);
-      };
-      return score(right) - score(left);
-    });
-
-  if (!streams.length) throw new Error('Piped did not return a supported audio stream.');
-
-  const headers = new Headers();
-  const range = request.headers.get('range');
-  if (range) headers.set('range', range);
-
-  let lastError: unknown = null;
-  for (const stream of streams.slice(0, 2)) {
-    try {
-      const upstream = await fetch(stream.url!, {
-        method: request.method === 'HEAD' ? 'HEAD' : 'GET',
-        headers,
-        redirect: 'follow',
-        signal
-      });
-      if (!upstream.ok && upstream.status !== 206) {
-        lastError = new Error('Audio stream returned ' + upstream.status + '.');
-        continue;
-      }
-      return {
-        response: upstream,
-        mimeType: String(stream.mimeType),
-        provider: base.hostname
-      };
-    } catch (error) {
-      lastError = error;
-    }
-  }
-  throw lastError instanceof Error ? lastError : new Error('No Piped audio stream was reachable.');
-}
-
-async function streamYouTubeAudio(request: Request, env: Env, videoId: string): Promise<Response> {
-  const allowed = await dbRequest(
-    env,
-    'songs?select=id,audio_object_key,artist:artists!inner(is_active,audio_permission_status)' +
-      '&source_video_id=eq.' + encodeURIComponent(videoId) +
-      '&status=eq.approved&rights_approved=eq.true&audio_object_key=is.null' +
-      '&artist.is_active=eq.true&artist.audio_permission_status=eq.written_confirmed&limit=1'
-  );
-  if (!allowed.ok) return json({ error: 'Não foi possível validar a faixa para streaming.' }, 502);
-
-  const allowedRows = await allowed.json() as Array<{ id: string }>;
-  if (!allowedRows.length) return json({ error: 'Faixa não aprovada para streaming.' }, 403);
-
-  const configured = (env.PIPED_API_URLS || '')
-    .split(',')
-    .map(value => value.trim().replace(/\/$/, ''))
-    .filter(Boolean);
-  const apiUrls = [...new Set([...configured, ...DEFAULT_PIPED_API_URLS])]
-    .filter(value => {
-      try { return new URL(value).protocol === 'https:'; }
-      catch { return false; }
-    })
-    .slice(0, 12);
-
-  let resolved: { response: Response; mimeType: string; provider: string } | null = null;
-  for (let offset = 0; offset < apiUrls.length && !resolved; offset += 3) {
-    const batch = apiUrls.slice(offset, offset + 3);
-    const controllers = batch.map(() => new AbortController());
-    const timeouts = controllers.map(controller =>
-      setTimeout(() => controller.abort('Piped instance timeout'), 6500)
-    );
-    const attempts = batch.map((baseUrl, index) =>
-      streamFromPipedInstance(baseUrl, videoId, request, controllers[index].signal)
-        .then(result => ({ ...result, index }))
-    );
-
-    try {
-      const winner = await Promise.any(attempts);
-      resolved = winner;
-      controllers.forEach((controller, index) => {
-        if (index !== winner.index) controller.abort('Another Piped instance succeeded');
-      });
-    } catch {
-      // Try the next group of documented public instances.
-    } finally {
-      timeouts.forEach(clearTimeout);
-    }
-  }
-
-  if (!resolved) {
-    return json({
-      error: 'O serviço de streaming externo não conseguiu obter o áudio desta faixa agora. Tente novamente mais tarde.'
-    }, 503, { 'cache-control': 'no-store' });
-  }
-
-  const responseHeaders = new Headers();
-  for (const header of ['content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified']) {
-    const value = resolved.response.headers.get(header);
-    if (value) responseHeaders.set(header, value);
-  }
-  responseHeaders.set('content-type', resolved.mimeType);
-  responseHeaders.set('cache-control', 'no-store');
-  responseHeaders.set('x-breed-audio-source', 'piped');
-  responseHeaders.set('x-breed-audio-instance', resolved.provider);
-
-  return new Response(request.method === 'HEAD' ? null : resolved.response.body, {
-    status: resolved.response.status,
-    statusText: resolved.response.statusText,
-    headers: responseHeaders
-  });
-}
-
 async function getCatalog(request: Request, env: Env) {
   const withCount =
     'songs?select=id,title,release_date,view_count,play_count,is_new_release,status,audio_object_key,source_video_id,rights_approved,cover_url,artist:artists(name,image_url,is_active,audio_permission_status)&status=in.(approved,published)&rights_approved=eq.true&order=release_date.desc.nullslast,view_count.desc.nullslast';
@@ -859,7 +679,7 @@ async function getCatalog(request: Request, env: Env) {
 
   return json(rows.map(row => {
     const hasStoredAudio = Boolean(row.audio_object_key);
-    const canUseExternalStream =
+    const canUseLocalYtdlm =
       !hasStoredAudio &&
       row.status === 'approved' &&
       row.rights_approved === true &&
@@ -869,9 +689,7 @@ async function getCatalog(request: Request, env: Env) {
 
     const audioUrl = hasStoredAudio
       ? new URL('/audio/' + encodeStorageKey(row.audio_object_key!), request.url).toString()
-      : canUseExternalStream
-        ? new URL('/api/audio/stream/' + encodeURIComponent(row.source_video_id!), request.url).toString()
-        : null;
+      : null;
 
     return {
       id: row.id, title: row.title, release_date: row.release_date,
@@ -883,8 +701,8 @@ async function getCatalog(request: Request, env: Env) {
       },
       cover_url: row.cover_url, status: row.status,
       is_new_release: row.is_new_release,
-      playable: Boolean(audioUrl) && (hasStoredAudio ? row.status === 'published' : canUseExternalStream),
-      audio_mode: hasStoredAudio ? 'storage' : canUseExternalStream ? 'piped_stream' : null,
+      playable: Boolean(audioUrl) && hasStoredAudio || canUseLocalYtdlm,
+      audio_mode: hasStoredAudio ? 'storage' : canUseLocalYtdlm ? 'local_ytdlm' : null,
       audio_url: audioUrl, source_video_id: row.source_video_id,
       thumbnail_url: row.cover_url
         ? row.cover_url
@@ -3643,11 +3461,6 @@ async function route(
 
   if (url.pathname === '/api/admin/artist/sync' && request.method === 'POST') {
     return syncSingleArtist(request, env);
-  }
-
-  const audioStreamMatch = url.pathname.match(/^\/api\/audio\/stream\/([A-Za-z0-9_-]{11})$/);
-  if (audioStreamMatch && ['GET', 'HEAD'].includes(request.method)) {
-    return streamYouTubeAudio(request, env, audioStreamMatch[1]);
   }
 
   if (
