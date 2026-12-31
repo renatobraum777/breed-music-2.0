@@ -978,28 +978,16 @@ if (state.sort === 'plays') {
           ? '<p class="admin-muted">Este título inicial ainda não foi associado a uma referência oficial. A sincronização fará essa correspondência antes da revisão.</p>'
           : ''}
 
-        ${isApproved && !isPublished
-          ? `<div class="admin-upload">
-              <small class="admin-muted">
-                Faixa aprovada. Envie abaixo o arquivo master fornecido pelo artista ou detentor dos direitos. A sincronização de metadados não baixa nem extrai áudio de vídeos.
-              </small>
-
-              <label class="field-label">Master autorizado</label>
-              <input class="text-field admin-file" type="file" accept="audio/*" data-audio-file="${html(song.id)}">
-
-              <label class="field-label">Origem do arquivo</label>
-              <input class="text-field" data-source-provider="${html(song.id)}" value="Arquivo master autorizado">
-
-              <label class="field-label">Referência do ativo (opcional)</label>
-              <input class="text-field" data-source-reference="${html(song.id)}" placeholder="Referência interna do ativo">
-
-              <button class="button-primary" type="button" data-admin-action="publish-audio" data-song-id="${html(song.id)}">Enviar master autorizado</button>
-
-              <small class="admin-muted">Limite de 45 MB por arquivo. Formatos aceitos: MP3, MP4/AAC, OGG, WAV, FLAC e WebM.</small>
-            </div>`
+        \${isApproved && !isPublished
+          ? '<p class="admin-muted">Faixa aprovada. O player tentará obter o áudio por streaming externo quando você apertar Play. Não é necessário enviar MP3 ao Supabase.</p>'
           : ''}
       </article>`;
     }).join('');
+
+    const selectableArtistOptions = state.adminArtists
+      .filter(artist => artist.is_active && artist.audio_permission_status === 'written_confirmed')
+      .map(artist => '<option value="' + html(artist.id) + '">' + html(artist.name) + '</option>')
+      .join('');
 
     return `<section class="admin-panel">
       <div class="admin-heading">
@@ -1014,10 +1002,38 @@ if (state.sort === 'plays') {
           <input id="new-artist-name" class="text-field" maxlength="80" required placeholder="Nome do artista">
         </div>
         <div>
-          <label class="field-label" for="new-artist-channel">Canal oficial (opcional)</label>
-          <input id="new-artist-channel" class="text-field" placeholder="URL, @handle ou ID UC">
+          <label class="field-label" for="new-artist-channel">Canal ou perfil oficial</label>
+          <input id="new-artist-channel" class="text-field" required placeholder="Cole o link do canal ou @handle">
         </div>
-        <button class="button-primary" type="submit">Adicionar artista</button>
+        <label class="admin-check">
+          <input id="new-artist-authorized" type="checkbox">
+          Confirmo que tenho autorização escrita para incluir e reproduzir as músicas deste artista.
+        </label>
+        <label class="admin-check">
+          <input id="new-artist-auto" type="checkbox">
+          Aprovar automaticamente os próximos lançamentos musicais encontrados nesse canal.
+        </label>
+        <button class="button-primary" type="submit">Adicionar artista e sincronizar</button>
+      </form>
+
+      <form id="admin-add-song-form" class="admin-add-artist-form">
+        <div>
+          <label class="field-label" for="admin-song-artist">Adicionar música para um artista</label>
+          <select id="admin-song-artist" class="text-field" required>
+            <option value="">Selecione um artista autorizado</option>
+            \${selectableArtistOptions}
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="admin-song-url">Link da música no YouTube</label>
+          <input id="admin-song-url" class="text-field" type="url" required placeholder="Cole o link da música aqui">
+        </div>
+        <label class="admin-check">
+          <input id="admin-song-rights" type="checkbox">
+          Confirmo que esta música está autorizada para inclusão e reprodução no BREED MUSIC.
+        </label>
+        <button class="button-primary" type="submit" \${selectableArtistOptions ? '' : 'disabled'}>Adicionar música ao catálogo</button>
+        <small class="admin-muted">O site busca título, capa, duração e data automaticamente. Você só precisa colar o link.</small>
       </form>
 
       <div class="admin-toolbar">
