@@ -47,28 +47,48 @@ for(let i=0;i<25;i++){const x=(Math.random()-.5)*23,z=-34+(Math.random()-.5)*13;
 const snowCount=1100,snowPositions=new Float32Array(snowCount*3);for(let i=0;i<snowCount;i++){snowPositions[i*3]=(Math.random()-.5)*100;snowPositions[i*3+1]=Math.random()*34;snowPositions[i*3+2]=(Math.random()-.5)*100}
 const snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPositions,3));const snow=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xffffff,size:.12,transparent:true,opacity:.8}));scene.add(snow);
 
-// Manequim provisório de gameplay. O FBX enviado será integrado após confirmar rig, materiais e retarget das animações.
+// Lin Wei — personagem provisória estilizada, com roupa de inverno e uma única espada na mão direita.
 const player=new THREE.Group();scene.add(player);
-const bodyMat=mat(0x243b4a),clothMat=mat(0x182a38),skinMat=mat(0xd7b7a1),hairMat=mat(0x201c24),metalMat=new THREE.MeshStandardMaterial({color:0xc7d5df,metalness:.82,roughness:.22}),goldMat=new THREE.MeshStandardMaterial({color:0x9b7951,metalness:.7,roughness:.3});
-function capsule(parent,r,len,material,x,y,z){const m=new THREE.Mesh(new THREE.CapsuleGeometry(r,len,4,8),material);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m}
-const torso=capsule(player,.42,.65,bodyMat,0,1.55,0);torso.scale.set(1,1.12,.62);
-const coat=box(player,.9,1.15,.5,clothMat,0,1.35,0);coat.rotation.x=-.05;
-const head=new THREE.Mesh(new THREE.SphereGeometry(.28,12,10),skinMat);head.position.y=2.35;head.castShadow=true;player.add(head);
-const hair=new THREE.Mesh(new THREE.SphereGeometry(.31,12,10),hairMat);hair.scale.set(1.05,1.12,1.05);hair.position.set(0,2.48,-.035);hair.castShadow=true;player.add(hair);
-const legs=[];for(const x of [-.22,.22]){const leg=capsule(player,.14,.63,bodyMat,x,.55,0);legs.push(leg)}
-const arms=[];for(const x of [-.55,.55]){const arm=capsule(player,.115,.55,skinMat,x,1.55,0);arms.push(arm)}
-// Duas lâminas provisórias nas mãos.
-for(const side of [-1,1]){const hilt=box(player,.08,.42,.08,goldMat,side*.68,1.25,.03);hilt.rotation.z=side*.25;const blade=box(player,.055,.95,.035,metalMat,side*.72,1.92,.03);blade.rotation.z=side*.16}
+const bodyMat=mat(0x263c4c),clothMat=mat(0x101c2a),coatMat=mat(0x263747),skinMat=mat(0xd7b7a1),hairMat=mat(0x171821),leatherMat=mat(0x49352d);
+const metalMat=new THREE.MeshStandardMaterial({color:0xd5e2e9,metalness:.88,roughness:.2});
+const goldMat=new THREE.MeshStandardMaterial({color:0xb58a4d,metalness:.76,roughness:.28});
+const accentMat=new THREE.MeshStandardMaterial({color:0x8e2635,roughness:.72});
+function capsule(parent,r,len,material,x,y,z){const m=new THREE.Mesh(new THREE.CapsuleGeometry(r,len,6,10),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+function sphere(parent,r,material,x,y,z,sx=1,sy=1,sz=1){const m=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;parent.add(m);return m}
+// Tronco, túnica, gola e faixas de couro.
+capsule(player,.39,.72,bodyMat,0,1.53,0);
+const tunic=new THREE.Mesh(new THREE.CylinderGeometry(.34,.48,1.12,10),coatMat);tunic.position.y=1.38;tunic.castShadow=true;player.add(tunic);
+const frontPanel=box(player,.28,.95,.045,clothMat,0,1.42,.27);
+const belt=box(player,.48,.095,.48,leatherMat,0,1.02,0);
+const beltBuckle=box(player,.105,.12,.035,goldMat,0,1.02,.255);
+const scarf=capsule(player,.13,.28,accentMat,0,1.98,.02);scarf.rotation.z=Math.PI/2;
+const collar=new THREE.Mesh(new THREE.TorusGeometry(.28,.065,8,16),clothMat);collar.rotation.x=Math.PI/2;collar.position.y=1.98;player.add(collar);
+// Cabeça, cabelo preso e mechas laterais.
+sphere(player,.255,skinMat,0,2.28,.015,1,.98,.9);
+sphere(player,.28,hairMat,0,2.43,-.035,1.08,.72,1.05);
+const pony=sphere(player,.16,hairMat,0,2.23,-.29,.8,1.9,.8);pony.rotation.x=-.25;
+for(const x of [-1,1]){const strand=capsule(player,.055,.34,hairMat,x*.22,2.18,-.04);strand.rotation.z=x*.18}
+ // Pernas articuladas, calças e botas.
+const legs=[];
+for(const x of [-.22,.22]){const pivot=new THREE.Group();pivot.position.set(x,.91,0);player.add(pivot);capsule(pivot,.145,.57,clothMat,0,-.37,0);capsule(pivot,.15,.19,leatherMat,0,-.73,.08);box(pivot,.3,.13,leatherMat,0,-.82,.12);legs.push(pivot)}
+// Braços articulados. O braço direito carrega a única espada.
+const arms=[];
+for(const x of [-.49,.49]){const pivot=new THREE.Group();pivot.position.set(x,1.88,0);player.add(pivot);capsule(pivot,.13,.48,coatMat,0,-.29,0);sphere(pivot,.105,skinMat,0,-.62,.015);capsule(pivot,.12,.19,leatherMat,0,-.22,.01);arms.push(pivot)}
+const sword=new THREE.Group();arms[1].add(sword);
+const grip=box(sword,.075,.34,.075,leatherMat,0,-.78,.035);
+const guard=box(sword,.31,.055,.085,goldMat,0,-.98,.035);
+const blade=new THREE.Mesh(new THREE.BoxGeometry(.105,1.02,.035),metalMat);blade.position.set(0,-1.5,.035);blade.castShadow=true;sword.add(blade);
+const bladeTip=new THREE.Mesh(new THREE.ConeGeometry(.075,.2,4),metalMat);bladeTip.rotation.z=Math.PI;bladeTip.position.set(0,-2.08,.035);bladeTip.castShadow=true;sword.add(bladeTip);
+const swordPommel=sphere(sword,.075,goldMat,0,-.59,.035);
 const shadow=new THREE.Mesh(new THREE.CircleGeometry(.72,24),new THREE.MeshBasicMaterial({color:0x172633,transparent:true,opacity:.22}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.035;player.add(shadow);
 player.position.set(0,0,3);
-
-const keys=new Set();let started=false,velocityY=0,heading=0,cameraYaw=0,dragging=false,lastPointerX=0,walkClock=0;
+const keys=new Set();let started=false,velocityY=0,heading=0,cameraYaw=0,dragging=false,lastPointerX=0,walkClock=0,action='idle',actionTimer=0,crouching=false,blocking=false;
 addEventListener('keydown',e=>{keys.add(e.code);if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault()});
 addEventListener('keyup',e=>keys.delete(e.code));
 canvas.addEventListener('pointerdown',e=>{dragging=true;lastPointerX=e.clientX;canvas.setPointerCapture(e.pointerId)});
 canvas.addEventListener('pointerup',()=>dragging=false);
 canvas.addEventListener('pointermove',e=>{if(!dragging||!started)return;cameraYaw-=(e.clientX-lastPointerX)*.006;lastPointerX=e.clientX});
-startButton.addEventListener('click',()=>{started=true;startScreen.classList.add('hidden');loadingLabel.textContent='WASD para explorar · SHIFT para correr'});
+startButton.addEventListener('click',()=>{started=true;startScreen.classList.add('hidden');loadingLabel.textContent='WASD mover · SHIFT correr · J atacar · Q esquivar · E defender · C agachar'});
 document.querySelector('#fullscreen-button').addEventListener('click',()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen?.();else document.exitFullscreen?.()});
 
 const clock=new THREE.Clock();
@@ -76,7 +96,19 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
   const p=snow.geometry.attributes.position;for(let i=0;i<snowCount;i++){let y=p.array[i*3+1]-dt*(1.8+(i%5)*.22);if(y<0)y=34;p.array[i*3+1]=y;p.array[i*3]+=Math.sin(t+i)*dt*.12}p.needsUpdate=true;
   if(started){let f=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0);let s=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0);const moving=Math.hypot(f,s)>0;const run=keys.has('ShiftLeft')||keys.has('ShiftRight');const speed=run?8.2:4.6;if(moving){const len=Math.hypot(f,s);f/=len;s/=len;const angle=cameraYaw;const dx=Math.sin(angle)*f+Math.cos(angle)*s;const dz=-Math.cos(angle)*f+Math.sin(angle)*s;player.position.x+=dx*speed*dt;player.position.z+=dz*speed*dt;heading=Math.atan2(dx,dz);player.rotation.y=heading;walkClock+=dt*(run?13:8)}else walkClock=0;
     if(keys.has('Space')&&player.position.y<=.001)velocityY=7.2;velocityY-=18*dt;player.position.y=Math.max(0,player.position.y+velocityY*dt);if(player.position.y===0)velocityY=0;
-    legs[0].rotation.x=Math.sin(walkClock)*.55;legs[1].rotation.x=-Math.sin(walkClock)*.55;arms[0].rotation.x=-Math.sin(walkClock)*.4;arms[1].rotation.x=Math.sin(walkClock)*.4;
+    if(keys.has('KeyJ')&&actionTimer<=0){action='attack';actionTimer=.62}
+    if(keys.has('KeyQ')&&actionTimer<=0){action='dodge';actionTimer=.48}
+    blocking=keys.has('KeyE');crouching=keys.has('KeyC');
+    if(actionTimer>0)actionTimer=Math.max(0,actionTimer-dt);else action='idle';
+    const stride=moving?Math.sin(walkClock):0;
+    legs[0].rotation.x=stride*(run?.78:.48);legs[1].rotation.x=-stride*(run?.78:.48);
+    arms[0].rotation.x=-stride*.32;arms[1].rotation.x=stride*.28;
+    player.position.y=Math.max(0,player.position.y)+(crouching?-.22:0);
+    if(blocking){arms[0].rotation.x=-1.05;arms[0].rotation.z=-.55;arms[1].rotation.x=-1.1;arms[1].rotation.z=.55}
+    if(action==='attack'){const swing=Math.sin((1-actionTimer/.62)*Math.PI);arms[1].rotation.x=-1.75*swing;arms[1].rotation.z=-.65*swing}
+    if(action==='dodge'){player.rotation.z=Math.sin((1-actionTimer/.48)*Math.PI)*.42;player.position.x+=Math.sin(heading)*dt*2.4}
+    else player.rotation.z+=(0-player.rotation.z)*Math.min(1,dt*9);
+    if(crouching){player.scale.y=.78}else player.scale.y+=(1-player.scale.y)*Math.min(1,dt*8);
   }
   const target=new THREE.Vector3(player.position.x,player.position.y+1.25,player.position.z);const desired=new THREE.Vector3(Math.sin(cameraYaw)*7,4.2,Math.cos(cameraYaw)*7);camera.position.lerp(target.clone().add(desired),1-Math.pow(.001,dt));camera.lookAt(target);
   renderer.render(scene,camera);
