@@ -30,14 +30,12 @@ jobs:
           python -m pip install --upgrade yt-dlp bgutil-ytdlp-pot-provider
       - name: Start the local PO Token provider
         run: |
-          git clone --depth 1 --branch 2.0.2 https://github.com/Brainicism/bgutil-ytdlp-pot-provider.git /tmp/bgutil-ytdlp-pot-provider
-          cd /tmp/bgutil-ytdlp-pot-provider/server
-          npm ci
-          npx tsc
-          node build/main.js > /tmp/bgutil-provider.log 2>&1 &
-          echo $! > /tmp/bgutil-provider.pid
+          docker pull brainicism/bgutil-ytdlp-pot-provider:2.0.2
+          docker run -d --name bgutil-provider \
+            -p 127.0.0.1:4416:4416 \
+            brainicism/bgutil-ytdlp-pot-provider:2.0.2
           sleep 3
-          cat /tmp/bgutil-provider.log
+          docker logs bgutil-provider
       - name: Resolve audio-only stream for TK RAPS Itachi
         run: |
           set -euo pipefail
