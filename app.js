@@ -1642,7 +1642,7 @@ if (state.sort === 'plays') {
       });
 
       toast(decision === 'approve'
-        ? 'Faixa aprovada. Agora envie o master autorizado.'
+        ? 'Faixa aprovada. O player tentará usar a ponte de áudio local.'
         : 'Faixa rejeitada.');
 
       await loadAdminData();
