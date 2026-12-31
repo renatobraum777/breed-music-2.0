@@ -646,8 +646,6 @@ async function syncChannels(env: Env) {
    ========================================================= */
 
 
-// Prioriza as instâncias que estavam respondendo ao endpoint /streams em uma
-// verificação pública recente; as demais vêm da lista oficial de instâncias Piped.
 async function getCatalog(request: Request, env: Env) {
   const withCount =
     'songs?select=id,title,release_date,view_count,play_count,is_new_release,status,audio_object_key,source_video_id,rights_approved,cover_url,artist:artists(name,image_url,is_active,audio_permission_status)&status=in.(approved,published)&rights_approved=eq.true&order=release_date.desc.nullslast,view_count.desc.nullslast';
@@ -1041,7 +1039,7 @@ async function createManualSong(request: Request, env: Env) {
     is_new_release: Date.now() - Date.parse(publishedAt) <= 30 * 24 * 60 * 60 * 1000,
     status: 'approved',
     rights_approved: true,
-    audio_provider: 'piped_stream',
+    audio_provider: 'local_ytdlm_bridge',
     audio_source_reference: videoId
   };
 
