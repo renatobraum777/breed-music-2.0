@@ -125,10 +125,11 @@ export function createGameAudio() {
       noise(.16, .035, 4200);
       tone(270, .2, 'sawtooth', .035, 82);
     },
-    swing() {
-      noise(.24, .115, 2900);
-      noise(.16, .04, 5200, 'highpass', .018);
-      tone(480, .2, 'sawtooth', .04, 145);
+    swing(second = false) {
+      const delay = second ? .075 : 0;
+      noise(.24, second ? .082 : .115, 2900, 'lowpass', delay);
+      noise(.16, second ? .032 : .04, 5200, 'highpass', delay + .018);
+      tone(second ? 390 : 480, .2, 'sawtooth', second ? .03 : .04, second ? 118 : 145, delay);
     },
     impact() {
       noise(.2, .19, 560);
