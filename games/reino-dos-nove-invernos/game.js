@@ -169,12 +169,12 @@ document.querySelector('#fullscreen-button').addEventListener('click',()=>{if(!d
 const clock=new THREE.Clock();
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);const t=clock.elapsedTime;
   const p=snow.geometry.attributes.position;for(let i=0;i<snowCount;i++){let y=p.array[i*3+1]-dt*(1.8+(i%5)*.22);if(y<0)y=34;p.array[i*3+1]=y;p.array[i*3]+=Math.sin(t+i)*dt*.12}p.needsUpdate=true;
-  if(started){let f=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0);let s=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0);const moving=Math.hypot(f,s)>0;const speed=run?8.2:4.6;const run=keys.has('ShiftLeft')||keys.has('ShiftRight');
-    if(moving){audio.step(run);const len=Math.hypot(f,s);f/=len;s/=len;const angle=cameraYaw;const dx=Math.sin(angle)*f+Math.cos(angle)*s;const dz=-Math.cos(angle)*f+Math.sin(angle)*s;player.position.x+=dx*speed*dt;player.position.z+=dz*speed*dt;heading=Math.atan2(dx,dz);player.rotation.y=heading;walkClock+=dt*(run?13:8)}else walkClock=0;
+  if(started){let f=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0);let s=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0);const moving=Math.hypot(f,s)>0;const run=keys.has('ShiftLeft')||keys.has('ShiftRight');const speed=run?8.2:4.6;
+    if(moving){audio.step(run);audio.breath(run);const len=Math.hypot(f,s);f/=len;s/=len;const angle=cameraYaw;const dx=Math.sin(angle)*f+Math.cos(angle)*s;const dz=-Math.cos(angle)*f+Math.sin(angle)*s;player.position.x+=dx*speed*dt;player.position.z+=dz*speed*dt;heading=Math.atan2(dx,dz);player.rotation.y=heading;walkClock+=dt*(run?13:8)}else walkClock=0;
     if(keys.has('Space')&&player.position.y<=.001){velocityY=7.2;audio.jump();}velocityY-=18*dt;player.position.y=Math.max(0,player.position.y+velocityY*dt);if(player.position.y===0)velocityY=0;
     if(keys.has('KeyJ')&&actionTimer<=0){action='attack';actionTimer=.62;audio.swing();audio.fire();linWeiVoice.speak('attack')}
     if(keys.has('KeyQ')&&actionTimer<=0){action='dodge';actionTimer=.48;audio.dodge();linWeiVoice.speak('dodge')}
-    if(keys.has('KeyH')&&actionTimer<=0){action='hit';actionTimer=.72;audio.impact();linWeiVoice.speak('hit')}
+    if(keys.has('KeyH')&&actionTimer<=0){action='hit';actionTimer=.72;audio.impact();audio.hurt();linWeiVoice.speak('hit')}
     if(keys.has('KeyK')&&actionTimer<=0){action='death';actionTimer=3.2;audio.death();linWeiVoice.speak('death')}
     const wasBlocking=blocking;blocking=keys.has('KeyE');crouching=keys.has('KeyC');if(blocking&&!wasBlocking){audio.block();linWeiVoice.speak('block')}
     if(actionTimer>0)actionTimer=Math.max(0,actionTimer-dt);else action='idle';
