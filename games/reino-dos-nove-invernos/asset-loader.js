@@ -18,12 +18,14 @@ function keyForFile(name) {
   return null;
 }
 
-function findRightHand(root) {
+function findHand(root, side = 'right') {
   const candidates = [];
   root.traverse(object => {
     if (!object.isBone) return;
     const n = normalize(object.name).replace(/[^a-z0-9]/g, '');
-    if (n.endsWith('righthand') || n === 'handr' || n === 'rhand') candidates.push(object);
+    const isRight = n.endsWith('righthand') || n === 'handr' || n === 'rhand';
+    const isLeft = n.endsWith('lefthand') || n === 'handl' || n === 'lhand';
+    if (side === 'right' ? isRight : isLeft) candidates.push(object);
   });
   return candidates[0] || null;
 }
@@ -110,8 +112,10 @@ export async function loadMixamoFiles(fileList, target, onStatus = () => {}) {
   }
   target.clear();
   target.add(base.root);
-  const hand = findRightHand(base.root);
-  const sword = hand ? addSword(hand) : null;
+  const rightHand = findHand(base.root, 'right');
+  const leftHand = findHand(base.root, 'left');
+  const rightSword = rightHand ? addSword(rightHand) : null;
+  const leftSword = leftHand ? addSword(leftHand) : null;
   let current = null;
   const play = (key, fade = .2) => {
     const next = actions[key] || actions.idle;
@@ -126,6 +130,6 @@ export async function loadMixamoFiles(fileList, target, onStatus = () => {}) {
     current = next;
   };
   play(actions.idle ? 'idle' : Object.keys(actions)[0], 0);
-  onStatus('Lin Wei carregada · ' + Object.keys(actions).length + ' animações reconhecidas' + (hand ? ' · espada ligada à mão direita' : ' · osso da mão direita não encontrado'));
-  return {mixer, actions, play, sword, root:base.root, rightHand:hand, hasRightHand:!!hand, availableStates:Object.keys(actions)};
+  onStatus('Lin Wei carregada · ' + Object.keys(actions).length + ' animações reconhecidas' + (rightHand ? (leftHand ? ' · duas katanas ligadas às mãos' : ' · katana ligada à mão direita; mão esquerda não encontrada') : ' · osso da mão direita não encontrado'));
+  return {mixer, actions, play, swords:{right:rightSword,left:leftSword}, root:base.root, rightHand, leftHand, hasRightHand:!!rightHand, hasLeftHand:!!leftHand, availableStates:Object.keys(actions)};
 }
