@@ -33,26 +33,66 @@ def request_json(method: str, path: str, **kwargs):
 
 
 def download_audio(video_url: str, output_dir: Path, song_id: str) -> Path:
-    template = str(output_dir / f"{song_id}.%(ext)s")
-    command = [
-        "yt-dlp", "--no-playlist", "--no-progress", "--no-warnings",
-        "--extract-audio", "--audio-format", "mp3", "--audio-quality", "5",
-        "--output", template, video_url,
-    ]
-    result = subprocess.run(command, capture_output=True, text=True, timeout=900, check=False)
-    if result.returncode != 0:
-        message = (result.stderr or result.stdout or "yt-dlp falhou")[-1200:]
-        raise RuntimeError(message)
-    audio = output_dir / f"{song_id}.mp3"
-    if not audio.exists() or audio.stat().st_size == 0:
-        candidates = list(output_dir.glob(f"{song_id}.*"))
-        if not candidates:
-            raise RuntimeError("O processamento terminou sem gerar um arquivo de áudio.")
-        audio = candidates[0]
-    if audio.stat().st_size > MAX_BYTES:
-        raise RuntimeError("Arquivo passou do limite de 45 MB do plano gratuito.")
-    return audio
+    """Fetch only the audio stream with Pytubefix, then encode MP3 locally.
 
+    No cookies, OAuth, proxies, browser impersonation, or challenge workarounds.
+    If YouTube refuses the request, fail closed and report the error.
+    """
+    source = output_dir / f"{song_id}.m4a"
+    audio = output_dir / f"{song_id}.mp3"
+
+    command = [
+        "pytubefix", "-a", "-f", "-o", str(source), video_url,
+    ]
+    result = subprocess.run(
+        command, capture_output=True, text=True, timeout=900, check=False
+    )
+    if result.returncode != 0:
+        message = (result.stderr or result.stdout or "Pytubefix falhou")[-1600:]
+        raise RuntimeError(f"Fonte YouTube/Pytubefix recusou a extração: {message}")
+
+    if not source.exists() or source.stat().st_size == 0:
+        raise RuntimeError("Pytubefix terminou sem gerar o arquivo M4A de áudio.")
+
+    # Confirm the downloaded container has an audio stream before conversion.
+    probe = subprocess.run(
+        [
+            "ffprobe", "-v", "error", "-select_streams", "a:0",
+            "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(source),
+        ],
+        capture_output=True, text=True, timeout=60, check=False,
+    )
+    if probe.returncode != 0 or "audio" not in probe.stdout.lower():
+        raise RuntimeError("O arquivo de origem não contém uma faixa de áudio válida.")
+
+    convert = subprocess.run(
+        [
+            "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+            "-i", str(source), "-vn", "-map", "0:a:0",
+            "-codec:a", "libmp3lame", "-q:a", "5", str(audio),
+        ],
+        capture_output=True, text=True, timeout=600, check=False,
+    )
+    if convert.returncode != 0:
+        message = (convert.stderr or convert.stdout or "FFmpeg falhou")[-1200:]
+        raise RuntimeError(f"Falha ao converter o áudio M4A para MP3: {message}")
+
+    if not audio.exists() or audio.stat().st_size == 0:
+        raise RuntimeError("A conversão não gerou um MP3 válido.")
+    if audio.stat().st_size > MAX_BYTES:
+        raise RuntimeError("Arquivo MP3 passou do limite de 45 MB do Worker.")
+
+    # Verify the final artifact is audio-only before it reaches Supabase.
+    final_probe = subprocess.run(
+        [
+            "ffprobe", "-v", "error", "-select_streams", "a:0",
+            "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(audio),
+        ],
+        capture_output=True, text=True, timeout=60, check=False,
+    )
+    if final_probe.returncode != 0 or "audio" not in final_probe.stdout.lower():
+        raise RuntimeError("O MP3 final não passou na validação de áudio.")
+    return audio
 
 def ingest(track: dict, audio_path: Path) -> None:
     song_id = str(track["id"])
@@ -62,7 +102,7 @@ def ingest(track: dict, audio_path: Path) -> None:
         data = {
             "song_id": song_id,
             "rights_confirmation": "confirmed",
-            "source_provider": "BREED authorized audio pipeline (yt-dlp + FFmpeg)",
+            "source_provider": "BREED authorized audio pipeline (Pytubefix audio-only + FFmpeg)",
             "source_reference": source_url,
         }
         response = SESSION.post(f"{API}/api/admin/ingest", data=data, files=files, timeout=(30, 240))
