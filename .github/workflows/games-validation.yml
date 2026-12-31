@@ -27,7 +27,10 @@ jobs:
         with:
           node-version: 22
       - name: Validate game module syntax
-        run: |\n          node --input-type=module --check < games/reino-dos-nove-invernos/game.js\n          node --input-type=module --check < games/reino-dos-nove-invernos/asset-loader.js
+        run: |
+          node --input-type=module --check < games/reino-dos-nove-invernos/game.js
+          node --input-type=module --check < games/reino-dos-nove-invernos/asset-loader.js
+          node --input-type=module --check < games/reino-dos-nove-invernos/fire-slash.js
       - name: Validate game entry points
         run: |
           grep -q 'id="game-canvas"' games/reino-dos-nove-invernos/index.html
