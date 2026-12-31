@@ -91,6 +91,7 @@ export async function loadMixamoFiles(fileList, target, onStatus = () => {}) {
     const clip = clips[0].clone();
     clip.name = key;
     actions[key] = mixer.clipAction(clip, base.root);
+    if (['attack','hit','death'].includes(key)) { actions[key].setLoop(THREE.LoopOnce, 1); actions[key].clampWhenFinished = true; }
   }
   target.clear();
   target.add(base.root);
