@@ -978,7 +978,7 @@ if (state.sort === 'plays') {
           ? '<p class="admin-muted">Este título inicial ainda não foi associado a uma referência oficial. A sincronização fará essa correspondência antes da revisão.</p>'
           : ''}
 
-        \${isApproved && !isPublished
+        ${isApproved && !isPublished
           ? '<p class="admin-muted">Faixa aprovada. O player tentará obter o áudio por streaming externo quando você apertar Play. Não é necessário enviar MP3 ao Supabase.</p>'
           : ''}
       </article>`;
@@ -993,7 +993,7 @@ if (state.sort === 'plays') {
       <div class="admin-heading">
         <span class="eyebrow">ÁREA RESTRITA</span>
         <h2>Gestão do BREED MUSIC</h2>
-        <p>Cadastre os canais oficiais, descubra lançamentos e publique os áudios autorizados no catálogo.</p>
+        <p>Cadastre os artistas e adicione músicas colando somente o link. O Breed Music busca os dados e tenta reproduzir pelo player próprio.</p>
       </div>
 
       <form id="admin-add-artist-form" class="admin-add-artist-form">
@@ -1021,7 +1021,7 @@ if (state.sort === 'plays') {
           <label class="field-label" for="admin-song-artist">Adicionar música para um artista</label>
           <select id="admin-song-artist" class="text-field" required>
             <option value="">Selecione um artista autorizado</option>
-            \${selectableArtistOptions}
+            ${selectableArtistOptions}
           </select>
         </div>
         <div>
@@ -1032,7 +1032,7 @@ if (state.sort === 'plays') {
           <input id="admin-song-rights" type="checkbox">
           Confirmo que esta música está autorizada para inclusão e reprodução no BREED MUSIC.
         </label>
-        <button class="button-primary" type="submit" \${selectableArtistOptions ? '' : 'disabled'}>Adicionar música ao catálogo</button>
+        <button class="button-primary" type="submit" ${selectableArtistOptions ? '' : 'disabled'}>Adicionar música ao catálogo</button>
         <small class="admin-muted">O site busca título, capa, duração e data automaticamente. Você só precisa colar o link.</small>
       </form>
 
@@ -1046,7 +1046,7 @@ if (state.sort === 'plays') {
         <div class="section-heading">
           <div>
             <h3>Canais e autorizações</h3>
-            <p>Informe o canal oficial de cada artista. A sincronização encontra os metadados dos lançamentos. O áudio precisa ser fornecido e autorizado antes de ser publicado.</p>
+            <p>Informe o canal oficial de cada artista. A sincronização encontra os metadados dos lançamentos. Ative apenas artistas para os quais você confirmou a autorização. A sincronização automática encontra novos lançamentos.</p>
           </div>
           <span class="result-count">${state.adminArtists.length} artistas</span>
         </div>
@@ -1059,7 +1059,7 @@ if (state.sort === 'plays') {
         <div class="section-heading">
           <div>
             <h3>Fila de publicação</h3>
-            <p>Revise individualmente as faixas identificadas e envie o master autorizado para o armazenamento.</p>
+            <p>Confira as músicas encontradas e veja quais já estão liberadas para o streaming.</p>
           </div>
           <span class="result-count">${state.adminCandidates.length} faixa(s)</span>
         </div>
