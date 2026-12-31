@@ -1099,67 +1099,28 @@ if (state.sort === 'plays') {
   }
 
   function livePage() {
-    const sites = state.liveSites;
-    const active = sites.find(site => site.id === state.activeLiveSite) || sites[0];
-    const tabs = sites.map(site => `
-      <div class="live-tab ${site.id === active?.id ? 'is-active' : ''}">
-        <button class="live-tab-select" data-live-select="${html(site.id)}" title="Abrir ${html(site.name)}">
-          <span class="live-tab-mark">${html(site.name.slice(0,1).toUpperCase())}</span><span>${html(site.name)}</span>
-        </button>
-        <button class="live-tab-remove" data-live-remove="${html(site.id)}" aria-label="Remover ${html(site.name)}">×</button>
-      </div>`).join('');
-    const art = [
-      ['character-gojo','SATORU GOJO','JUJUTSU KAISEN'],
-      ['character-zoro','RORONOA ZORO','ONE PIECE'],
-      ['character-denji','DENJI','CHAINSAW MAN'],
-      ['character-aizen','SOSUKE AIZEN','BLEACH'],
-      ['character-zaraki','KENPACHI','BLEACH']
-    ].map(([cls,name,series]) => `<div class="live-character ${cls}"><span>${series}</span><strong>${name}</strong></div>`).join('');
     return `
-      <section class="live-world">
+      <section class="live-world games-world">
         <div class="live-world-rail"><img src="assets/brand/breed-logo.webp" alt="BREED MUSIC"><span>BREED MUSIC</span><i>JOGOS</i></div>
-        <div class="live-world-main">
+        <div class="live-world-main games-world-main">
           <header class="live-world-header">
-            <div><span class="live-world-kicker">BREED MUSIC · GAME HUB</span><h2>JOGOS <em>BREED</em></h2><p>Entre em novas jornadas criadas dentro do BREED MUSIC.</p></div>
-            <div class="live-world-stamp"><strong>BM</strong><span>UNIVERSE</span></div>
+            <div><span class="live-world-kicker">BREED ORIGINAL · UNIVERSOS INTERATIVOS</span><h2>JOGOS <em>BREED</em></h2><p>Entre em mundos próprios. Sua próxima jornada começa aqui.</p></div>
+            <div class="live-world-stamp"><strong>BM</strong><span>GAME STUDIO</span></div>
           </header>
-          <div class="live-character-strip">${art}</div>
-          <section class="games-feature" aria-labelledby="reino-game-title">
+          <section class="games-feature games-feature-primary" aria-labelledby="reino-game-title">
             <div class="games-copy">
-              <span class="games-kicker">BREED ORIGINAL · RPG DE AÇÃO 3D</span>
-              <h3 id="reino-game-title">REINO DOS<br> NOVE INVERNOS</h3>
-              <p>Uma guerra entre reinos. Uma guerreira em busca de vingança. Explore as terras geladas de Vargheim no primeiro protótipo jogável de Lin Wei.</p>
+              <span class="games-kicker">PRIMEIRO MUNDO · RPG DE AÇÃO 3D</span>
+              <h3 id="reino-game-title">REINO DOS<br>NOVE INVERNOS</h3>
+              <p>Uma guerra entre reinos. Uma guerreira em busca de vingança. Explore as terras geladas de Vargheim ao lado de Lin Wei.</p>
               <div class="games-tags"><span>TERCEIRA PESSOA</span><span>FANTASIA NÓRDICA</span><span>ESPADA ÚNICA</span></div>
-              <a class="games-play" href="games/reino-dos-nove-invernos/index.html">JOGAR AGORA <span>→</span></a>
+              <a class="games-play" href="games/reino-dos-nove-invernos/index.html">ENTRAR NO REINO <span>→</span></a>
             </div>
-            <div class="games-art" aria-hidden="true"><i class="sun"></i><i class="pine"></i><i class="pine"></i><i class="pine"></i><i class="pine"></i></div>
+            <div class="games-art games-art-large" aria-hidden="true"><i class="sun"></i><i class="pine"></i><i class="pine"></i><i class="pine"></i><i class="pine"></i><span class="games-art-title">VARGHEIM</span></div>
           </section>
-          <div class="games-legacy-heading">PORTAIS PESSOAIS SALVOS</div>
-          <div class="live-browser">
-            <div class="live-browser-top">
-              <div class="live-browser-heading"><span class="live-status-dot"></span><strong>DIMENSION GATE</strong><small>YOUR DESTINATIONS</small></div>
-              <button class="live-add-button" type="button" data-live-add>＋ ADICIONAR SITE</button>
-            </div>
-            <div class="live-tabs" role="tablist" aria-label="Sites salvos">${tabs}<button class="live-new-tab" type="button" data-live-add aria-label="Adicionar nova aba">＋</button></div>
-            ${active ? `
-              <div class="live-address-row"><span class="live-lock">⌑</span><span class="live-address">${html(active.url)}</span><a class="live-open-external" href="${html(active.url)}" target="_blank" rel="noopener noreferrer">ABRIR FORA ↗</a></div>
-              <div class="live-frame-wrap"><iframe class="live-frame" src="${html(active.url)}" title="${html(active.name)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-forms allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads"></iframe>
-                <div class="live-frame-note"><strong>PORTAL BLOQUEADO?</strong><span>Alguns sites não permitem incorporação.</span><a href="${html(active.url)}" target="_blank" rel="noopener noreferrer">ABRIR EM NOVA ABA ↗</a></div>
-              </div>` : `
-              <div class="live-empty"><span class="live-empty-kanji">＋</span><strong>NENHUM PORTAL ADICIONADO</strong><p>Adicione seu primeiro site para abrir uma nova dimensão.</p><button class="live-add-button" data-live-add>＋ ADICIONAR PRIMEIRO SITE</button></div>`}
-          </div>
-          <footer class="live-world-footer"><span>BREED MUSIC · LIVE</span><span>KEEP YOUR SOUND ALIVE</span></footer>
+          <footer class="live-world-footer"><span>BREED ORIGINALS · JOGOS</span><span>UMA NOVA JORNADA COMEÇA</span></footer>
         </div>
-        <dialog class="live-add-dialog" id="live-add-dialog"><form id="live-add-form">
-          <div class="live-dialog-top"><span class="live-kicker">NEW DIMENSION</span><button type="button" data-live-close aria-label="Fechar">×</button></div>
-          <h3>Adicionar um portal</h3><p>Escolha o nome e o endereço do site.</p>
-          <label for="live-site-name">Nome do site</label><input id="live-site-name" maxlength="28" required placeholder="Ex.: YouTube, ChatGPT, Anime">
-          <label for="live-site-url">Endereço do site</label><input id="live-site-url" type="url" required placeholder="https://exemplo.com">
-          <div class="live-dialog-actions"><button type="button" class="live-cancel" data-live-close>Cancelar</button><button type="submit" class="live-add-button">SALVAR PORTAL</button></div>
-        </form></dialog>
       </section>`;
   }
-  function saveLiveSites() { writeStore(STORE.liveSites, state.liveSites); }
 
   async function adminRequest(path, options = {}) {
     const base = getApiBase();
@@ -2408,145 +2369,6 @@ if (state.sort === 'plays') {
       state.search = btn.dataset.query || '';
       state.artistFilter = 'all';
       go('catalog');
-    }
-  });
-
-  document.addEventListener('click', event => {
-    const select = event.target.closest('[data-live-select]');
-    if (select) { state.activeLiveSite = select.dataset.liveSelect; render(); return; }
-    const remove = event.target.closest('[data-live-remove]');
-    if (remove) {
-      const id = remove.dataset.liveRemove;
-      state.liveSites = state.liveSites.filter(site => site.id !== id);
-      if (state.activeLiveSite === id) state.activeLiveSite = state.liveSites[0]?.id || null;
-      saveLiveSites(); render(); return;
-    }
-    if (event.target.closest('[data-live-add]')) { $('#live-add-dialog')?.showModal(); return; }
-    if (event.target.closest('[data-live-close]')) $('#live-add-dialog')?.close();
-  });
-  appView.addEventListener('submit', event => {
-    if (event.target.id !== 'live-add-form') return;
-    event.preventDefault();
-    const name = $('#live-site-name')?.value.trim(), rawUrl = $('#live-site-url')?.value.trim();
-    let url; try { url = new URL(rawUrl); } catch { toast('Informe um endereço válido.'); return; }
-    if (url.protocol !== 'https:') { toast('Por segurança, use endereços HTTPS.'); return; }
-    if (!name) return;
-    if (state.liveSites.some(site => site.url.replace(/\/$/, '') === url.href.replace(/\/$/, ''))) { toast('Esse site já está nas suas abas.'); return; }
-    const id = `site-${Date.now().toString(36)}`;
-    state.liveSites.push({ id, name, url: url.href }); state.activeLiveSite = id; saveLiveSites(); render();
-  });
-
-  document.addEventListener('click', event => {
-    const button = event.target.closest('[data-page]');
-
-    if (
-      button &&
-      (button.closest('.primary-nav') || button.classList.contains('brand'))
-    ) {
-      event.preventDefault();
-      go(button.dataset.page);
-    }
-
-    const choice = event.target.closest('[data-playlist-choice]');
-
-    if (choice) {
-      const playlist = state.playlists.find(
-        p => p.id === choice.dataset.playlistChoice
-      );
-
-      const dialog = $('#playlist-add-dialog');
-      const id = dialog?.dataset.trackId;
-
-      if (playlist && id && !playlist.trackIds.includes(id)) {
-        playlist.trackIds.push(id);
-        writeStore(STORE.playlists, state.playlists);
-        toast(`Adicionada à playlist “${playlist.name}”.`);
-      }
-
-      dialog?.close();
-      render();
-    }
-  });
-
-  $('#playlist-form')?.addEventListener('submit', savePlaylist);
-
-  const lyricsBox = $('#lyrics-lines');
-  lyricsBox?.addEventListener('wheel', pauseLyricsAutoScroll, { passive: true });
-  lyricsBox?.addEventListener('touchstart', pauseLyricsAutoScroll, { passive: true });
-  lyricsBox?.addEventListener('pointerdown', pauseLyricsAutoScroll);
-  lyricsBox?.addEventListener('keydown', event => {
-    if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) {
-      pauseLyricsAutoScroll();
-    }
-  });
-  lyricsBox?.addEventListener('click', event => {
-    const line = event.target.closest('.lyric-line[data-seek-time]');
-    if (!line || !lyricsBox.contains(line)) return;
-    const seekTime = Number(line.dataset.seekTime);
-    if (!Number.isFinite(seekTime)) return;
-    const max = Number.isFinite(audio.duration) ? audio.duration : seekTime;
-    audio.currentTime = Math.min(max, Math.max(0, seekTime));
-    resumeLyricsAutoScroll(false);
-    updateActiveLyric(true);
-  });
-  $('#lyrics-resume-scroll')?.addEventListener('click', () => resumeLyricsAutoScroll(true));
-
-  appView.addEventListener('submit', event => {
-    if (event.target.id === 'admin-connect-form') {
-      connectAdmin(event);
-    } else if (event.target.id === 'admin-add-artist-form') {
-      createArtist(event);
-    } else if (event.target.id === 'admin-lyrics-form') {
-      importAdminLyrics(event);
-    }
-  });
-
-  $('#global-search')?.addEventListener('input', event => {
-    state.search = event.target.value;
-    state.artistFilter = 'all';
-    state.artist = null;
-    state.playlist = null;
-
-    if (state.page !== 'catalog') state.page = 'catalog';
-
-    render();
-
-    const input = $('#catalog-search');
-
-    if (input) {
-      input.focus();
-      input.setSelectionRange(input.value.length, input.value.length);
-    }
-  });
-
-  appView.addEventListener('input', event => {
-    if (event.target.id !== 'catalog-search') return;
-
-    state.search = event.target.value;
-
-    const next = applyFilters(state.catalog);
-    const count = appView.querySelector('.result-count');
-    const results = appView.querySelector('.catalog-results');
-
-    if (count) count.textContent = `${next.length} resultado(s)`;
-
-    if (results) {
-      results.innerHTML = next.length
-        ? `<div class="track-grid">${next.map(card).join('')}</div>`
-        : '<div class="empty-state"><strong>Nenhuma faixa encontrada</strong>Altere os filtros ou tente outro termo de pesquisa.</div>';
-    }
-
-    const globalSearch = $('#global-search');
-    if (globalSearch) globalSearch.value = state.search;
-  });
-
-  appView.addEventListener('change', event => {
-    if (event.target.id === 'artist-filter') {
-      state.artistFilter = event.target.value;
-      render();
-    }if (event.target.id === 'sort-filter') {
-      state.sort = event.target.value;
-      render();
     }
   });
 
