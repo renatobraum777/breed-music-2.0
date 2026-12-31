@@ -114,5 +114,5 @@ export async function loadMixamoFiles(fileList, target, onStatus = () => {}) {
   };
   play(actions.idle ? 'idle' : Object.keys(actions)[0], 0);
   onStatus('Lin Wei carregada · ' + Object.keys(actions).length + ' animações reconhecidas' + (hand ? ' · espada ligada à mão direita' : ' · osso da mão direita não encontrado'));
-  return {mixer, actions, play, sword, root:base.root, hasRightHand:!!hand};
+  return {mixer, actions, play, sword, root:base.root, rightHand:hand, hasRightHand:!!hand};
 }
