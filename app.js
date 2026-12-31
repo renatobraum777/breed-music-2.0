@@ -943,6 +943,9 @@ if (state.sort === 'plays') {
       const isApproved = song.status === 'approved' && song.rights_approved;
       const isPublished = Boolean(song.audio_object_key);
       const isDiscovered = Boolean(song.source_video_id && song.source_url);
+      const isStreamReady = isApproved && isDiscovered &&
+        song.artist?.is_active === true &&
+        song.artist?.audio_permission_status === 'written_confirmed';
       const sourceUrl = safeExternalUrl(song.source_url);
 
       return `<article class="admin-song-card">
@@ -952,7 +955,7 @@ if (state.sort === 'plays') {
             <small>${html(artist)} · ${song.release_date ? html(song.release_date) : 'data pendente'}</small>
           </div>
           <span class="pill ${isPublished || isApproved ? 'good' : 'muted'}">
-            ${isPublished ? 'Áudio armazenado' : isApproved ? 'Aprovada · streaming externo' : isDiscovered ? 'Aguardando revisão' : 'Aguardando identificação'}
+            ${isPublished ? 'Áudio armazenado' : isStreamReady ? 'Aprovada · streaming externo' : isApproved ? 'Aprovada · confira autorização' : isDiscovered ? 'Aguardando revisão' : 'Aguardando identificação'}
           </span>
         </div>
 
@@ -978,7 +981,7 @@ if (state.sort === 'plays') {
           ? '<p class="admin-muted">Este título inicial ainda não foi associado a uma referência oficial. A sincronização fará essa correspondência antes da revisão.</p>'
           : ''}
 
-        ${isApproved && !isPublished
+        ${isStreamReady && !isPublished
           ? '<p class="admin-muted">Faixa aprovada. O player tentará obter o áudio por streaming externo quando você apertar Play. Não é necessário enviar MP3 ao Supabase.</p>'
           : ''}
       </article>`;
