@@ -201,3 +201,11 @@ body{background:radial-gradient(ellipse at 72% -15%,#32164b 0,transparent 36%),#
 @media(max-width:900px){.hero.geek-hero{min-height:440px}.hero.geek-hero .hero-copy{max-width:57%}.hero.geek-hero .mascot-stage{width:58%}}
 @media(max-width:620px){.hero.geek-hero{min-height:455px;padding:24px 20px}.hero.geek-hero .hero-copy{max-width:100%}.hero.geek-hero h2{font-size:clamp(36px,10vw,50px)}.hero.geek-hero p{max-width:68%;font-size:11px}.hero.geek-hero .mascot-stage{width:100%;height:58%;right:-6%;bottom:0}.geek-character{height:100%;width:55%}.breed-yt-dock{right:8px;bottom:calc(var(--player) + 8px);width:230px}#breed-yt-player,#breed-yt-player iframe{width:208px;height:117px}}
 @media(prefers-reduced-motion:reduce){.geek-character{animation:none}}
+
+
+/* BREED MUSIC · formulários simples de cadastro no painel */
+.admin-onboarding-form{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.admin-onboarding-form .admin-check,.admin-onboarding-form>.button-primary,.admin-onboarding-form>small{grid-column:1/-1}
+.admin-onboarding-form .admin-check{align-self:center}
+.admin-onboarding-form>.button-primary{justify-self:start}
+@media(max-width:620px){.admin-onboarding-form{grid-template-columns:1fr}.admin-onboarding-form>.button-primary{width:100%}}

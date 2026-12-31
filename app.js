@@ -165,6 +165,29 @@
 
   const audio = new Audio();
   let playbackProgressSeconds = 0, lastPlaybackPosition = null, playEventSent = false, currentPlayEventId = '';
+  let localYtdlmReady = false;
+
+  async function ensureLocalYtdlmReady() {
+    const healthRequest = new Request('http://127.0.0.1:8787/health', {
+      method: 'GET',
+      mode: 'cors',
+      cache: 'no-store',
+      targetAddressSpace: 'loopback'
+    });
+
+    const response = await fetch(healthRequest);
+    if (!response.ok) {
+      throw new Error('A ponte local respondeu HTTP ' + response.status + '.');
+    }
+
+    const payload = await response.json().catch(() => null);
+    if (payload?.service !== 'ytdlm' || payload?.ok !== true) {
+      throw new Error('O serviço local não é uma instância ytdlm válida.');
+    }
+
+    localYtdlmReady = true;
+    return true;
+  }
   function createPlayEventId() {
     if (window.crypto?.randomUUID) return window.crypto.randomUUID();
     return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,char=>{const r=Math.random()*16|0;return(char==='x'?r:(r&0x3|0x8)).toString(16);});
@@ -279,12 +302,17 @@
   }
 
   function hasPlayableAudio(song) {
-    return Boolean(
-      song &&
+    if (!song) return false;
+
+    const hasStoredAudio = song.status === 'published' &&
       typeof song.audio_url === 'string' &&
-      song.audio_url.trim() &&
-      song.status === 'published'
-    );
+      Boolean(song.audio_url.trim());
+
+    const hasLocalStream = song.status === 'approved' &&
+      song.audio_mode === 'local_ytdlm' &&
+      /^[A-Za-z0-9_-]{11}$/.test(String(song.source_video_id || ''));
+
+    return hasStoredAudio || hasLocalStream;
   }
 
   function safeExternalUrl(value) {
@@ -946,6 +974,9 @@ if (state.sort === 'plays') {
       const isApproved = song.status === 'approved' && song.rights_approved;
       const isPublished = Boolean(song.audio_object_key);
       const isDiscovered = Boolean(song.source_video_id && song.source_url);
+      const isStreamReady = isApproved && isDiscovered &&
+        song.artist?.is_active === true &&
+        song.artist?.audio_permission_status === 'written_confirmed';
       const sourceUrl = safeExternalUrl(song.source_url);
 
       return `<article class="admin-song-card">
@@ -955,7 +986,7 @@ if (state.sort === 'plays') {
             <small>${html(artist)} · ${song.release_date ? html(song.release_date) : 'data pendente'}</small>
           </div>
           <span class="pill ${isPublished || isApproved ? 'good' : 'muted'}">
-            ${isPublished ? 'Áudio publicado' : isApproved ? 'Aguardando master' : isDiscovered ? 'Aguardando revisão' : 'Aguardando identificação'}
+            ${isPublished ? 'Áudio armazenado' : isStreamReady ? 'Aprovada · ponte local' : isApproved ? 'Aprovada · confira autorização' : isDiscovered ? 'Aguardando revisão' : 'Aguardando identificação'}
           </span>
         </div>
 
@@ -981,46 +1012,72 @@ if (state.sort === 'plays') {
           ? '<p class="admin-muted">Este título inicial ainda não foi associado a uma referência oficial. A sincronização fará essa correspondência antes da revisão.</p>'
           : ''}
 
-        ${isApproved && !isPublished
-          ? `<div class="admin-upload">
-              <small class="admin-muted">
-                Faixa aprovada. Envie abaixo o arquivo master fornecido pelo artista ou detentor dos direitos. A sincronização de metadados não baixa nem extrai áudio de vídeos.
-              </small>
-
-              <label class="field-label">Master autorizado</label>
-              <input class="text-field admin-file" type="file" accept="audio/*" data-audio-file="${html(song.id)}">
-
-              <label class="field-label">Origem do arquivo</label>
-              <input class="text-field" data-source-provider="${html(song.id)}" value="Arquivo master autorizado">
-
-              <label class="field-label">Referência do ativo (opcional)</label>
-              <input class="text-field" data-source-reference="${html(song.id)}" placeholder="Referência interna do ativo">
-
-              <button class="button-primary" type="button" data-admin-action="publish-audio" data-song-id="${html(song.id)}">Enviar master autorizado</button>
-
-              <small class="admin-muted">Limite de 45 MB por arquivo. Formatos aceitos: MP3, MP4/AAC, OGG, WAV, FLAC e WebM.</small>
-            </div>`
+        ${isStreamReady && !isPublished
+          ? '<p class="admin-muted">Faixa aprovada. O player usará a ponte de áudio local no seu computador. Não é necessário enviar MP3 ao Supabase.</p>'
           : ''}
       </article>`;
     }).join('');
+
+    const selectableArtistOptions = state.adminArtists
+      .filter(artist => artist.is_active && artist.audio_permission_status === 'written_confirmed')
+      .map(artist => '<option value="' + html(artist.id) + '">' + html(artist.name) + '</option>')
+      .join('');
 
     return `<section class="admin-panel">
       <div class="admin-heading">
         <span class="eyebrow">ÁREA RESTRITA</span>
         <h2>Gestão do BREED MUSIC</h2>
-        <p>Cadastre os canais oficiais, descubra lançamentos e publique os áudios autorizados no catálogo.</p>
+        <p>Cadastre os artistas e adicione músicas colando somente o link. O Breed Music busca os dados e usa o player próprio.</p>
       </div>
 
-      <form id="admin-add-artist-form" class="admin-add-artist-form">
+      <div class="admin-section">
+        <div class="section-heading">
+          <div>
+            <h3>Ativar reprodução neste computador</h3>
+            <p>Execute o instalador uma vez no Windows. Ele prepara a ponte local e testa a música Itachi. Depois disso, mantenha o computador ligado e permita o acesso à rede local no Chrome na primeira reprodução.</p>
+            <a class="admin-source" href="https://raw.githubusercontent.com/renatobraum777/breed-music-2.0/feat/self-service-catalog-piped-streaming/tools/audio-bridge/Instalar-BREED-Audio-Bridge.bat" target="_blank" rel="noopener noreferrer">Baixar instalador BREED Audio Bridge para Windows ↗</a>
+          </div>
+        </div>
+      </div>
+
+      <form id="admin-add-artist-form" class="admin-add-artist-form admin-onboarding-form">
         <div>
           <label class="field-label" for="new-artist-name">Adicionar artista</label>
           <input id="new-artist-name" class="text-field" maxlength="80" required placeholder="Nome do artista">
         </div>
         <div>
-          <label class="field-label" for="new-artist-channel">Canal oficial (opcional)</label>
-          <input id="new-artist-channel" class="text-field" placeholder="URL, @handle ou ID UC">
+          <label class="field-label" for="new-artist-channel">Canal ou perfil oficial</label>
+          <input id="new-artist-channel" class="text-field" required placeholder="Cole o link do canal ou @handle">
         </div>
-        <button class="button-primary" type="submit">Adicionar artista</button>
+        <label class="admin-check">
+          <input id="new-artist-authorized" type="checkbox">
+          Confirmo que tenho autorização escrita para incluir e reproduzir as músicas deste artista.
+        </label>
+        <label class="admin-check">
+          <input id="new-artist-auto" type="checkbox">
+          Aprovar automaticamente os próximos lançamentos musicais encontrados nesse canal.
+        </label>
+        <button class="button-primary" type="submit">Adicionar artista e sincronizar</button>
+      </form>
+
+      <form id="admin-add-song-form" class="admin-add-artist-form admin-onboarding-form">
+        <div>
+          <label class="field-label" for="admin-song-artist">Adicionar música para um artista</label>
+          <select id="admin-song-artist" class="text-field" required>
+            <option value="">Selecione um artista autorizado</option>
+            ${selectableArtistOptions}
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="admin-song-url">Link da música no YouTube</label>
+          <input id="admin-song-url" class="text-field" type="url" required placeholder="Cole o link da música aqui">
+        </div>
+        <label class="admin-check">
+          <input id="admin-song-rights" type="checkbox">
+          Confirmo que esta música está autorizada para inclusão e reprodução no BREED MUSIC.
+        </label>
+        <button class="button-primary" type="submit" ${selectableArtistOptions ? '' : 'disabled'}>Adicionar música ao catálogo</button>
+        <small class="admin-muted">O site busca título, capa, duração e data automaticamente. Você só precisa colar o link.</small>
       </form>
 
       <div class="admin-toolbar">
@@ -1033,7 +1090,7 @@ if (state.sort === 'plays') {
         <div class="section-heading">
           <div>
             <h3>Canais e autorizações</h3>
-            <p>Informe o canal oficial de cada artista. A sincronização encontra os metadados dos lançamentos. O áudio precisa ser fornecido e autorizado antes de ser publicado.</p>
+            <p>Informe o canal oficial de cada artista. A sincronização encontra os metadados dos lançamentos. Ative apenas artistas para os quais você confirmou a autorização. A sincronização automática encontra novos lançamentos.</p>
           </div>
           <span class="result-count">${state.adminArtists.length} artistas</span>
         </div>
@@ -1046,7 +1103,7 @@ if (state.sort === 'plays') {
         <div class="section-heading">
           <div>
             <h3>Fila de publicação</h3>
-            <p>Revise individualmente as faixas identificadas e envie o master autorizado para o armazenamento.</p>
+            <p>Confira as músicas encontradas e veja quais já estão liberadas para o streaming.</p>
           </div>
           <span class="result-count">${state.adminCandidates.length} faixa(s)</span>
         </div>
@@ -1413,25 +1470,79 @@ if (state.sort === 'plays') {
 
     const name = $('#new-artist-name')?.value.trim();
     const channelInput = $('#new-artist-channel')?.value.trim() || '';
+    const authorized = Boolean($('#new-artist-authorized')?.checked);
+    const autoPublish = Boolean($('#new-artist-auto')?.checked);
 
-    if (!name) {
-      toast('Informe o nome do artista.');
+    if (!name || !channelInput) {
+      toast('Informe o nome e o link do canal oficial.');
+      return;
+    }
+    if (!authorized) {
+      toast('Marque a confirmação de autorização para ativar o artista.');
       return;
     }
 
     try {
-      await adminRequest('/api/admin/artists', {
+      const created = await adminRequest('/api/admin/artists', {
         method: 'POST',
         body: JSON.stringify({
           name: canonicalArtistName(name),
-          channel_input: channelInput
+          channel_input: channelInput,
+          activate: true,
+          auto_publish: autoPublish,
+          rights_confirmation: 'confirmed'
         })
       });
 
-      toast('Artista adicionado. Revise o canal e a autorização antes de ativar.');
-      await loadAdminData();
+      let synced = 0;
+      if (created.artist?.id) {
+        const syncResult = await adminRequest('/api/admin/artist/sync', {
+          method: 'POST',
+          body: JSON.stringify({ artist_id: created.artist.id })
+        });
+        synced = Number(syncResult.candidates) || 0;
+      }
+
+      toast('Artista adicionado. ' + synced + ' faixa(s) identificada(s) na primeira sincronização.');
+      event.target.reset();
+      await Promise.all([loadAdminData(), loadRemoteCatalog()]);
     } catch (error) {
-      toast(error.message);
+      toast(error.message || 'Não foi possível cadastrar o artista.');
+      await loadAdminData();
+    }
+  }
+
+  async function addManualSong(event) {
+    event.preventDefault();
+
+    const artistId = $('#admin-song-artist')?.value || '';
+    const videoUrl = $('#admin-song-url')?.value.trim() || '';
+    const rightsConfirmed = Boolean($('#admin-song-rights')?.checked);
+
+    if (!artistId || !videoUrl) {
+      toast('Selecione o artista e cole o link da música.');
+      return;
+    }
+    if (!rightsConfirmed) {
+      toast('Confirme a autorização desta música.');
+      return;
+    }
+
+    try {
+      const result = await adminRequest('/api/admin/songs', {
+        method: 'POST',
+        body: JSON.stringify({
+          artist_id: artistId,
+          video_url: videoUrl,
+          rights_confirmation: 'confirmed'
+        })
+      });
+
+      toast('"' + (result.song?.title || 'Música') + '" adicionada ao catálogo.');
+      event.target.reset();
+      await Promise.all([loadAdminData(), loadRemoteCatalog()]);
+    } catch (error) {
+      toast(error.message || 'Não foi possível adicionar a música.');
     }
   }
 
@@ -1531,7 +1642,7 @@ if (state.sort === 'plays') {
       });
 
       toast(decision === 'approve'
-        ? 'Faixa aprovada. Agora envie o master autorizado.'
+        ? 'Faixa aprovada. O player tentará usar a ponte de áudio local.'
         : 'Faixa rejeitada.');
 
       await loadAdminData();
@@ -2206,13 +2317,30 @@ if (state.sort === 'plays') {
     toast('Playlist excluída.');
   }
 
-  function playTrack(id, queue = state.catalog) {
+  async function playTrack(id, queue = state.catalog) {
     const song = state.catalog.find(s => s.id === String(id));
     if (!song) return;
 
     if (!hasPlayableAudio(song)) {
-      toast(`“${song.title}” ainda não possui um arquivo de áudio publicado.`);
+      toast(`“${song.title}” ainda não possui uma fonte de áudio reproduzível.`);
       return;
+    }
+
+    let audioSource = song.audio_url;
+    const usesLocalYtdlm = song.audio_mode === 'local_ytdlm';
+
+    if (usesLocalYtdlm) {
+      try {
+        await ensureLocalYtdlmReady();
+      } catch (error) {
+        localYtdlmReady = false;
+        console.warn('BREED MUSIC: ponte local indisponível.', error);
+        toast('Inicie o BREED Audio Bridge no Windows e permita o acesso à rede local no Chrome. Depois tente novamente.');
+        return;
+      }
+
+      audioSource = 'http://127.0.0.1:8787/stream?v=' +
+        encodeURIComponent(song.source_video_id) + '&guest=1&smooth=1';
     }
 
     const validQueue = (Array.isArray(queue) ? queue : [])
@@ -2233,7 +2361,13 @@ if (state.sort === 'plays') {
       : [song.id];
 
     audio.pause();
-    audio.src = song.audio_url;
+    audio.removeAttribute('src');
+    if (usesLocalYtdlm) {
+      audio.crossOrigin = 'anonymous';
+    } else {
+      audio.removeAttribute('crossorigin');
+    }
+    audio.src = audioSource;
     audio.load();
 
     audio.play()
@@ -2241,7 +2375,9 @@ if (state.sort === 'plays') {
       .catch(error => {
         updatePlayer();
         console.warn('Falha na reprodução do BREED MUSIC:', error);
-        toast('Não foi possível reproduzir este arquivo. Verifique se o áudio está disponível.');
+        toast(usesLocalYtdlm
+          ? 'A ponte local não conseguiu transmitir esta música. Confira se ela está disponível para reprodução.'
+          : 'Não foi possível reproduzir este arquivo. Verifique se o áudio está disponível.');
       });
 
     state.history = [
@@ -2485,6 +2621,8 @@ if (state.sort === 'plays') {
       connectAdmin(event);
     } else if (event.target.id === 'admin-add-artist-form') {
       createArtist(event);
+    } else if (event.target.id === 'admin-add-song-form') {
+      addManualSong(event);
     } else if (event.target.id === 'admin-lyrics-form') {
       importAdminLyrics(event);
     }
@@ -2744,6 +2882,10 @@ if (state.sort === 'plays') {
           view_count: record.view_count == null ? null : Number(record.view_count),
           play_count: Math.max(0, Number(record.play_count) || 0),
           audio_url: typeof record.audio_url === 'string' ? record.audio_url : null,
+          audio_mode: record.audio_mode === 'local_ytdlm'
+            ? 'local_ytdlm'
+            : record.audio_mode === 'storage' ? 'storage' : null,
+          source_video_id: typeof record.source_video_id === 'string' ? record.source_video_id : null,
           thumbnail_url: safeExternalUrl(record.thumbnail_url || record.cover_url),
           is_new_release: Boolean(record.is_new_release),
           status: record.status || 'metadata_seed',

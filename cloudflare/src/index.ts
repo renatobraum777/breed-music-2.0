@@ -6,7 +6,7 @@ import {
   normalizeLetrasArtistSlug
 } from './lyrics-core.mjs';
 import { findCoverVideo, normalizeText } from './covers-core.mjs';
-import { createSecuritySession, verifySecuritySession, getSecuritySessionCookie, securitySessionCookie, clearSecuritySessionCookie } from './security-auth';
+import { createSecuritySession, verifySecuritySession, getSecuritySessionCookie, securitySessionCookie, clearSecuritySessionCookie } from './security-auth.ts';
 
 interface Env {
   SUPABASE_URL: string;
@@ -82,7 +82,7 @@ function corsHeaders(env: Env): HeadersInit {
     'access-control-allow-methods': 'GET,POST,OPTIONS,HEAD',
     'access-control-allow-headers': 'content-type,authorization,range,if-none-match',
     'access-control-expose-headers':
-      'content-range,accept-ranges,content-length,content-type,etag',
+      'content-range,accept-ranges,content-length,content-type,etag,x-breed-audio-source,x-breed-audio-instance',
     'vary': 'origin'
   };
 }
@@ -645,13 +645,70 @@ async function syncChannels(env: Env) {
    CATÁLOGO PÚBLICO
    ========================================================= */
 
-async function getCatalog(request:Request,env:Env){
- const withCount='songs?select=id,title,release_date,view_count,play_count,is_new_release,status,audio_object_key,source_video_id,rights_approved,cover_url,artist:artists(name,image_url)&status=in.(approved,published)&rights_approved=eq.true&order=release_date.desc.nullslast,view_count.desc.nullslast';
- const legacy='songs?select=id,title,release_date,view_count,is_new_release,status,audio_object_key,source_video_id,rights_approved,cover_url,artist:artists(name,image_url)&status=in.(approved,published)&rights_approved=eq.true&order=release_date.desc.nullslast,view_count.desc.nullslast';
- let response=await dbRequest(env,withCount);const hasPlayCounts=response.ok;if(!response.ok)response=await dbRequest(env,legacy);
- if(!response.ok){const details=await response.text();console.error('Erro Supabase catalog:',response.status,details);return json({error:'Não foi possível carregar o catálogo.',diagnostic:details.slice(0,1500)},502);}
- const rows=await response.json() as Array<{id:string;title:string;release_date:string|null;view_count:number|null;play_count?:number|null;is_new_release:boolean;status:string;audio_object_key:string|null;source_video_id:string|null;rights_approved:boolean;cover_url:string|null;artist?:{name:string;image_url:string|null}|null;}>;
- return json(rows.map(row=>{const hasAudio=Boolean(row.audio_object_key);return{id:row.id,title:row.title,release_date:row.release_date,view_count:row.view_count,play_count:hasPlayCounts?Number(row.play_count||0):0,artist:{name:row.artist?.name||'Artista',image_url:row.artist?.image_url||null},cover_url:row.cover_url,status:row.status,is_new_release:row.is_new_release,playable:hasAudio&&row.status==='published',audio_url:hasAudio?new URL(`/audio/${encodeStorageKey(row.audio_object_key!)}`,request.url).toString():null,thumbnail_url:row.cover_url?row.cover_url:row.source_video_id?`https://i.ytimg.com/vi/${encodeURIComponent(row.source_video_id)}/hqdefault.jpg`:null};}));
+
+async function getCatalog(request: Request, env: Env) {
+  const withCount =
+    'songs?select=id,title,release_date,view_count,play_count,is_new_release,status,audio_object_key,source_video_id,rights_approved,cover_url,artist:artists(name,image_url,is_active,audio_permission_status)&status=in.(approved,published)&rights_approved=eq.true&order=release_date.desc.nullslast,view_count.desc.nullslast';
+  const legacy =
+    'songs?select=id,title,release_date,view_count,is_new_release,status,audio_object_key,source_video_id,rights_approved,cover_url,artist:artists(name,image_url,is_active,audio_permission_status)&status=in.(approved,published)&rights_approved=eq.true&order=release_date.desc.nullslast,view_count.desc.nullslast';
+
+  let response = await dbRequest(env, withCount);
+  const hasPlayCounts = response.ok;
+  if (!response.ok) response = await dbRequest(env, legacy);
+  if (!response.ok) {
+    const details = await response.text();
+    console.error('Erro Supabase catalog:', response.status, details);
+    return json({
+      error: 'Não foi possível carregar o catálogo.',
+      diagnostic: details.slice(0, 1500)
+    }, 502);
+  }
+
+  const rows = await response.json() as Array<{
+    id: string; title: string; release_date: string | null;
+    view_count: number | null; play_count?: number | null;
+    is_new_release: boolean; status: string; audio_object_key: string | null;
+    source_video_id: string | null; rights_approved: boolean; cover_url: string | null;
+    artist?: {
+      name: string; image_url: string | null;
+      is_active?: boolean; audio_permission_status?: string;
+    } | null;
+  }>;
+
+  return json(rows.map(row => {
+    const hasStoredAudio = Boolean(row.audio_object_key);
+    const canUseLocalYtdlm =
+      !hasStoredAudio &&
+      row.status === 'approved' &&
+      row.rights_approved === true &&
+      Boolean(row.source_video_id) &&
+      row.artist?.is_active === true &&
+      row.artist?.audio_permission_status === 'written_confirmed';
+
+    const audioUrl = hasStoredAudio
+      ? new URL('/audio/' + encodeStorageKey(row.audio_object_key!), request.url).toString()
+      : null;
+
+    return {
+      id: row.id, title: row.title, release_date: row.release_date,
+      view_count: row.view_count,
+      play_count: hasPlayCounts ? Number(row.play_count || 0) : 0,
+      artist: {
+        name: row.artist?.name || 'Artista',
+        image_url: row.artist?.image_url || null
+      },
+      cover_url: row.cover_url, status: row.status,
+      is_new_release: row.is_new_release,
+      playable: (Boolean(audioUrl) && hasStoredAudio && row.status === 'published') || canUseLocalYtdlm,
+      audio_mode: hasStoredAudio ? 'storage' : canUseLocalYtdlm ? 'local_ytdlm' : null,
+      audio_url: audioUrl, source_video_id: row.source_video_id,
+      thumbnail_url: row.cover_url
+        ? row.cover_url
+        : row.source_video_id
+          ? 'https://i.ytimg.com/vi/' + encodeURIComponent(row.source_video_id) + '/hqdefault.jpg'
+          : null
+    };
+  }));
 }
 async function recordPlay(request:Request,env:Env){
  let body:{song_id?:string;event_id?:string};try{body=await request.json() as typeof body;}catch{return json({error:'JSON inválido.'},400);}
@@ -699,6 +756,9 @@ async function createArtist(
   let body: {
     name?: string;
     channel_input?: string;
+    activate?: boolean;
+    auto_publish?: boolean;
+    rights_confirmation?: string;
   };
 
   try {
@@ -748,14 +808,26 @@ async function createArtist(
     }
   }
 
+  const activate = body.activate === true;
+  const autoPublish = activate && body.auto_publish === true;
+
+  if (activate && body.rights_confirmation !== 'confirmed') {
+    return json({ error: 'Confirme a autorização escrita antes de ativar o artista.' }, 400);
+  }
+  if (activate && !channelId) {
+    return json({ error: 'Informe o canal oficial antes de ativar o artista.' }, 400);
+  }
+
   const payload = {
     name,
     slug,
     youtube_channel_id: channelId,
     youtube_channel_url: channelInput || null,
-    audio_permission_status: 'pending_written',
-    is_active: false,
-    auto_publish: false
+    audio_permission_status: activate ? 'written_confirmed' : 'pending_written',
+    is_active: activate,
+    auto_publish: autoPublish,
+    youtube_backfill_complete: false,
+    youtube_backfill_page_token: null
   };
 
   const response = await dbRequest(
@@ -764,7 +836,7 @@ async function createArtist(
     {
       method: 'POST',
       headers: {
-        prefer: 'return=representation,resolution=ignore-duplicates'
+        prefer: 'return=representation,resolution=merge-duplicates'
       },
       body: JSON.stringify(payload)
     }
@@ -780,6 +852,10 @@ async function createArtist(
     id: string;
     name: string;
     slug: string;
+    youtube_channel_id: string | null;
+    is_active: boolean;
+    audio_permission_status: string;
+    auto_publish: boolean;
   }>;
 
   if (!rows[0]) {
@@ -810,6 +886,252 @@ async function createArtist(
     ok: true,
     artist: rows[0]
   }, 201);
+}
+
+
+function extractYouTubeVideoId(input: string): string | null {
+  const value = input.trim();
+  if (/^[A-Za-z0-9_-]{11}$/.test(value)) return value;
+  let url: URL;
+  try { url = new URL(value); } catch { return null; }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+  const host = url.hostname.toLowerCase();
+  let videoId = '';
+  if (host === 'youtu.be' || host === 'www.youtu.be') {
+    videoId = url.pathname.split('/').filter(Boolean)[0] || '';
+  } else if ([
+    'youtube.com', 'www.youtube.com', 'm.youtube.com',
+    'music.youtube.com', 'youtube-nocookie.com', 'www.youtube-nocookie.com'
+  ].includes(host)) {
+    videoId = url.searchParams.get('v') || '';
+    if (!videoId) {
+      const parts = url.pathname.split('/').filter(Boolean);
+      if (['embed', 'shorts', 'live'].includes(parts[0] || '')) videoId = parts[1] || '';
+    }
+  }
+  return /^[A-Za-z0-9_-]{11}$/.test(videoId) ? videoId : null;
+}
+
+async function createManualSong(request: Request, env: Env) {
+  if (!isAdmin(request, env)) return json({ error: 'Não autorizado.' }, 401);
+
+  let body: { artist_id?: string; video_url?: string; rights_confirmation?: string };
+  try { body = await request.json() as typeof body; }
+  catch { return json({ error: 'JSON inválido.' }, 400); }
+
+  const artistId = String(body.artist_id || '').trim();
+  const videoId = extractYouTubeVideoId(String(body.video_url || ''));
+  if (!artistId || !videoId) {
+    return json({ error: 'Selecione um artista e informe um link válido do YouTube.' }, 400);
+  }
+  if (body.rights_confirmation !== 'confirmed') {
+    return json({ error: 'Confirme que esta faixa está autorizada para o catálogo.' }, 400);
+  }
+
+  const artistResponse = await dbRequest(
+    env,
+    'artists?select=id,name,youtube_channel_id,is_active,audio_permission_status&id=eq.' +
+      encodeURIComponent(artistId) + '&limit=1'
+  );
+  if (!artistResponse.ok) return json({ error: 'Não foi possível consultar o artista.' }, 502);
+  const artists = await artistResponse.json() as Array<{
+    id: string; name: string; youtube_channel_id: string | null;
+    is_active: boolean; audio_permission_status: string;
+  }>;
+  const artist = artists[0];
+  if (!artist || !artist.is_active || artist.audio_permission_status !== 'written_confirmed') {
+    return json({ error: 'Ative o artista e confirme a autorização escrita antes de adicionar músicas.' }, 403);
+  }
+
+  const existingResponse = await dbRequest(
+    env,
+    'songs?select=id,title,artist_id,status,audio_object_key&source_video_id=eq.' +
+      encodeURIComponent(videoId) + '&limit=1'
+  );
+  if (!existingResponse.ok) return json({ error: 'Não foi possível verificar se a música já existe.' }, 502);
+  const existing = await existingResponse.json() as Array<{
+    id: string; title: string; artist_id: string; status: string;
+    audio_object_key: string | null;
+  }>;
+  if (existing[0]) {
+    if (existing[0].artist_id !== artistId) {
+      return json({
+        error: 'Esse vídeo já está cadastrado no catálogo para outro artista.',
+        existing: existing[0]
+      }, 409);
+    }
+
+    const existingUpdate = await dbRequest(
+      env,
+      'songs?id=eq.' + encodeURIComponent(existing[0].id),
+      {
+        method: 'PATCH',
+        headers: { prefer: 'return=representation' },
+        body: JSON.stringify({
+          status: existing[0].audio_object_key || existing[0].status === 'published'
+            ? 'published'
+            : 'approved',
+          rights_approved: true
+        })
+      }
+    );
+    if (!existingUpdate.ok) {
+      return json({ error: 'A música já existia, mas não consegui liberá-la para o catálogo.' }, 502);
+    }
+    const updated = await existingUpdate.json() as Array<{ id: string; title: string; status: string }>;
+    await dbRequest(env, 'ingestion_audit', {
+      method: 'POST',
+      headers: { prefer: 'return=minimal' },
+      body: JSON.stringify({
+        song_id: existing[0].id,
+        action: 'manual_song_approved',
+        actor: 'admin',
+        details: { artist_id: artistId, video_id: videoId, rights_confirmation: 'confirmed' }
+      })
+    });
+    return json({
+      ok: true,
+      song: updated[0] || existing[0],
+      source: 'https://www.youtube.com/watch?v=' + videoId,
+      already_existed: true
+    });
+  }
+
+  let videoData: {
+    items?: Array<{
+      id: string;
+      snippet?: {
+        title?: string; description?: string; publishedAt?: string;
+        channelId?: string; channelTitle?: string;
+      };
+      contentDetails?: { duration?: string };
+      statistics?: { viewCount?: string };
+    }>;
+  };
+  try {
+    videoData = await youtube<typeof videoData>(env, 'videos', {
+      part: 'snippet,contentDetails,statistics',
+      id: videoId
+    });
+  } catch (error) {
+    console.error('YouTube metadata lookup failed:', error);
+    return json({
+      error: 'Não consegui consultar os dados do vídeo. Confira se ele está público e tente novamente.'
+    }, 502);
+  }
+
+  const video = videoData.items?.[0];
+  const title = String(video?.snippet?.title || '').trim();
+  if (!video || !title) {
+    return json({ error: 'O vídeo não foi encontrado ou não está disponível publicamente.' }, 404);
+  }
+
+  const publishedAt = video.snippet?.publishedAt || new Date().toISOString();
+  const duration = parseIsoDuration(video.contentDetails?.duration || '');
+  if (!duration || duration < 10 || duration > 7200) {
+    return json({ error: 'A duração deste vídeo não parece ser uma faixa musical válida.' }, 422);
+  }
+
+  const sourceUrl = 'https://www.youtube.com/watch?v=' + videoId;
+  const songPayload = {
+    artist_id: artistId,
+    title: title.slice(0, 300),
+    description: String(video.snippet?.description || '').slice(0, 5000),
+    release_date: publishedAt.slice(0, 10),
+    source_video_id: videoId,
+    source_url: sourceUrl,
+    view_count: video.statistics?.viewCount ? Number(video.statistics.viewCount) : null,
+    duration_seconds: duration,
+    is_new_release: Date.now() - Date.parse(publishedAt) <= 30 * 24 * 60 * 60 * 1000,
+    status: 'approved',
+    rights_approved: true,
+    audio_provider: 'local_ytdlm_bridge',
+    audio_source_reference: videoId
+  };
+
+  const createResponse = await dbRequest(env, 'songs', {
+    method: 'POST',
+    headers: { prefer: 'return=representation' },
+    body: JSON.stringify(songPayload)
+  });
+  if (!createResponse.ok) {
+    const details = await createResponse.text();
+    console.error('Manual song creation failed:', createResponse.status, details);
+    return json({
+      error: createResponse.status === 409
+        ? 'Essa música já está cadastrada no catálogo.'
+        : 'Não foi possível adicionar a música ao catálogo.'
+    }, createResponse.status === 409 ? 409 : 502);
+  }
+
+  const created = await createResponse.json() as Array<{
+    id: string; title: string; status: string;
+  }>;
+  const song = created[0];
+  if (!song) return json({ error: 'O cadastro não retornou a música criada.' }, 502);
+
+  await dbRequest(env, 'ingestion_audit', {
+    method: 'POST',
+    headers: { prefer: 'return=minimal' },
+    body: JSON.stringify({
+      song_id: song.id,
+      action: 'manual_song_added',
+      actor: 'admin',
+      details: {
+        artist_id: artistId,
+        video_id: videoId,
+        channel_id: video.snippet?.channelId || null,
+        channel_title: video.snippet?.channelTitle || null,
+        rights_confirmation: 'confirmed'
+      }
+    })
+  });
+
+  return json({
+    ok: true,
+    song,
+    source: sourceUrl,
+    uploader: video.snippet?.channelTitle || null
+  }, 201);
+}
+
+async function syncSingleArtist(request: Request, env: Env) {
+  if (!isAdmin(request, env)) return json({ error: 'Não autorizado.' }, 401);
+
+  let body: { artist_id?: string };
+  try { body = await request.json() as typeof body; }
+  catch { return json({ error: 'JSON inválido.' }, 400); }
+
+  const artistId = String(body.artist_id || '').trim();
+  if (!artistId) return json({ error: 'Informe o artista.' }, 400);
+
+  const response = await dbRequest(
+    env,
+    'artists?select=id,name,youtube_channel_id,audio_permission_status,is_active,youtube_backfill_complete,youtube_backfill_page_token,auto_publish&id=eq.' +
+      encodeURIComponent(artistId) + '&limit=1'
+  );
+  if (!response.ok) return json({ error: 'Não foi possível consultar o artista.' }, 502);
+  const rows = await response.json() as ArtistRow[];
+  const artist = rows[0];
+
+  if (!artist || !artist.is_active ||
+      artist.audio_permission_status !== 'written_confirmed' ||
+      !artist.youtube_channel_id) {
+    return json({
+      error: 'O artista precisa ter canal cadastrado, estar ativo e possuir autorização confirmada.'
+    }, 403);
+  }
+
+  try {
+    const candidates = await syncArtist(env, artist);
+    return json({
+      ok: true, artist: artist.name, candidates,
+      synced_at: new Date().toISOString()
+    });
+  } catch (error) {
+    console.error('Single artist sync failed:', error);
+    return json({ error: 'Não foi possível sincronizar este artista agora.' }, 502);
+  }
 }
 
 async function adminCandidates(
@@ -3135,6 +3457,14 @@ async function route(
     request.method === 'POST'
   ) {
     return createArtist(request, env);
+  }
+
+  if (url.pathname === '/api/admin/songs' && request.method === 'POST') {
+    return createManualSong(request, env);
+  }
+
+  if (url.pathname === '/api/admin/artist/sync' && request.method === 'POST') {
+    return syncSingleArtist(request, env);
   }
 
   if (

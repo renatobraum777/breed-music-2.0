@@ -108,3 +108,23 @@ A infraestrutura foi desenhada para começar sem serviço pago dedicado: GitHub 
 Consulte `QA_REPORT.md` para os testes realizados e as integrações que ainda dependem de credenciais reais. Teste online end-to-end exige secrets reais, deploy do Worker, schema aplicado e um canal autorizado ativado. Não compartilhe suas chaves no chat; configure diretamente nos painéis dos serviços.
 
 
+
+## Adicionar artistas e músicas pelo próprio BREED MUSIC
+
+1. Abra **Gestão** no site e conecte com o token administrativo.
+2. Em **Adicionar artista**, informe o nome e cole o link do canal oficial. Confirme a autorização. Opcionalmente, habilite a aprovação automática dos próximos lançamentos musicais encontrados nesse canal.
+3. O site cadastra o artista e faz uma primeira sincronização do canal.
+4. Para adicionar uma música específica, escolha o artista, cole o link do vídeo e confirme a autorização daquela faixa. O Worker busca título, capa, data e duração pela YouTube Data API; não é necessário enviar MP3.
+5. Faixas aprovadas aparecem no catálogo. Quando não há um arquivo armazenado, o player pode usar a ponte local do ytdlm no computador que está executando o Breed Music.
+
+## Ponte local de áudio (Windows)
+
+O YouTube respondeu `LOGIN_REQUIRED` às requisições feitas pelos servidores de teste do GitHub Actions, inclusive para um vídeo público de benchmark. Por isso, a extração por serviços de datacenter não foi considerada confiável. A ponte local executa o gateway ytdlm no próprio computador do usuário, usando sua conexão residencial normal.
+
+Para instalar, baixe e execute o arquivo `tools/audio-bridge/Instalar-BREED-Audio-Bridge.bat`. Ele baixa o instalador PowerShell do próprio repositório, prepara Node.js portátil na pasta do usuário, instala `@ytdlm/ytdlm`, inicia o gateway em `127.0.0.1:8787` e testa a faixa Itachi lendo alguns bytes em memória. Não cria arquivos MP3 nem envia áudio ao Supabase. Só adiciona a inicialização automática do Windows se o teste passar.
+
+O player faz uma verificação de saúde em `http://127.0.0.1:8787/health` e depois transmite pelo endpoint `/stream`. Na primeira reprodução, o Chrome pode pedir permissão de acesso à rede local/loopback; conceda a permissão ao site BREED MUSIC. Essa solicitação deve acontecer quando você clicar em Play, por exigência de segurança do navegador. O gateway escuta somente em loopback, e o CORS é limitado à origem configurada do site.
+
+**Limitações:** o computador precisa estar ligado, conectado à internet e com a ponte em execução. Se o YouTube também responder `LOGIN_REQUIRED` na conexão residencial, essa faixa não poderá tocar por essa fonte; o instalador informa a falha e não marca o teste como concluído. A ponte local é uma experiência de streaming e não garante que todos os vídeos estejam disponíveis.
+
+As confirmações de autorização do artista e da faixa continuam obrigatórias antes de liberar o streaming no catálogo.
