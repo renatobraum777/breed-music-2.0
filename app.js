@@ -1117,13 +1117,24 @@ if (state.sort === 'plays') {
     ].map(([cls,name,series]) => `<div class="live-character ${cls}"><span>${series}</span><strong>${name}</strong></div>`).join('');
     return `
       <section class="live-world">
-        <div class="live-world-rail"><img src="assets/brand/breed-logo.webp" alt="BREED MUSIC"><span>BREED MUSIC</span><i>LIVE</i></div>
+        <div class="live-world-rail"><img src="assets/brand/breed-logo.webp" alt="BREED MUSIC"><span>BREED MUSIC</span><i>JOGOS</i></div>
         <div class="live-world-main">
           <header class="live-world-header">
-            <div><span class="live-world-kicker">ANIME MULTIVERSE · PERSONAL SPACE</span><h2>LIVE <em>UNIVERSE</em></h2><p>Seu portal para outros mundos.</p></div>
+            <div><span class="live-world-kicker">BREED MUSIC · GAME HUB</span><h2>JOGOS <em>BREED</em></h2><p>Entre em novas jornadas criadas dentro do BREED MUSIC.</p></div>
             <div class="live-world-stamp"><strong>BM</strong><span>UNIVERSE</span></div>
           </header>
           <div class="live-character-strip">${art}</div>
+          <section class="games-feature" aria-labelledby="reino-game-title">
+            <div class="games-copy">
+              <span class="games-kicker">BREED ORIGINAL · RPG DE AÇÃO 3D</span>
+              <h3 id="reino-game-title">REINO DOS<br> NOVE INVERNOS</h3>
+              <p>Uma guerra entre reinos. Uma guerreira em busca de vingança. Explore as terras geladas de Vargheim no primeiro protótipo jogável de Lin Wei.</p>
+              <div class="games-tags"><span>TERCEIRA PESSOA</span><span>FANTASIA NÓRDICA</span><span>DOIS KATANAS</span></div>
+              <a class="games-play" href="games/reino-dos-nove-invernos/index.html">JOGAR AGORA <span>→</span></a>
+            </div>
+            <div class="games-art" aria-hidden="true"><i class="sun"></i><i class="pine"></i><i class="pine"></i><i class="pine"></i><i class="pine"></i></div>
+          </section>
+          <div class="games-legacy-heading">PORTAIS PESSOAIS SALVOS</div>
           <div class="live-browser">
             <div class="live-browser-top">
               <div class="live-browser-heading"><span class="live-status-dot"></span><strong>DIMENSION GATE</strong><small>YOUR DESTINATIONS</small></div>
@@ -1612,7 +1623,7 @@ if (state.sort === 'plays') {
       favorites: 'As faixas que você curte.',
       history: 'Continue de onde parou.',
       admin: 'Gestão do catálogo e dos áudios.',
-      live: 'Seu navegador pessoal de anime.'
+      live: 'Explore jogos e mundos interativos.'
     };
 
     const heading = $('#page-heading');
