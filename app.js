@@ -1426,25 +1426,79 @@ if (state.sort === 'plays') {
 
     const name = $('#new-artist-name')?.value.trim();
     const channelInput = $('#new-artist-channel')?.value.trim() || '';
+    const authorized = Boolean($('#new-artist-authorized')?.checked);
+    const autoPublish = Boolean($('#new-artist-auto')?.checked);
 
-    if (!name) {
-      toast('Informe o nome do artista.');
+    if (!name || !channelInput) {
+      toast('Informe o nome e o link do canal oficial.');
+      return;
+    }
+    if (!authorized) {
+      toast('Marque a confirmação de autorização para ativar o artista.');
       return;
     }
 
     try {
-      await adminRequest('/api/admin/artists', {
+      const created = await adminRequest('/api/admin/artists', {
         method: 'POST',
         body: JSON.stringify({
           name: canonicalArtistName(name),
-          channel_input: channelInput
+          channel_input: channelInput,
+          activate: true,
+          auto_publish: autoPublish,
+          rights_confirmation: 'confirmed'
         })
       });
 
-      toast('Artista adicionado. Revise o canal e a autorização antes de ativar.');
-      await loadAdminData();
+      let synced = 0;
+      if (created.artist?.id) {
+        const syncResult = await adminRequest('/api/admin/artist/sync', {
+          method: 'POST',
+          body: JSON.stringify({ artist_id: created.artist.id })
+        });
+        synced = Number(syncResult.candidates) || 0;
+      }
+
+      toast('Artista adicionado. ' + synced + ' faixa(s) identificada(s) na primeira sincronização.');
+      event.target.reset();
+      await Promise.all([loadAdminData(), loadRemoteCatalog()]);
     } catch (error) {
-      toast(error.message);
+      toast(error.message || 'Não foi possível cadastrar o artista.');
+      await loadAdminData();
+    }
+  }
+
+  async function addManualSong(event) {
+    event.preventDefault();
+
+    const artistId = $('#admin-song-artist')?.value || '';
+    const videoUrl = $('#admin-song-url')?.value.trim() || '';
+    const rightsConfirmed = Boolean($('#admin-song-rights')?.checked);
+
+    if (!artistId || !videoUrl) {
+      toast('Selecione o artista e cole o link da música.');
+      return;
+    }
+    if (!rightsConfirmed) {
+      toast('Confirme a autorização desta música.');
+      return;
+    }
+
+    try {
+      const result = await adminRequest('/api/admin/songs', {
+        method: 'POST',
+        body: JSON.stringify({
+          artist_id: artistId,
+          video_url: videoUrl,
+          rights_confirmation: 'confirmed'
+        })
+      });
+
+      toast('"' + (result.song?.title || 'Música') + '" adicionada ao catálogo.');
+      event.target.reset();
+      await Promise.all([loadAdminData(), loadRemoteCatalog()]);
+    } catch (error) {
+      toast(error.message || 'Não foi possível adicionar a música.');
     }
   }
 
@@ -2498,6 +2552,8 @@ if (state.sort === 'plays') {
       connectAdmin(event);
     } else if (event.target.id === 'admin-add-artist-form') {
       createArtist(event);
+    } else if (event.target.id === 'admin-add-song-form') {
+      addManualSong(event);
     } else if (event.target.id === 'admin-lyrics-form') {
       importAdminLyrics(event);
     }
