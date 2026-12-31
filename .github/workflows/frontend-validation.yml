@@ -6,6 +6,7 @@ on:
       - repair-feedback-2026
     paths:
       - "app.js"
+      - "cloudflare/src/index.ts"
       - "artists.seed.js"
       - "catalog.seed.js"
       - "config.js"
@@ -54,6 +55,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check app.js
+          node --experimental-strip-types --check cloudflare/src/index.ts
           node --check artists.seed.js
           node --check catalog.seed.js
           node --check config.js
