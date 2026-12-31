@@ -102,7 +102,7 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
     if(actionTimer>0)actionTimer=Math.max(0,actionTimer-dt);else action='idle';
     const stride=moving?Math.sin(walkClock):0;
     legs[0].rotation.x=stride*(run ? 0.78 : 0.48);legs[1].rotation.x=-stride*(run ? 0.78 : 0.48);
-    arms[0].rotation.x=-stride*.32;arms[1].rotation.x=stride*.28;
+    arms[0].rotation.x=-stride*.32;arms[1].rotation.x=stride*.28;arms[0].rotation.z=0;arms[1].rotation.z=0;
     if(blocking){arms[0].rotation.x=-1.05;arms[0].rotation.z=-.55;arms[1].rotation.x=-1.1;arms[1].rotation.z=.55}
     if(action==='attack'){const swing=Math.sin((1-actionTimer/.62)*Math.PI);arms[1].rotation.x=-1.75*swing;arms[1].rotation.z=-.65*swing}
     if(action==='dodge'){player.rotation.z=Math.sin((1-actionTimer/.48)*Math.PI)*.42;player.position.x+=Math.sin(heading)*dt*2.4}
