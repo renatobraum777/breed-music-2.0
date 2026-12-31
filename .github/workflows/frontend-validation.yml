@@ -26,6 +26,7 @@ on:
       - main
     paths:
       - "app.js"
+      - "cloudflare/src/index.ts"
       - "artists.seed.js"
       - "catalog.seed.js"
       - "config.js"
