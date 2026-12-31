@@ -701,7 +701,7 @@ async function getCatalog(request: Request, env: Env) {
       },
       cover_url: row.cover_url, status: row.status,
       is_new_release: row.is_new_release,
-      playable: Boolean(audioUrl) && hasStoredAudio || canUseLocalYtdlm,
+      playable: (Boolean(audioUrl) && hasStoredAudio && row.status === 'published') || canUseLocalYtdlm,
       audio_mode: hasStoredAudio ? 'storage' : canUseLocalYtdlm ? 'local_ytdlm' : null,
       audio_url: audioUrl, source_video_id: row.source_video_id,
       thumbnail_url: row.cover_url
