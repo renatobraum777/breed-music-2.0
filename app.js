@@ -1027,7 +1027,17 @@ if (state.sort === 'plays') {
       <div class="admin-heading">
         <span class="eyebrow">ÁREA RESTRITA</span>
         <h2>Gestão do BREED MUSIC</h2>
-        <p>Cadastre os artistas e adicione músicas colando somente o link. O Breed Music busca os dados e tenta reproduzir pelo player próprio.</p>
+        <p>Cadastre os artistas e adicione músicas colando somente o link. O Breed Music busca os dados e usa o player próprio.</p>
+      </div>
+
+      <div class="admin-section">
+        <div class="section-heading">
+          <div>
+            <h3>Ativar reprodução neste computador</h3>
+            <p>Execute o instalador uma vez no Windows. Ele prepara a ponte local e testa a música Itachi. Depois disso, mantenha o computador ligado e permita o acesso à rede local no Chrome na primeira reprodução.</p>
+            <a class="admin-source" href="https://raw.githubusercontent.com/renatobraum777/breed-music-2.0/feat/self-service-catalog-piped-streaming/tools/audio-bridge/Instalar-BREED-Audio-Bridge.bat" target="_blank" rel="noopener noreferrer">Baixar instalador BREED Audio Bridge para Windows ↗</a>
+          </div>
+        </div>
       </div>
 
       <form id="admin-add-artist-form" class="admin-add-artist-form admin-onboarding-form">
