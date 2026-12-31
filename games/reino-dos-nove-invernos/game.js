@@ -148,7 +148,7 @@ const swordPommel=sphere(sword,.075,goldMat,0,-.59,.035);
 const offhandSword=sword.clone(true);arms[0].add(offhandSword);offhandSword.rotation.y=Math.PI;offhandSword.rotation.z=.12;
 const shadow=new THREE.Mesh(new THREE.CircleGeometry(.72,24),new THREE.MeshBasicMaterial({color:0x172633,transparent:true,opacity:.22}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.035;player.add(shadow);
 player.position.set(0,0,3);
-const keys=new Set(),pressed=new Set();let started=false,velocityY=0,heading=0,cameraYaw=0,dragging=false,lastPointerX=0,walkClock=0,action='idle',actionTimer=0,crouching=false,blocking=false,wasAirborne=false;
+const keys=new Set(),pressed=new Set();let started=false,velocityY=0,heading=0,cameraYaw=0,dragging=false,lastPointerX=0,walkClock=0,action='idle',actionTimer=0,actionDuration=.62,crouching=false,blocking=false,wasAirborne=false;
 let importedRig=null,lastImportedState='';
 addEventListener('keydown',e=>{if(!keys.has(e.code))pressed.add(e.code);keys.add(e.code);if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault()});
 addEventListener('keyup',e=>keys.delete(e.code));
@@ -180,10 +180,10 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
   if(started){let f=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0);let s=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0);const moving=Math.hypot(f,s)>0;const run=keys.has('ShiftLeft')||keys.has('ShiftRight');const speed=run?8.2:4.6;
     if(moving){audio.step(run);audio.breath(run);const len=Math.hypot(f,s);f/=len;s/=len;const angle=cameraYaw;const dx=Math.sin(angle)*f+Math.cos(angle)*s;const dz=-Math.cos(angle)*f+Math.sin(angle)*s;player.position.x+=dx*speed*dt;player.position.z+=dz*speed*dt;heading=Math.atan2(dx,dz);player.rotation.y=heading;walkClock+=dt*(run?13:8)}else walkClock=0;
     if(pressed.has('Space')&&player.position.y<=.001){velocityY=7.2;audio.jump();wasAirborne=true;}velocityY-=18*dt;player.position.y=Math.max(0,player.position.y+velocityY*dt);if(player.position.y===0){velocityY=0;if(wasAirborne){audio.land();wasAirborne=false;}}
-    if(pressed.has('KeyJ')&&actionTimer<=0){action='attack';actionTimer=.62;audio.swing();if(!importedRig||importedRig.hasLeftHand)audio.swing(true);audio.fire();linWeiVoice.speak('attack')}
-    if(pressed.has('KeyQ')&&actionTimer<=0){action='dodge';actionTimer=.48;audio.dodge();linWeiVoice.speak('dodge')}
-    if(pressed.has('KeyH')&&actionTimer<=0){action='hit';actionTimer=.72;audio.impact();audio.hurt();linWeiVoice.speak('hit')}
-    if(pressed.has('KeyK')&&actionTimer<=0){action='death';actionTimer=3.2;audio.death();linWeiVoice.speak('death')}
+    if(pressed.has('KeyJ')&&actionTimer<=0){action='attack';actionDuration=Math.max(.62,importedRig?.actions.attack?.getClip().duration||.62);actionTimer=actionDuration;audio.swing();if(!importedRig||importedRig.hasLeftHand)audio.swing(true);audio.fire();linWeiVoice.speak('attack')}
+    if(pressed.has('KeyQ')&&actionTimer<=0){action='dodge';actionDuration=Math.max(.48,importedRig?.actions.dodge?.getClip().duration||.48);actionTimer=actionDuration;audio.dodge();linWeiVoice.speak('dodge')}
+    if(pressed.has('KeyH')&&actionTimer<=0){action='hit';actionDuration=Math.max(.72,importedRig?.actions.hit?.getClip().duration||.72);actionTimer=actionDuration;audio.impact();audio.hurt();linWeiVoice.speak('hit')}
+    if(pressed.has('KeyK')&&actionTimer<=0){action='death';actionDuration=Math.max(3.2,importedRig?.actions.death?.getClip().duration||3.2);actionTimer=actionDuration;audio.death();linWeiVoice.speak('death')}
     const wasBlocking=blocking;blocking=keys.has('KeyE');crouching=keys.has('KeyC');audio.breath(moving&&run);if(blocking&&!wasBlocking){audio.block();linWeiVoice.speak('block')}
     if(actionTimer>0)actionTimer=Math.max(0,actionTimer-dt);else action='idle';
     const stride=moving?Math.sin(walkClock):0;
@@ -195,9 +195,9 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
       if (state !== lastImportedState) { importedRig.play(state); lastImportedState = state; }
       importedRig.mixer.update(dt);
     }
-    if(action==='attack'){const progress=1-actionTimer/.62;const swing=Math.sin(progress*Math.PI);arms[1].rotation.x=-1.75*swing;arms[1].rotation.z=-.65*swing;fireSlash.update(progress,true,t)}
+    if(action==='attack'){const progress=1-actionTimer/actionDuration;const swing=Math.sin(progress*Math.PI);arms[1].rotation.x=-1.75*swing;arms[1].rotation.z=-.65*swing;fireSlash.update(progress,true,t)}
     else fireSlash.update(0,false,t)
-    if(action==='dodge'){player.rotation.z=Math.sin((1-actionTimer/.48)*Math.PI)*.42;player.position.x+=Math.sin(heading)*dt*2.4}
+    if(action==='dodge'){player.rotation.z=Math.sin((1-actionTimer/actionDuration)*Math.PI)*.42;player.position.x+=Math.sin(heading)*dt*2.4}
     else player.rotation.z+=(0-player.rotation.z)*Math.min(1,dt*9);
     if(crouching){player.scale.y=.78}else player.scale.y+=(1-player.scale.y)*Math.min(1,dt*8);
     pressed.clear();
