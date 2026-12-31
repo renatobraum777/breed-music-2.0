@@ -12,7 +12,7 @@ const fbxInput = document.querySelector('#fbx-files');
 const assetStatus = document.querySelector('#asset-status');
 const audio = createGameAudio();
 const voiceCaption = document.querySelector('#voice-caption');
-const linWeiVoice = createLinWeiVoice(text => { if (voiceCaption) { voiceCaption.textContent = text; voiceCaption.classList.add('visible'); clearTimeout(voiceCaption._timer); voiceCaption._timer = setTimeout(() => voiceCaption.classList.remove('visible'), 2600); } });
+const linWeiVoice = createLinWeiVoice(text => { if (!voiceCaption) return; clearTimeout(voiceCaption._timer); voiceCaption.textContent = text; if (!text) { voiceCaption.classList.remove('visible'); return; } voiceCaption.classList.add('visible'); voiceCaption._timer = setTimeout(() => voiceCaption.classList.remove('visible'), 2600); });
 const importedRoot = new THREE.Group();
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bb9ca);
