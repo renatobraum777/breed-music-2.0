@@ -39,7 +39,7 @@ jobs:
       - name: Verificar ferramentas
         run: |
           python --version
-          pytubefix --version
+          pytubefix -V
           ffmpeg -version
 
       - name: Executar pipeline de áudio
