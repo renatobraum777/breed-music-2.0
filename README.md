@@ -108,3 +108,13 @@ A infraestrutura foi desenhada para começar sem serviço pago dedicado: GitHub 
 Consulte `QA_REPORT.md` para os testes realizados e as integrações que ainda dependem de credenciais reais. Teste online end-to-end exige secrets reais, deploy do Worker, schema aplicado e um canal autorizado ativado. Não compartilhe suas chaves no chat; configure diretamente nos painéis dos serviços.
 
 
+
+## Adicionar artistas e músicas pelo próprio BREED MUSIC
+
+1. Abra **Gestão** no site e conecte com o token administrativo.
+2. Em **Adicionar artista**, informe o nome e o link do canal oficial. Marque a confirmação de autorização. Opcionalmente, habilite a aprovação automática de novos lançamentos musicais encontrados nesse canal.
+3. O site cadastra o artista e faz uma primeira sincronização do canal.
+4. Para adicionar uma música específica, escolha o artista, cole o link do vídeo e confirme que a faixa está autorizada. O Worker consulta os metadados e cadastra a faixa sem exigir upload de MP3.
+5. Faixas aprovadas podem ser tocadas pelo player HTML5 através do resolvedor externo Piped. O Worker consulta instâncias documentadas, escolhe um fluxo de áudio e o transmite sem armazenar o arquivo no Supabase. Instâncias públicas podem ficar indisponíveis; o streaming precisa ser validado no ambiente publicado antes de ser considerado confiável.
+
+A integração externa é uma tentativa de streaming, não uma garantia de que todos os vídeos estarão sempre acessíveis. O catálogo mantém a aprovação e a confirmação de autorização como pré-requisitos para resolver o áudio.
