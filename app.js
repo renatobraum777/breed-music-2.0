@@ -986,7 +986,7 @@ if (state.sort === 'plays') {
             <small>${html(artist)} · ${song.release_date ? html(song.release_date) : 'data pendente'}</small>
           </div>
           <span class="pill ${isPublished || isApproved ? 'good' : 'muted'}">
-            ${isPublished ? 'Áudio armazenado' : isStreamReady ? 'Aprovada · streaming externo' : isApproved ? 'Aprovada · confira autorização' : isDiscovered ? 'Aguardando revisão' : 'Aguardando identificação'}
+            ${isPublished ? 'Áudio armazenado' : isStreamReady ? 'Aprovada · ponte local' : isApproved ? 'Aprovada · confira autorização' : isDiscovered ? 'Aguardando revisão' : 'Aguardando identificação'}
           </span>
         </div>
 
